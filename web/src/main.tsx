@@ -11,6 +11,8 @@ import {
   resetBrowserStore,
   type BrowserStore,
 } from "./state/store";
+import { readWebFeatures } from "./api/features";
+import { pageAt } from "./app/usePage";
 import { App } from "./app/App";
 import { DISCOVERY_CACHE_STORAGE_KEY } from "./app/discoveryCache";
 import { WebFeatures } from "./app/WebFeatures";
@@ -33,6 +35,7 @@ import "./shared/activity-switch.css";
 import "./shared/assumed-note.css";
 import "./shared/disclosure.css";
 import "./shared/picker-overlay.css";
+import "./shared/module/module.css";
 import "./shared/course/tile.css";
 import "./shared/course/list-row.css";
 import "./features/search/search.css";
@@ -46,7 +49,13 @@ import "./features/profiles/profiles.css";
 import "./features/imports/imports.css";
 import "./styles/mobile-scale.css";
 
-const root = createRoot(document.getElementById("root")!);
+const rootElement = document.getElementById("root")!;
+// The server's docs page, drawn again until the interactive documentation takes its place.
+const servedPage =
+  pageAt(location.pathname) === "docs" && rootElement.innerHTML !== "" ? (
+    <div dangerouslySetInnerHTML={{ __html: rootElement.innerHTML }} />
+  ) : null;
+const root = createRoot(rootElement);
 // The live store, or null while the recovery screen is shown.
 let activeStore: BrowserStore | null = null;
 
@@ -57,8 +66,8 @@ function asError(caught: unknown): Error {
 function renderStore(store: BrowserStore): void {
   root.render(
     <StoreContext.Provider value={store}>
-      <WebFeatures>
-        <App />
+      <WebFeatures servedPage={servedPage}>
+        <App servedPage={servedPage} />
       </WebFeatures>
     </StoreContext.Provider>,
   );
@@ -66,12 +75,15 @@ function renderStore(store: BrowserStore): void {
 
 function showRecovery(error: Error): void {
   activeStore = null;
+  // The export reads the site key through the feature report when it runs. A failed read shows its
+  // error and downloads nothing.
   root.render(
     <StorageRecovery
       error={error}
-      onExport={() =>
-        downloadBrowserFile(exportSavedBrowserData(window.localStorage))
-      }
+      onExport={async () => {
+        const site = (await readWebFeatures()).instance_key;
+        downloadBrowserFile(exportSavedBrowserData(window.localStorage, site));
+      }}
       onReset={() => {
         window.localStorage.removeItem(DISCOVERY_CACHE_STORAGE_KEY);
         activeStore = resetBrowserStore(window.localStorage);

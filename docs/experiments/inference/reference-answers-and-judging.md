@@ -2,13 +2,17 @@
 
 This page states the reference corpus, the blind support verdicts and the corrected reference that every inference comparison reads.
 
-**Evidence status:** Corrected. **Run dates:** 26 September 2026.
+**Development log.** Runs of 26 September 2026. The corrected reference keeps 45 target-not-member equivalence groups whose group-wide support was never judged.
+
+**Outcome:** The corrected reference retains 319 of the 386 emitted findings, with 56 required options demoted to recommended.
 
 ## Why the category shares one reference
 
 The inference experiments ask whether a candidate packet, a prompt version or a local model produces better inferred prerequisites. A difference between two variants can come from the model, the prompt, the candidate list or the sample. The category fixes the answer inputs and the judge so that a comparison measures the variant it names.
 
-The reference answers are 300 saved complete target results from one external model on 200 fixed targets. A comparison reads the reference built from the saved answers instead of asking the model again. One unit of an answer is a [finding](/docs/backend/inference/inference.md#what-inference-produces), either one required option, one recommended option or one equivalence group. The judge is a separate language model that sees one finding and the teaching text it refers to and returns one of four support verdicts. It never sees which model produced the finding.
+The reference answers are 300 saved complete target results from one external model on 200 fixed targets. A comparison reads the reference built from the saved answers instead of asking the model again.
+
+One unit of an answer is a [finding](/docs/backend/inference/inference.md#what-inference-produces), either one required option, one recommended option or one equivalence group. The judge is a separate language model that sees one finding and the teaching text it refers to and returns one of four support verdicts. It never sees which model produced the finding.
 
 The corpus is evaluation evidence, not [the university's prerequisite record](/docs/reference/glossary.md#prerequisites-and-routes). The corrected reference derived from it is also evaluation evidence. The sections below state how both were produced, how the `partly` cases and one judge flaw were handled, and which limits every support number inherits.
 
@@ -50,7 +54,11 @@ The corpus was produced under prompt version v6. Version v6 changed two rules fr
 
 ## The cohort and the paired packets
 
-The cohort is 200 active represented target courses, fixed before any answer was generated. It is disjoint from the fixed 100-target development set. A packet carries the candidates' identity fields and teaching text in packet order, with no retrieval score, rank value or official prerequisite label. Every target has a CE-only packet of 50 candidates. The first 100 targets in the fixed target order also have a 50-candidate RRF packet. Both packets for one target share the prompt, schema, settings and target and differ only in the ordered candidate descriptors.
+The cohort is 200 active represented target courses, fixed before any answer was generated. It is disjoint from the fixed 100-target development set.
+
+A packet carries the candidates' identity fields and teaching text in packet order. It carries no retrieval score, rank value or official prerequisite label. Every target has a CE-only packet of 50 candidates. The first 100 targets in the fixed target order also have a 50-candidate RRF packet.
+
+Both packets for one target share the prompt, schema, settings and target. They differ only in the ordered candidate descriptors.
 
 The CE-only packet is the top 50 of a cross-encoder ranking over the saved 1,000-candidate multiview pool. The RRF packet is the top 50 by reciprocal rank fusion of the cross-encoder ranking and a ranking by Qwen3 0.6B at Q8_0, which scored 512 characters of candidate text. The corpus holds 300 validated answers across the 200 targets: the first 100 targets in the fixed target order carry a CE-only answer and an RRF answer, and the remaining 100 carry one CE-only answer each.
 
@@ -82,8 +90,8 @@ The rubric was held unchanged across the prompt versions and the local models, s
 |---|---|
 | `id` | A batch-local identifier |
 | `claim` | One fixed phrase, either a required option with all listed courses taken together, a recommended option with all listed courses taken together, or a course-wide equivalence group |
-| `target` | The target course code, name, learning outcomes and content |
-| `courses` | The named courses with code, name, outcomes and content. For an equivalence group, the members other than the target |
+| `target` | The target course code, name cut at 135 characters, learning outcomes and content each cut at 700 characters |
+| `courses` | The named courses with code, name cut at 135 characters, outcomes and content each cut at 450 characters. For an equivalence group, the members other than the target |
 | `target_is_member` | Whether the target belongs to the equivalence group |
 | `model_evidence` | The producing model's own justification for the claim |
 
@@ -110,7 +118,9 @@ The rubric gives each category its own test.
 
 The rubric told the judge to be strict and consistent. Leaving out a true prerequisite is better than accepting a wrong one, so topic resemblance never earns `supported`. Every reason is 25 words or fewer.
 
-The judge's verdicts over the 386 findings of the 200 CE-only answers are below. The supported share of a set is its number of `supported` findings divided by the number of findings it emitted. The weighted judged support score is the packet comparison's separate measure, with a weight of one for supported, 0.5 for partly and zero for unsupported. `partly` and `unclear` carry their own counts and are never folded into `supported`.
+The judge's verdicts over the 386 findings of the 200 CE-only answers are below. The supported share of a set is its number of `supported` findings divided by the number of findings it emitted. A higher share means more of the emitted findings held up under the rubric.
+
+The weighted judged support score is the packet comparison's separate measure, with a weight of one for supported, 0.5 for partly and zero for unsupported. `partly` and `unclear` carry their own counts and are never folded into `supported`.
 
 | Category | Findings | Supported | Partly | Unsupported | Unclear |
 |---|---|---|---|---|---|
@@ -138,7 +148,11 @@ The corrected reference is a 200-target evaluation corpus, not a set of edits to
 
 ### Reused verdicts
 
-Of the 386 findings, 98 were not judged again. The packet comparison had judged the 205 findings that appeared in only one of the two answers of a pair. Its 98 CE-only verdicts were reused here, keyed by the same target, category and member set in the same frozen packet. The split was 47 required options, 27 recommended options and 24 equivalence groups. Their reused CE-only totals were 57 supported, 31 unsupported, nine partly and one unclear. The other 288 findings were shuffled with seed 20260926 and judged in batches of 48.
+Of the 386 findings, 98 were not judged again. The packet comparison had judged the 205 findings that appeared in only one of the two answers of a pair. Its 98 CE-only verdicts were reused here, keyed by the same target, category and member set in the same frozen packet.
+
+The split was 47 required options, 27 recommended options and 24 equivalence groups. Their reused CE-only totals were 57 supported, 31 unsupported, nine partly and one unclear.
+
+The other 288 findings were shuffled with seed 20260926 and judged in batches of 48.
 
 The text shown to the judge was not identical for every reused item. Course order, literal HTML tags and truncation differed, while the packet did not change. The reuse is a limit of the text shown to the judge, not a second source or a second model answer.
 
@@ -202,7 +216,7 @@ The corrected reference was secondary evidence in the inference experiments. Its
 
 ## Where the method is used
 
-The [packet comparison](/docs/experiments/inference/candidate-packet-selection.md), the [prompt and flag experiments](/docs/experiments/inference/prompt-and-flag-schema-tuning.md) and the local-model comparisons state their own variants, cohorts and numbers and link here for the corpus, the judge and the correction. The [Experiments section](/docs/experiments/README.md#inference) places this method page beside those reports. [Confidence and flag calibration](/docs/experiments/inference/confidence-and-flag-calibration.md) states what the confidence bins and the held-out rule fit found.
+The [packet comparison](/docs/experiments/inference/candidate-packet-selection.md), the [prompt and flag experiments](/docs/experiments/inference/prompt-and-flag-schema-tuning.md) and the local-model comparisons state their own variants, cohorts and numbers and link here for the corpus, the judge and the correction. The [Experiments section](/docs/experiments/README.md#inference) places this method page beside those logs. [Confidence and flag calibration](/docs/experiments/inference/confidence-and-flag-calibration.md) states what the confidence bins and the held-out rule fit found.
 
 ## Limits of judged support
 

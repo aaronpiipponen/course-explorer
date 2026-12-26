@@ -40,9 +40,11 @@ def _identifiers(value: object) -> set[str]:
 def basis_size(body: Mapping[str, object]) -> int:
     """Return the number of distinct nonblank identifiers in the request's chosen basis list.
 
-    A ``selected`` basis uses the selected list, or the completed list when the selected list is
-    empty. Every other basis uses the completed list.
+    A ``custom`` basis uses the custom list, a ``selected`` basis uses the selected list or the
+    completed list when the selected list is empty, and every other basis uses the completed list.
     """
+    if body.get("basis") == "custom":
+        return len(_identifiers(body.get("custom_courses")))
     selected = _identifiers(body.get("selected_courses"))
     if body.get("basis") == "selected" and selected:
         return len(selected)
@@ -204,7 +206,7 @@ def classify(
                 recommendation_cost(basis, settings, active_only=active_only),
             )
         return _LIGHT
-    if route is Route.NEXT_COURSES:
+    if route is Route.NEXT_COURSES or route is Route.PREREQUISITES_COVERED:
         basis = basis_size(body)
         active_only = active_only_from_body(body)
         heavy_basis = _heavy_basis(

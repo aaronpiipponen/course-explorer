@@ -2,8 +2,8 @@
 
 Usage::
 
-    python tools/load/k6.py bundle --database DATABASE [--name NAME]
-        [--machine-config PATH] [--workload PATH]
+    python tools/load/k6.py bundle --database DATABASE --checkout PATH
+        --admin-state-root PATH [--name NAME] [--machine-config PATH] [--workload PATH]
     python tools/load/k6.py counters --name NAME [--output PATH] [--interval SECONDS]
         [--seconds SECONDS] [--machine-config PATH]
     python tools/load/k6.py summarize --k6-summary PATH --k6-raw PATH --counters PATH
@@ -17,6 +17,8 @@ Usage::
 ``summarize`` pairs one level's k6 output with its counters and the cache event log.
 ``saturation`` applies the light-throughput stop rule over one profile's level results.
 ``--database`` names the database the bundle's payload context reads.
+``--checkout`` is the disposable checkout whose built study fragment file supplies the prepared
+module lists, and ``--admin-state-root`` is its state root inside that checkout.
 ``--name`` names the bundle, defaulting to ``bundle-<UTC timestamp>``, or the recorded stack.
 ``--machine-config`` is the machine configuration file.
 ``--workload`` is the workload file.
@@ -32,7 +34,7 @@ Usage::
 file under ``data/load/results``.
 
 The bundle holds the two stateful profile scripts, the versioned workload and the payload context
-resolved from the measurement dataset. The counters command records the web, database and embedding
+resolved from the measurement dataset and its built study fragment file. The counters command records the web, database and embedding
 cgroups while the operator runs one level on the configured load client. The summarize command pairs
 one level's k6 output with those counters and the cache event log and writes the recorded result. The
 saturation command applies the light-throughput stop rule over a profile's level results.
@@ -81,12 +83,8 @@ def _database_environment(machine: MachineConfig, database: str) -> dict[str, st
     }
 
 
-def _windows_join(directory: str, name: str) -> str:
-    """Join one remote directory and bundle name with forward separators.
-
-    The copy and run commands hand the result to Windows OpenSSH and `cmd.exe`, and both accept the
-    forward form of a drive path.
-    """
+def _remote_join(directory: str, name: str) -> str:
+    """Join one remote directory and bundle name with forward separators."""
     return directory.replace("\\", "/").rstrip("/") + "/" + name
 
 
@@ -97,6 +95,8 @@ def build_bundle(
     workload_path: Path,
     name: str,
     database: str,
+    checkout: Path,
+    admin_state_root: str,
 ) -> Path:
     """Write one self-contained k6 bundle and its run command."""
     bundle = RUN_ROOT / "bundles" / name
@@ -104,7 +104,12 @@ def build_bundle(
         raise RuntimeError(f"the bundle already exists: {bundle}")
     bundle.mkdir(parents=True)
     try:
-        payload = context.build_context(_database_environment(machine, database), workload)
+        payload = context.build_context(
+            _database_environment(machine, database),
+            workload,
+            checkout=checkout,
+            admin_state_root=admin_state_root,
+        )
     except BaseException:
         shutil.rmtree(bundle, ignore_errors=True)
         raise
@@ -112,22 +117,23 @@ def build_bundle(
     shutil.copyfile(workload_path, bundle / "workload.json")
     for source in ("lib.js", "warmup.js", "light.js", "mixed.js"):
         shutil.copyfile(_K6_SOURCE / source, bundle / source)
-    remote = _windows_join(machine.worker.directory, name)
+    remote = _remote_join(machine.worker.directory, name)
     target = machine.worker.target_base_url
     k6 = f'"{machine.worker.k6}"'
-    worker_ssh = f"ssh {machine.worker.user}@{machine.worker.host}"
+    worker = f"{machine.worker.user}@{machine.worker.host}"
+    worker_ssh = f"ssh {worker}"
     capacity = workload["capacity"]
     levels = [int(level) for level in capacity["levels"]]
     commands = [
-        f"scp -r '{bundle}' '{machine.worker.user}@{machine.worker.host}:{remote}'",
+        f"scp -r '{bundle}' '{worker}:{remote}'",
         (
-            "# On the load client, open one SSH local forward to the stack's loopback port"
+            "# On the server, open one reverse SSH forward to the load client's loopback port"
             " and keep it open for every level of one stack and profile run."
         ),
         (
-            f"ssh -N -p {machine.worker.tunnel_port} "
-            f"-L {machine.worker.forward_port}:127.0.0.1:{machine.stack.web_port} "
-            f"{machine.worker.tunnel_user}@{machine.worker.tunnel_host}"
+            "ssh -N -o ExitOnForwardFailure=yes "
+            f"-R 127.0.0.1:{machine.worker.forward_port}:127.0.0.1:{machine.stack.web_port} "
+            f"{worker}"
         ),
     ]
     scripts = {"light_only": "light.js", "mixed": "mixed.js"}
@@ -147,9 +153,10 @@ def build_bundle(
                 f"--out json=raw-{profile}-{level}.json "
                 f"-e BASE_URL={target} -e LEVEL={level} {script}'"
             )
-    commands.append(
-        "# Copy each level's summary and raw files back to the bundle before summarizing it."
-    )
+            commands.append(
+                f"scp '{worker}:{remote}/summary-{profile}-{level}.json' "
+                f"'{worker}:{remote}/raw-{profile}-{level}.json' '{bundle}/'"
+            )
     (bundle / "run-command.txt").write_text("\n".join(commands) + "\n", encoding="utf-8")
     write_json(
         bundle / "bundle.json",
@@ -169,9 +176,6 @@ def build_bundle(
                 "user": machine.worker.user,
                 "directory": machine.worker.directory,
                 "k6": machine.worker.k6,
-                "tunnel_host": machine.worker.tunnel_host,
-                "tunnel_user": machine.worker.tunnel_user,
-                "tunnel_port": machine.worker.tunnel_port,
                 "forward_port": machine.worker.forward_port,
                 "target_base_url": target,
             },
@@ -592,7 +596,9 @@ def summarize(
         },
         "requests": {
             "statuses": status_counts,
-            "refused_429": int(metrics.get("refused_429", {}).get("count", 0) or 0),
+            "refused_429": int(
+                metrics.get("refused_429", {}).get("values", {}).get("count", 0) or 0
+            ),
             "transport_failures": transport_failures,
             "unexpected": unexpected,
         },
@@ -677,6 +683,8 @@ def main(argv: list[str] | None = None) -> int:
     bundle.add_argument("--workload", type=Path, default=DEFAULT_WORKLOAD)
     bundle.add_argument("--name")
     bundle.add_argument("--database", required=True)
+    bundle.add_argument("--checkout", type=Path, required=True)
+    bundle.add_argument("--admin-state-root", required=True)
     sample = subcommands.add_parser("counters", help="sample one running stack")
     sample.add_argument("--machine-config", type=Path, default=DEFAULT_MACHINE_CONFIG)
     sample.add_argument("--name", required=True)
@@ -709,6 +717,8 @@ def main(argv: list[str] | None = None) -> int:
             workload_path=arguments.workload,
             name=name,
             database=arguments.database,
+            checkout=arguments.checkout,
+            admin_state_root=arguments.admin_state_root,
         )
         print(path)
         return 0

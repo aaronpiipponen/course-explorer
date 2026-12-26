@@ -2,35 +2,54 @@
 
 Recommendation scoring and its overlap loop moved to native code with the same candidates, order, meters and derived-text flag, and every measured endpoint used fewer core-seconds.
 
-**Evidence status:** Comparative. **Run dates:** 28 to 30 October 2026.
+**Development log.** Runs of 28 to 30 October 2026. The matched endpoint matrix averages three distinct request bodies of the same shape, not repeated timings of one request.
+
+**Outcome:** Adopted. All eight basis and scope scenarios matched on candidate set and order, with a maximum relatedness and score delta of 6.4e-14 and fewer core-seconds at every measured endpoint.
 
 ## The question
 
-[Recommendations](/docs/backend/search-and-discovery/recommendations.md) rank courses whose teaching text is close to the [basis](/docs/reference/glossary.md#prerequisites-and-routes). For one recommendation request the web process, not the database, was the dominant CPU consumer. The scoring stage recomputed every candidate's centred and normalized chunk rows, its dot products against every basis chunk, its [overlap](/docs/reference/glossary.md#search-and-comparison) with the basis and its order.
+[Recommendations](/docs/backend/search-and-discovery/recommendations.md) rank courses whose teaching text is close to the [basis](/docs/reference/glossary.md#prerequisites-and-routes). For one recommendation request the web process, not the database, was the dominant CPU consumer. The scoring stage recomputed every candidate's centered and normalized chunk rows, its dot products against every basis chunk, its [overlap](/docs/reference/glossary.md#search-and-comparison) with the basis and its order.
 
 The question was whether that arithmetic and the overlap loop could move to [native code](/docs/reference/glossary.md#serving-data) with the same candidates, order, meters and derived-text flag, and what the move saves at the endpoint. A second question asked where the remaining cost sits once the arithmetic is native.
 
 ## Setup
 
-The measurements read one selected dataset of 11,086 courses, 58,962 teaching-text [chunks](/docs/reference/glossary.md#capture-and-data-preparation), 8,996 [course centroids](/docs/reference/glossary.md#discovery-and-the-structure-of-studies) and 4,709,120 stored neighbour rows. The paired scorer matrix ran on 28 October 2026 on a four-core aarch64 Neoverse N1 server with 24.1 GB of RAM. PostgreSQL 18.6 and pgvector 0.8.6 ran in a container. The product measurements ran on a four-core aarch64 server.
+The measurements read one selected dataset of 11,086 courses, 58,962 teaching-text [chunks](/docs/reference/glossary.md#capture-and-data-preparation), 8,996 [course centroids](/docs/reference/glossary.md#discovery-and-the-structure-of-studies) and 4,709,120 stored neighbor rows. The paired scorer matrix ran on 28 October 2026 on a four-core aarch64 Neoverse N1 server with 24.1 GB of RAM. PostgreSQL 18.6 and pgvector 0.8.6 ran in a container. The product measurements ran on a four-core aarch64 server.
 
-The paired scorer comparison used the first 20, the first 40, the first 50 and the first 60 course identities of one fixed selection as the basis, in an active-only and an including-inactive scope. Every scenario ran two warm-up calls before its recorded samples. A warm value is the median of five calls, and a report-cache-miss value is the median of five calls that clear the [next-course report cache](/docs/reference/glossary.md#administration) before the call. A miss sample clears only that cache, so the source-fact, chunk and centroid caches stay warm. The database container had a 2 GB limit, and every process used one BLAS thread. The database share of the endpoint stayed between 0.07 and 0.25 core-seconds.
+The paired scorer comparison used four bases: the first 20, 40, 50 and 60 course identities of one fixed selection. Each ran in two scopes, active-only and including-inactive. Every scenario ran two warm-up calls before its recorded samples.
+
+A warm value is the median of five calls. A report-cache-miss value is the median of five calls that clear the [next-course report cache](/docs/reference/glossary.md#administration) before each call. A miss sample clears only that cache, so the source-fact, chunk and centroid caches stay warm.
+
+The database container had a 2 GB limit, and every process used one BLAS thread. The database share of the endpoint stayed between 0.07 and 0.25 core-seconds.
 
 The stage measurement used one synthetic request with the real basis-50 active shape: 398 candidates, 1,693 candidate chunks, 209 basis rows and 1,024 components.
 
-The matched endpoint matrix of 30 October 2026 drove the product and the earlier product build with the same request bodies, database and embedding provider, over four workers under a 2.31 GB web cap. Each side's value is the mean of three samples, and each sample is a distinct report-cache miss verified by cache events, so a mean covers three different request bodies of the same shape. The parentheses give the minimum and maximum of the three. The matrix drew its bases from a 500-course workload pool, and its earlier column is the tree before this work, so that column is the regression test rather than a comparison with the 28 October shortlist. Every value is core-seconds summed over the web, database and embedding components. The endpoint measurement follows the serving method of the [Runtime, storage and serving experiments](/docs/experiments/runtime-storage-and-serving/README.md).
+The matched endpoint matrix of 30 October 2026 drove the product and the earlier product build. Both sides used the same request bodies, database and embedding provider, over four workers under a 2.31 GB web cap.
+
+Each side's value is the mean of three samples. Each sample is a distinct report-cache miss verified by cache events, so a mean covers three different request bodies of the same shape. The parentheses give the minimum and maximum of the three.
+
+The matrix drew its bases from a 500-course workload pool. Its earlier column is the tree before this work, so that column is the regression test rather than a comparison with the 28 October shortlist. Every value is core-seconds summed over the web, database and embedding components. The endpoint measurement follows the serving method of the [Runtime, storage and serving experiments](/docs/experiments/runtime-storage-and-serving/README.md).
 
 The diagram shows the path one recommendation request takes, with the native call marked.
 
-![The recommendation path runs from the prepared basis and the candidate pool through one native call to the ranked report. The native call centres and normalizes the candidate rows, computes the relatedness and coverage dots, applies the near-duplicate cut and orders the kept candidates.](/docs/diagrams/native-recommendation-scorer-path.svg)
+![The recommendation path runs from the prepared basis and the candidate pool through one native call to the ranked report. The native call centers and normalizes the candidate rows, computes the relatedness and coverage dots, applies the near-duplicate cut and orders the kept candidates.](/docs/diagrams/native-recommendation-scorer-path.svg)
 
 No concurrent load, x86 host, second dataset or browser is part of the paired matrix. The matched matrix ran over four workers on one host and one dataset. In the paired matrix only the recommendation stage was replaced, and the rest of the endpoint was the same on both sides.
 
 ## The native scorer in the product
 
-The product's recommendation scoring runs in native code. `native/scorer.cpp` exposes `course_recommendation_score`, and `src/course_explorer/recommendations/native_scorer.py` loads the library through `ctypes`, marshals one request to it and builds the recommendation objects from its results. The library format version is 2.
+The product's recommendation scoring runs in native code. `native/scorer.cpp` exposes `course_recommendation_score`, and `src/course_explorer/recommendations/native_scorer.py` loads the library through `ctypes`, marshals one request to it and builds the recommendation objects from its results. The library format version was 3 on the measured build.
 
-The caller passes the prepared basis rows, the trimmed basis vector, both hub vectors and every candidate's descriptive chunk rows. The candidate pool is built from the stored-neighbour read, filtered by the relatedness floor on the stored course centroids, and kept in first-seen order. The native call subtracts the field's hub from each candidate chunk, normalizes the row and forms the candidate point. It measures relatedness to the profile, computes the per-basis-course and whole-basis coverage, applies the near-duplicate cut and the score, and sorts the kept candidates by score, then relatedness, then the ordering key. It returns each kept candidate's index, relatedness, score, overlap, whether an overlap exists and the derived-text flag. The formula and the ordering key are described in [Recommendation ranking](/docs/backend/search-and-discovery/recommendation-ranking.md).
+The caller passes the prepared basis rows, the trimmed basis vector, both hub vectors and every candidate's descriptive chunk rows. The candidate pool is built from one scan of every stored course centroid at `RECOMMENDATION_MIN_RELATEDNESS`, with the basis courses excluded, and kept in first-seen order.
+
+For each candidate, the native call does the following:
+
+- It subtracts the field's hub from each candidate chunk, normalizes the row and forms the candidate point.
+- It measures relatedness to the profile and computes the per-basis-course and whole-basis coverage.
+- It applies the near-duplicate cut and the score.
+- It sorts the kept candidates by score, then relatedness, then the ordering key.
+
+It returns each kept candidate's index, relatedness, score, overlap, whether an overlap exists and the derived-text flag. The formula and the ordering key are described in [Recommendation ranking](/docs/backend/search-and-discovery/recommendation-ranking.md).
 
 The dot product keeps the scalar reduction order in four lanes, so the vector form returns the same bits as the scalar form.
 
@@ -93,9 +112,9 @@ The candidate chunk rows come from the shared descriptive chunk store, which is 
 
 The dot loops in the library that the experiment retained compiled to scalar double instructions. A disassembly of the built library showed no vector multiply or add in those loops. On the synthetic request with the real basis-50 active shape, that build measured 0.316 core-seconds of native time.
 
-The explicit two-lane accumulator form measured 0.110 core-seconds on the same request, with byte-identical result buffers, which is consistent with the 0.116 core-seconds recorded for this stage. The retained scalar build measured 0.316 core-seconds on the same shape, so that build does not reproduce the recorded value, and the exact build behind the recorded value is not identified.
+The explicit two-lane accumulator form measured 0.110 core-seconds on the same request, with byte-identical result buffers. That value is consistent with the 0.116 core-seconds recorded for this stage. The retained scalar build measured 0.316 core-seconds on the same shape, so that build does not reproduce the recorded value. The exact build behind the recorded value is not identified.
 
-That is the measurement lesson of the stage: a native stage value is comparable only when the build that produced it is retained and identified. The same request shape measured 0.316 core-seconds on the retained scalar build and 0.110 on the two-lane build, and a recorded value without its build is not a baseline.
+The stage measurement shows that a native stage value is comparable only when the build that produced it is retained and identified. The same request shape measured 0.316 core-seconds on the retained scalar build and 0.110 on the two-lane build, and a recorded value without its build is not a baseline.
 
 ## Product versus native scorer
 
@@ -118,7 +137,7 @@ The chart shows the warm endpoint at each basis and scope for the two scorers.
 
 ![Warm recommendation endpoint core-seconds for the Python scorer and the native scorer at bases 20, 40, 50 and 60 in both activity scopes, where the native scorer is lower at every basis.](/docs/charts/native-recommendation-scorer-warm-core-seconds.svg)
 
-The native scorer lowers the warm endpoint at every basis and scope. At basis 50 active the warm endpoint falls from 0.7968 to 0.4436 core-seconds, and at basis 20 active from 0.2297 to 0.1695. In the report-cache-miss mode the scorer's share is smaller, because compilation and next-course discovery dominate the request at bases 50 and 60.
+The native scorer lowers the warm endpoint at every basis and scope. At basis 50 active the warm endpoint falls from 0.7968 to 0.4436 core-seconds, and at basis 20 active from 0.2297 to 0.1695. In the report-cache-miss mode the scorer's share is smaller, because compilation and next-course discovery dominated the request at bases 50 and 60.
 
 At bases 50 and 60 the marshalling cost 0.045 to 0.094 core-seconds per request and the inner native call cost 0.09 to 0.14 core-seconds. A shared, process-independent chunk matrix would remove most of the marshalling cost. The per-worker duplication that such a matrix would avoid was not built or measured.
 
@@ -139,7 +158,7 @@ All eight captured recommendation cases kept the same identities, order, meters 
 
 ## The matched endpoint matrix
 
-The matched matrix compares the product with the earlier product build over three distinct report-cache misses per row. The product column carries every change of this work, not the scorer alone. The earlier build lacked the native scorer, the shared centroid and chunk stores, the preloaded lookup projection, the stored neighbour read and the native next-course compiler.
+The matched matrix compares the product with the earlier product build over three distinct report-cache misses per row. The product column carries every change of this work, not the scorer alone. The earlier build lacked the native scorer, the shared centroid and chunk stores, the preloaded lookup projection, the stored neighbor read and the native next-course compiler.
 
 All values are core-seconds. Each is the mean of three samples, with the minimum and maximum in parentheses, and each sample is a distinct report-cache miss, so a row averages three different request bodies of the same shape. The warm and report-cache-miss values in the paired table above are medians of five calls.
 
@@ -162,13 +181,19 @@ The basis-20 active row's earlier-build samples run from 0.1407 to 2.5881 core-s
 
 The 38 recommendation cases from the same 500-course workload pool returned 32 cases identical in identities, order and values. The six differing cases are the two basis-3 active cases, the two basis-40 active cases and the two basis-200 inactive cases. The common courses keep their order, and the largest value difference among them is `1.28e-13`. That delta measures the common candidates only, so it is not a candidate-set comparison.
 
-A separate eight-case endpoint comparison of the product with the earlier captures returned the same identities in the active cases and one, one and three identity differences in the inactive cases at bases 20, 50 and 60. The stored-neighbour read and its cutoff cohort diagnosis are described in [Nearest-neighbour retrieval for recommendations](/docs/experiments/recommendations/nearest-neighbour-retrieval.md). That diagnosis covers the three inactive cases at bases 20, 50 and 60. The six 38-case differences are recorded at the final-list level and have no stored-cohort diagnosis.
+A separate eight-case endpoint comparison of the product with the earlier captures returned the same identities in the active cases. In the inactive cases, the sets changed as follows:
+
+- At basis 20, one course replaced another, with 158 results before and after.
+- At basis 50, one course was added, from 440 to 441 results.
+- At basis 60, three courses were added, from 335 to 338 results.
+
+[Nearest-neighbor retrieval for recommendations](/docs/experiments/recommendations/nearest-neighbour-retrieval.md) describes the stored-neighbor read and its cutoff cohort diagnosis. That diagnosis covers the three inactive cases at bases 20, 50 and 60. The six 38-case differences are recorded at the final-list level and have no stored-cohort diagnosis.
 
 ## Failed approaches
 
 Two changes to the dot product were measured and reverted. The first used four FMA accumulators in the dot product. The second applied a four-by-sixteen tile over the chunk and basis rows. Neither changed the endpoint. On the same synthetic shape the tiled variant measured 0.714 seconds against 0.686 seconds for the plain loop.
 
-The context is the loop's own rate. The dot loop runs at 6.8 GFLOP/s against an in-cache peak of 11.2 GFLOP/s. The loop leaves headroom to that peak. Neither change moved the endpoint, so the endpoint is not limited by the dot product's instruction mix at these shapes.
+The dot loop runs at 6.8 GFLOP/s against an in-cache peak of 11.2 GFLOP/s, so the loop leaves headroom to that peak. Neither change moved the endpoint, so the endpoint is not limited by the dot product's instruction mix at these shapes.
 
 Both changes are reverted, and the scorer's results are byte-identical to the scalar build's.
 
@@ -176,15 +201,15 @@ Both changes are reverted, and the scorer's results are byte-identical to the sc
 
 The scorer's arithmetic moved to native code without changing a candidate, an order or a meter. That is the result the paired matrix establishes, because both sides scored the same captured candidates and differed only by last-bit float64 summation order.
 
-The saving is bounded by the stage. The native scorer covers the scorer stage, not candidate discovery and not the next-course compile, and at bases 50 and 60 the marshalling and the inner call are what remain on the native side. The report-cache-miss mode spends most of its cost in compilation and discovery, so a native scorer changes that mode least.
+The saving is bounded by the stage. The native scorer covered the scorer stage, not candidate discovery and not the next-course compile, and at bases 50 and 60 the marshalling and the inner call were what remained on the native side. The report-cache-miss mode spent most of its cost in compilation and discovery, so a native scorer changed that mode least.
 
-The endpoint matrix's saving covers more than the scorer. The product column carries the shared stores, the preloaded lookup projection and the stored neighbour read as well, so its saving is not the scorer's saving.
+The endpoint matrix's saving covers more than the scorer. The product column carries the shared stores, the preloaded lookup projection and the stored neighbor read as well, so its saving is not the scorer's saving.
 
 The dot product is not the limiter at the measured shapes. It reaches 6.8 of an 11.2 GFLOP/s in-cache peak, and neither of the two attempts to make it faster moved the endpoint. The remaining cost of the scorer stage is marshalling and the inner call, and the endpoint is limited by candidate discovery and the shared chunk read.
 
 ## Limitations
 
-The limits shared by the recommendation line are stated in [Recommendation experiments](/docs/experiments/recommendations/README.md#limits-shared-by-the-line), which also states the 21 October 2026 fixed-pool setup. The limits below change how this report's numbers read.
+The limits shared by the recommendation line are stated in [Recommendation experiments](/docs/experiments/recommendations/README.md#limits-shared-by-the-line), which also states the 21 October 2026 fixed-pool setup. The limits below change how this log's numbers read.
 
 - The paired matrix and the matched endpoint matrix measured different basis cohorts, so a saving from one does not carry to the other.
 - The product column of the matched matrix prices every change of this work, so it is not a scorer-only saving.

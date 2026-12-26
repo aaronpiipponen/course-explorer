@@ -7,6 +7,7 @@ import { placeCourse, placeModuleWithCourses, resetScope } from "./edits";
 import { applyStructure } from "./actions";
 import {
   buildProgrammeForest,
+  courseHolders,
   indexResolved,
   programmeKey,
   resolveStructure,
@@ -94,6 +95,8 @@ describe("structure edits", () => {
       code: "MA",
       name_fi: "Module A",
       name_en: "Module A",
+      credits_min: null,
+      credits_max: null,
     };
     const emptyModule = {
       group_id: "module-b",
@@ -102,6 +105,8 @@ describe("structure edits", () => {
       code: "MB",
       name_fi: "Module B",
       name_en: "Module B",
+      credits_min: null,
+      credits_max: null,
     };
     const rule = (
       node_type: StructureRule["node_type"],
@@ -110,6 +115,7 @@ describe("structure edits", () => {
     ): StructureRule => ({
       node_type,
       sibling_position,
+      local_id: null,
       require_min: null,
       require_max: null,
       all_mandatory: null,
@@ -126,10 +132,12 @@ describe("structure edits", () => {
     });
     const addedReport: StudyStructureReport = {
       academic_year_start: 2026,
+      member_group_ids: [],
       root: {
         module,
         target_credits_min: null,
         target_credits_max: null,
+        year_tag: null,
         rule: rule("CompositeRule", 0, {
           all_mandatory: true,
           children: [
@@ -151,6 +159,7 @@ describe("structure edits", () => {
     };
     const rootReport: StudyStructureReport = {
       academic_year_start: 2026,
+      member_group_ids: [],
       root: {
         module: {
           group_id: "root",
@@ -159,9 +168,12 @@ describe("structure edits", () => {
           code: "ROOT",
           name_fi: "Root",
           name_en: "Root",
+          credits_min: null,
+          credits_max: null,
         },
         target_credits_min: null,
         target_credits_max: null,
+        year_tag: null,
         rule: rule("CompositeRule", 0, {
           all_mandatory: true,
           children: [
@@ -212,7 +224,7 @@ describe("structure edits", () => {
         programmeGroupIds: ["root"],
         moduleVersions: versions,
         ...emptyEdits(),
-        placedCourseIds: initial.subtree.map((item) => item.group_id),
+        courseHolders: courseHolders(initial),
         courseOrder: ["course-a"],
       },
     }));
@@ -234,7 +246,7 @@ describe("structure edits", () => {
         programmeGroupIds: ["root"],
         moduleVersions: versions,
         ...first.edits,
-        placedCourseIds: resolved.subtree.map((item) => item.group_id),
+        courseHolders: courseHolders(resolved),
         courseOrder: ["course-a"],
       },
     }));
@@ -299,8 +311,8 @@ describe("structure edits", () => {
       expect(state.structure.moduleVersions).toEqual(
         baseline.structure.moduleVersions,
       );
-      expect(state.structure.placedCourseIds).toEqual(
-        baseline.structure.placedCourseIds,
+      expect(state.structure.courseHolders).toEqual(
+        baseline.structure.courseHolders,
       );
       expect(state.structure.courseOrder).toEqual(
         baseline.structure.courseOrder,
@@ -359,6 +371,7 @@ describe("structure edits", () => {
                       fi: "Lähdemerkintä",
                     },
                     assumed_course_credits: "5",
+                    instance_key: "test-site",
                     study_plan_script: null,
                     study_plan_formats: [],
                   },
@@ -419,7 +432,7 @@ describe("structure edits", () => {
           programmeGroupIds: ["root"],
           moduleVersions: current.moduleVersions,
           ...second.edits,
-          placedCourseIds: resolved.subtree.map((item) => item.group_id),
+          courseHolders: courseHolders(resolved),
           courseOrder: [],
         },
       }));

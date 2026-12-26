@@ -1,4 +1,4 @@
-/** Rendered proof that help content carries its links inside headings, terms and text. */
+/** Rendered proof that help content carries its links inside headings and text. */
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -32,7 +32,7 @@ describe("help link placement", () => {
       .forEach((drawer) => drawer.remove());
   });
 
-  it("renders heading, term and text links inside the drawer", () => {
+  it("renders heading and body links inside the drawer", () => {
     act(() =>
       root.render(
         createElement(
@@ -43,27 +43,23 @@ describe("help link placement", () => {
             sections: [
               {
                 heading: createElement(HelpLink, {
-                  href: "/docs#synthetic-heading",
+                  href: "/docs/guide-search#running-a-search",
                   children: "Synthetic heading",
                 }),
-                items: [
-                  {
-                    term: createElement(HelpLink, {
-                      href: "/docs#synthetic-term",
-                      children: "Synthetic term",
-                    }),
-                    text: createElement(
-                      "span",
-                      null,
-                      "Read the ",
-                      createElement(HelpLink, {
-                        href: "/docs#synthetic-text",
-                        children: "synthetic guide",
-                      }),
-                      " before continuing.",
-                    ),
-                  },
-                ],
+                body: createElement(
+                  "p",
+                  null,
+                  createElement(HelpLink, {
+                    href: "/docs/guide-search#filters",
+                    children: "Synthetic term",
+                  }),
+                  " Read the ",
+                  createElement(HelpLink, {
+                    href: "/docs/guide-search#the-match-methods",
+                    children: "synthetic guide",
+                  }),
+                  " before continuing.",
+                ),
               },
             ],
           }),
@@ -82,12 +78,11 @@ describe("help link placement", () => {
         link.getAttribute("href"),
       ),
     ).toEqual([
-      "/docs#synthetic-heading",
-      "/docs#synthetic-term",
-      "/docs#synthetic-text",
+      "/docs/guide-search#running-a-search",
+      "/docs/guide-search#filters",
+      "/docs/guide-search#the-match-methods",
     ]);
     expect(drawer.querySelector("h3 a")).toBeTruthy();
-    expect(drawer.querySelector("dt a")).toBeTruthy();
-    expect(drawer.querySelector("dd a")).toBeTruthy();
+    expect(drawer.querySelector(".help-section-body a")).toBeTruthy();
   });
 });

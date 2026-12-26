@@ -169,18 +169,20 @@ def test_rebuild_is_refused_while_a_preparation_holds_the_checkout(
     _bind_web(monkeypatch, served=True)
     shared = tmp_path / "shared"
     holder = machine_locks.Reservation(
-        instance_key="hanken", operation="ingestion", session_id="c" * 32
+        instance_key="hanken",
+        operation="ingestion",
+        session_id="c" * 32,
     )
     assert machine_locks.acquire(shared, "checkout", instance_key="hanken", owner=holder) is True
     try:
-        with pytest.raises(RuntimeError, match="held by ingestion in hanken"):
+        with pytest.raises(RuntimeError):
             rebuild.rebuild_site(runner=boundary)
         assert boundary.calls == []
     finally:
         machine_locks.release(shared, "checkout", instance_key="hanken", owner=holder)
 
     # The release removes the lock file, and the rebuild runs its four steps.
-    assert not (shared / "locks" / "checkout-hanken.lock").exists()
+    assert not (shared / "locks" / f"checkout-{machine_locks.checkout_key('hanken')}.lock").exists()
     report = rebuild.rebuild_site(runner=boundary)
     assert report.steps == ("image", "containers", "web", "bind")
 

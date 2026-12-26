@@ -70,7 +70,7 @@ export function SignedInConsole({
     setTab(next);
     window.sessionStorage.setItem(TAB_STORAGE_KEY, next);
   };
-  const docsUrl = new URL("/docs#home", session.app_url).href;
+  const docsUrl = new URL("/docs", session.app_url).href;
   const dashboard = usePanelRead<ServerStatusReport>(dashboardRead, {
     pollSeconds: session.poll_seconds,
     enabled: true,

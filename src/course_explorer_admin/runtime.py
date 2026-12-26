@@ -249,7 +249,7 @@ class OwnedWorkerRuntime:
 
     The one ``runtime.json`` is the process ownership record: it is read before any spawn, published
     before health polling, and removed only after the owned child's exit is proved. A foreign boot id
-    or dead PID is retired without signalling anyone, a live foreign PID fails loudly and preserves
+    or dead PID is retired without signaling anyone, a live foreign PID fails loudly and preserves
     evidence, and an occupied port is never adopted from a listener.
     """
 
@@ -272,7 +272,8 @@ class OwnedWorkerRuntime:
         """Return the live current child's PID or the retained record's PID, else ``None``.
 
         A retained handle whose child has already exited (including an unreaped zombie) is not a
-        live current child and reports ``None``. ``stop`` owns reaping that handle.
+        live current child and reports ``None``. The poll here reaps it, and ``stop`` clears the
+        handle.
         """
         if self._process is not None:
             return None if self._process.poll() is not None else self._process.pid
@@ -419,7 +420,7 @@ class OwnedWorkerRuntime:
     def stop(self, *, timeout: float, interval: float) -> None:
         """Stop the owned runtime, retiring only provable ownership and never a foreign PID.
 
-        A dead or previous-boot record retires without signalling. A live same-boot record is
+        A dead or previous-boot record retires without signaling. A live same-boot record is
         validated against its exact ``/proc`` command line, then terminated through the retained
         child handle when available or by the shared liveness read otherwise. A live foreign PID or
         an unproved exit raises and preserves the record.

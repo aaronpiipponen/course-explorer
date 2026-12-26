@@ -44,7 +44,7 @@ def test_heavy_requests_place_on_workers_without_a_heavy_request() -> None:
                     asyncio.create_task(
                         client.post(
                             "/api/recommendations",
-                            json=recommendation_body(80, active_only=False),
+                            json=recommendation_body(400, active_only=False),
                             headers=_cookie(letter * 32),
                         )
                     )
@@ -145,7 +145,7 @@ def test_router_treats_an_unreadable_meter_as_unloaded(
         "time",
         types.SimpleNamespace(time=lambda: wall_second[0], monotonic=time.monotonic),
     )
-    # The expected utilisation below is arithmetic over four cores, whatever the host has.
+    # The expected utilization below is arithmetic over four cores, whatever the host has.
     monkeypatch.setattr(host_cpu, "core_count", lambda: 4)
 
     async def exercise() -> None:

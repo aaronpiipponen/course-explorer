@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from typing import Protocol
@@ -321,16 +321,20 @@ class CatalogueCurriculumPeriod(_CatalogueModel):
 
 
 class CatalogueModuleVersionIdentity(_CatalogueModel):
-    """The official module-version identity, names, validity and memberships a lookup consumes.
+    """The official module-version identity, names, credits, validity and memberships a lookup reads.
 
-    It carries exactly the fields module name/code lookup and module-version selection read, so a
-    repository projection and a full `CatalogueModuleVersion` expose one shared identity shape.
+    It carries exactly the fields module name/code lookup, module-version selection and display
+    read, so a repository projection and a full `CatalogueModuleVersion` expose one shared identity
+    shape. ``target_credits_min`` and ``target_credits_max`` are the version's official target credit
+    range, and each is ``None`` when the version states none.
     """
 
     source_version_id: str
     module_type: ModuleType
     code: str | None = None
     names: dict[str, str]
+    target_credits_min: Decimal | None = None
+    target_credits_max: Decimal | None = None
     validity_start: date | None = None
     validity_end: date | None = None
     curriculum_periods: tuple[CatalogueCurriculumPeriod, ...]
@@ -340,8 +344,6 @@ class CatalogueModuleVersion(CatalogueModuleVersionIdentity):
     """One exact official module version and its complete typed rule tree."""
 
     source_hash: str
-    target_credits_min: Decimal | None = None
-    target_credits_max: Decimal | None = None
     document_state: str | None
     rule: CatalogueModuleRule | None = None
 
@@ -363,9 +365,10 @@ class CatalogueModuleLookup(_CatalogueModel):
 class ModuleSummary(_CatalogueModel):
     """One canonical module's selected official version summary for a narrowing lookup.
 
-    It carries only the official identity, module type, code and both displayed summary names.
-    Modules have no activity flag, official URL, rule tree or provenance hash, so none is invented
-    here.
+    It carries only the official identity, module type, code, both displayed summary names and the
+    selected version's target credit range. Modules have no activity flag, official URL, rule tree or
+    provenance hash, so none is invented here. ``credits_min`` and ``credits_max`` are ``None`` when
+    the version states no target credits.
     """
 
     group_id: str
@@ -374,21 +377,19 @@ class ModuleSummary(_CatalogueModel):
     code: str | None = None
     name_fi: str | None = None
     name_en: str | None = None
+    credits_min: Decimal | None = None
+    credits_max: Decimal | None = None
 
 
 def module_version_candidates[T: CatalogueModuleVersionIdentity](
-    versions: Sequence[T], *, academic_year_start: int, allow_nearest: bool = False
+    versions: Sequence[T], *, academic_year_start: int
 ) -> tuple[T, ...]:
     """Return every module version usable for one academic year, preserving input order.
 
     An exact academic-year membership always wins. Only when none exists are membership-free
     versions whose own validity bounds contain the requested year considered. This selects the
     candidate set, never an arbitrary winner: an empty result is missing and more than one is
-    ambiguous, so a version tied to another year is never a silent fallback. Only when that strict
-    set is empty and `allow_nearest` is true does the single nearest dated version fall back: the
-    greatest year before the requested year, otherwise the least year after it, breaking a
-    same-year tie by the greatest `source_version_id`. Callers that need disclosure opt in. Strict
-    callers keep the empty result.
+    ambiguous, so a version tied to another year is never a silent fallback.
     """
     exact_memberships = tuple(
         version
@@ -400,48 +401,139 @@ def module_version_candidates[T: CatalogueModuleVersionIdentity](
     )
     if exact_memberships:
         return exact_memberships
-    validity_matches = tuple(
+    return tuple(
         version
         for version in versions
         if not version.curriculum_periods
         and (version.validity_start is None or version.validity_start.year <= academic_year_start)
         and (version.validity_end is None or academic_year_start <= version.validity_end.year)
     )
-    if validity_matches or not allow_nearest:
-        return validity_matches
-    return _nearest_module_version(versions, academic_year_start=academic_year_start)
 
 
-def _nearest_module_version[T: CatalogueModuleVersionIdentity](
+def module_version_selection[T: CatalogueModuleVersionIdentity](
     versions: Sequence[T], *, academic_year_start: int
 ) -> tuple[T, ...]:
-    """Return the single nearest dated module version, or `()` when there are none.
+    """Return the module version policy's versions for one academic year: the strict candidates
+    when any exist, otherwise the one fallback version.
+    """
+    candidates = module_version_candidates(versions, academic_year_start=academic_year_start)
+    if candidates:
+        return candidates
+    return module_version_fallback(versions, academic_year_start=academic_year_start)
 
-    Each version's comparison year is its best preceding period year, otherwise its nearest following
-    period year. A membership-free expired/future version uses its validity end/start year. The
-    greatest preceding year wins, otherwise the least following year. A same-year tie picks the greatest
-    `source_version_id`, matching the deterministic representative-ID tie.
+
+def module_period_years(modules: Iterable[CatalogueModuleLookup]) -> tuple[int, ...]:
+    """Return the sorted distinct curriculum-period years of every module version.
+
+    Every stored version's memberships count, so the years describe the whole module catalogue.
+    """
+    return tuple(
+        sorted(
+            {
+                period.academic_year_start
+                for module in modules
+                for version in module.versions
+                for period in version.curriculum_periods
+            }
+        )
+    )
+
+
+def module_year_universe(
+    modules: Iterable[CatalogueModuleLookup], *, academic_year_start: int
+) -> tuple[int, ...]:
+    """Return the module period years together with the build year, sorted.
+
+    The build year belongs to the universe even when no version states it as a period, so every
+    version projectable at the build year holds it.
+    """
+    return tuple(sorted({*module_period_years(modules), academic_year_start}))
+
+
+def module_version_years(
+    versions: Sequence[CatalogueModuleVersionIdentity], *, academic_years: Sequence[int]
+) -> dict[str, tuple[int, ...]]:
+    """Return each version's sorted years under the shared candidate policy, keyed by version id.
+
+    A version's years are the supplied academic years for which the version is one of its group's
+    candidates. A version eligible in none of them maps to an empty tuple.
+    """
+    years_by_version: dict[str, list[int]] = {version.source_version_id: [] for version in versions}
+    for year in sorted(academic_years):
+        for candidate in module_version_candidates(versions, academic_year_start=year):
+            years_by_version[candidate.source_version_id].append(year)
+    return {version_id: tuple(years) for version_id, years in years_by_version.items()}
+
+
+def module_projection_year(years: Sequence[int], *, academic_year_start: int) -> int:
+    """Return the newest year at or before the build year, otherwise the earliest year.
+
+    The caller passes a version's non-empty years, so a version eligible at the build year
+    projects at it.
+    """
+    earlier = [year for year in years if year <= academic_year_start]
+    return max(earlier) if earlier else min(years)
+
+
+def module_version_fallback[T: CatalogueModuleVersionIdentity](
+    versions: Sequence[T], *, academic_year_start: int
+) -> tuple[T, ...]:
+    """Return the one version to show when none belongs to the academic year.
+
+    The earliest version after the requested year wins. Only when every version is earlier does the
+    latest version before it win. A same-year tie picks the greatest `source_version_id`, matching
+    the deterministic representative-ID tie.
     """
     if not versions:
         return ()
-    ranked = tuple((_fallback_year(version, academic_year_start), version) for version in versions)
-    earlier = tuple(year for year, _ in ranked if year < academic_year_start)
-    best_year = max(earlier) if earlier else min(year for year, _ in ranked)
-    tied = tuple(version for year, version in ranked if year == best_year)
-    return (max(tied, key=lambda version: version.source_version_id),)
+    later: list[tuple[int, T]] = []
+    earlier: list[tuple[int, T]] = []
+    for version in versions:
+        years = _version_ordering_years(version)
+        later_years = tuple(year for year in years if year > academic_year_start)
+        if later_years:
+            later.append((min(later_years), version))
+        earlier_years = tuple(year for year in years if year < academic_year_start)
+        if earlier_years:
+            earlier.append((max(earlier_years), version))
+    if later:
+        best_year = min(year for year, _ in later)
+        tied = tuple(version for year, version in later if year == best_year)
+        return (max(tied, key=lambda version: version.source_version_id),)
+    if earlier:
+        best_year = max(year for year, _ in earlier)
+        tied = tuple(version for year, version in earlier if year == best_year)
+        return (max(tied, key=lambda version: version.source_version_id),)
+    return ()
 
 
-def _fallback_year(version: CatalogueModuleVersionIdentity, requested: int) -> int:
-    """Return one module version's nearest comparison year for the fallback ranking."""
+def _version_ordering_years(version: CatalogueModuleVersionIdentity) -> tuple[int, ...]:
+    """Return the years that place one module version relative to a requested year."""
     period_years = tuple(period.academic_year_start for period in version.curriculum_periods)
     if period_years:
-        earlier = tuple(year for year in period_years if year < requested)
-        return max(earlier) if earlier else min(period_years)
-    if version.validity_end is not None and version.validity_end.year < requested:
-        return version.validity_end.year
+        return period_years
+    years: list[int] = []
     if version.validity_start is not None:
-        return version.validity_start.year
-    raise ValueError("a fallback module version requires a validity bound or a period membership")
+        years.append(version.validity_start.year)
+    if version.validity_end is not None:
+        years.append(version.validity_end.year)
+    return tuple(years)
+
+
+def module_version_year_tag(
+    version: CatalogueModuleVersionIdentity, *, academic_year_start: int
+) -> int | None:
+    """Return the academic year a version shown outside the current year is tagged with."""
+    if module_version_candidates((version,), academic_year_start=academic_year_start):
+        return None
+    years = _version_ordering_years(version)
+    later = tuple(year for year in years if year > academic_year_start)
+    if later:
+        return min(later)
+    earlier = tuple(year for year in years if year < academic_year_start)
+    if earlier:
+        return max(earlier)
+    return None
 
 
 class CatalogueSummary(_CatalogueModel):
@@ -483,6 +575,10 @@ class CurriculumRead(Protocol):
     def list_course_code_identities(
         self, *, active_only: bool | None = None
     ) -> tuple[tuple[str, str], ...]: ...
+
+    def list_course_academic_years(self) -> dict[str, tuple[int, ...]]:
+        """Return each canonical course's sorted distinct curriculum-period academic years."""
+        ...
 
     def summary(self) -> CatalogueSummary: ...
 
@@ -537,3 +633,9 @@ class CurriculumDiscoveryRead(CurriculumGraphRead, Protocol):
     def get_prerequisite_candidate_group_ids(
         self, source_group_ids: Collection[str], *, active_only: bool
     ) -> tuple[str, ...]: ...
+
+    def list_courses_without_official_prerequisite_options(
+        self, *, active_only: bool
+    ) -> tuple[str, ...]:
+        """Return canonical courses whose selected representative has no official prerequisite option."""
+        ...

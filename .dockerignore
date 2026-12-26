@@ -12,8 +12,14 @@ __pycache__
 node_modules
 **/node_modules
 web/dist
+web/.solver-cli
 admin-web/dist
 native/*.so
+native/*.so.tmp
+# The site build reads the wiki selection alone. Every other configuration file is mounted.
+config/*
+!config/wiki.json
+tools/load/machine.toml
 # Model files and frontend environment files never enter the build context.
 models
 web/.env*

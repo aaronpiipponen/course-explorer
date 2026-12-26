@@ -2,16 +2,18 @@
 
 The operator menu is the numbered surface of the administration command, and each entry runs fixed commands over its owning services.
 
-An entry prints the report of the command it runs, apart from the administration rebuild. The administration rebuild runs two fixed commands in sequence, the administration image build and the detached one-off that re-creates its own service, and it prints the re-create command's acknowledgment alone.
+An entry prints the report of the command it runs, apart from the administration rebuild. The administration rebuild runs two fixed commands in sequence: the administration image build and the detached one-off that re-creates its own service. It prints the re-create command's acknowledgment alone.
 
 ## Starting the menu
+
+The numbered menu starts inside the administration container.
 
 ```bash
 docker exec -it PROJECT-admin-1 python scripts/admin.py
 docker exec -it PROJECT-admin-1 python scripts/admin.py menu
 ```
 
-Both forms start the numbered menu, and the two are the same command. The menu runs inside the administration container, which mounts the checkout's configuration, runtime state and datasets, the checkout, the shared directory and the Docker socket. `PROJECT` is the instance's Compose project, `course-explorer-<instance key>`. The menu command takes no other argument.
+Both forms are the same command. The container mounts the checkout's configuration, runtime state and datasets, the checkout, the shared directory and the Docker socket. `PROJECT` is the instance's Compose project, `course-explorer-<instance key>`. The menu command takes no other argument.
 
 The menu runs until one of three things happens. Choosing **0 Exit** returns 0, an end of input returns 0, and an interrupt returns 130. None of the three stops running work, and none of them starts one. An end of input and an interrupt leave the whole menu rather than the entry they were entered from. A failed operation prints its failure and the menu continues running.
 
@@ -69,9 +71,13 @@ The four stage tools share five entries. The inference tool adds one, and the em
 
 The inference tool inserts **6 Dispose target** before **0 Back**, and the embedding tool inserts **6 Build serving artifacts** there.
 
-Start reserves the stage, prepares its services and database, and launches one detached worker. The command returns once the launch is acknowledged, and the work continues in that worker. An idle ingestion or embedding session with pending work whose work identity does not match this device is superseded: its receipt and state move to `superseded-<session_id>` under the stage controller directory, a fresh session starts, and the report names the superseded session. Resume re-arms a session the stage retained and launches its worker again. A stage that finalizes its work at a stop has nothing to resume, and resume is refused with a safe error.
+Start reserves the stage, prepares its services and database, and launches one detached worker. The command returns once the launch is acknowledged, and the work continues in that worker.
 
-The log commands list only the stage's current sessions, and a superseded session's receipt and server streams (`runner.out` and `runner.err`) move to `superseded-<session_id>/session`, where no command reads them. The worker's `runner.log` and `runtime.log` live in the worker's session directory under `ADMIN_STATE_ROOT/sessions`, and a worker log read verifies the stage's current session record before it opens the transport. A log read of a superseded identity refuses.
+An idle ingestion or embedding session with pending work whose work identity does not match this device is superseded. Its receipt and state move to `superseded-<session_id>` under the stage controller directory, a fresh session starts, and the report names the superseded session.
+
+Resume re-arms a session the stage retained and launches its worker again. A stage that finalizes its work at a stop has nothing to resume, and resume is refused with a safe error.
+
+The log commands list only the stage's current sessions, and a superseded session's receipt and server streams (`runner.out` and `runner.err`) move to `superseded-<session_id>/session`, where no command reads them. The worker's `runner.log` and `runtime.log` live in the worker's session directory under `ADMIN_STATE_ROOT/sessions`. A worker log read verifies the stage's current session record before it opens the transport, and a log read of a superseded identity refuses.
 
 Pause publishes a pause request, waits for the owned worker to exit, and unloads the resources the session started. The session, its receipt, and its progress are retained, so the work can continue from its own checkpoints. A pause never overwrites a pending stop.
 
@@ -86,7 +92,7 @@ The wait for an owned worker to exit is bounded by `ADMIN_STOP_TIMEOUT_SECONDS`,
 
 ## Inference decisions
 
-Choice 6 under Inference records one operator decision for one target course. It asks for the target's canonical group identity, then reads the target and its current decision and prints the official code, the English name, and the current decision before it asks for a decision.
+Choice 6 under Inference records one operator decision for one target course. It asks for the target's canonical group identity. It then reads the target and its current decision and prints the official code, the English name, and the current decision before it asks for a decision.
 
 | Choice | Decision |
 |---|---|
@@ -95,7 +101,7 @@ Choice 6 under Inference records one operator decision for one target course. It
 | 3 | FAILED (terminal) |
 | 0 | Cancel |
 
-Cancel, an unrecognised answer, an end of input, and an interrupt all change nothing and stop nothing. The machine command is `docker exec PROJECT-admin-1 python scripts/admin.py dispose inference TARGET_ID {nothing|done|failed}`, where `nothing` clears the decision. The read the entry performs before it asks is also a machine command, `docker exec PROJECT-admin-1 python scripts/admin.py target inference TARGET_ID`, and it prints the target's identity and current decision alone, so an operator can read a decision state without a decision to record.
+Cancel, an unrecognized answer, an end of input, and an interrupt all change nothing and stop nothing. The machine command is `docker exec PROJECT-admin-1 python scripts/admin.py dispose inference TARGET_ID {nothing|done|failed}`, where `nothing` clears the decision. The read the entry performs before it asks is also a machine command, `docker exec PROJECT-admin-1 python scripts/admin.py target inference TARGET_ID`. It prints the target's identity and current decision alone, so an operator can read a decision state without a decision to record.
 
 > [!WARNING]
 > A **done** decision completes the target course with no inferred output, and a **failed** decision leaves the cycle incomplete while it stands. [Inference scheduling and disposition](/docs/backend/inference/inference-scheduling.md#operator-disposition) states what each decision does to the scheduling and to the published results.
@@ -113,7 +119,11 @@ This entry holds the four read-only reports, and it prints one fixed line before
 | 3 | Embedding coverage | `docker exec PROJECT-admin-1 python scripts/admin.py coverage embedding --role <selected|working>` |
 | 4 | Inference summary | `docker exec PROJECT-admin-1 python scripts/admin.py summary inference --role <selected|working>` |
 
-Every report choice asks `Dataset role` with **1 Selected**, **2 Working** and **0 Cancel** first. The fixed line states the scope of every report in this entry: it reads the named role, and the progress of a remote stage that has not returned is read from that stage's Status entry instead. The `coverage` and `summary` machine commands print the same line to standard error. The inference summary carries the retained coverage, the publication diagnostics and the failures, and it states the three configured inference policy values `routing_policy`, `recommendation_policy` and `finding_filter_policy` from the loaded generation settings.
+Every report choice asks `Dataset role` with **1 Selected**, **2 Working** and **0 Cancel** first.
+
+The fixed line states the scope of every report in this entry: it reads the named role, and the progress of a remote stage that has not returned is read from that stage's Status entry instead. The `coverage` and `summary` machine commands print the same line to standard error.
+
+The inference summary carries the retained coverage, the publication diagnostics and the failures. It states the three configured inference policy values `routing_policy`, `recommendation_policy` and `finding_filter_policy` from the loaded generation settings.
 
 A Working report fails with copy guidance when no Working dataset exists. A stage action and a Working migration name the same copy when no Working dataset exists. A Selected report fails with setup guidance when the state root holds enrollment records without a Selected pointer, and reads the configured database in bootstrap.
 
@@ -137,20 +147,20 @@ An end of input and an interrupt at any prompt write nothing and leave the whole
 
 ## Building the serving artifacts
 
-Choice 6 under Embedding builds the served dataset's serving artifact set for the site's embedding switch. The machine command is the same build, and the embedding menu and the console preparation action run it for the served dataset without asking for a second command. The four preparation stages write Working, so a stage run changes nothing the site serves and needs no build or restart. [Serving artifact build](/docs/backend/text-and-vectors/serving-artifact-build.md#the-embedding-switch) states the files it writes, the artifact family and the transaction, and [Self-host and deploy commands](/docs/backend/interfaces/self-host-and-deploy-commands.md#the-serving-artifact-command) states what a failed build restores, including the interrupted build that no `current` names and that `--prune` collects.
+Choice 6 under Embedding builds the served dataset's serving artifact set for the site's embedding switch. The machine command is the same build, and the embedding menu and the console preparation action run it for the served dataset without asking for a second command. [Operations](/docs/operations/README.md#derived-files-served-data-and-the-web-restart) states the restart that serves a completed build, the prune after it and what the site serves.
+
+[Serving artifact build](/docs/backend/text-and-vectors/serving-artifact-build.md#the-embedding-switch) states the files it writes, the artifact family and the transaction. [Self-host and deploy commands](/docs/backend/interfaces/self-host-and-deploy-commands.md#the-serving-artifact-command) states what a failed build restores, including the interrupted build that no `current` names and that `--prune` collects.
 
 ```bash
 docker exec PROJECT-admin-1 python scripts/admin.py serving-artifacts
 ```
 
-`--dataset ID` builds an in-pipeline dataset. `--prune` is housekeeping after a successful restart. It builds nothing, changes no table or `current` target, and removes the target database's obsolete or failed builds, the other year families' builds, and owned temporary files, including temporary files inside the kept build. It retains the active family's current build, unknown names and other database namespaces.
+`--dataset ID` builds an in-pipeline dataset. `--prune` runs the separate housekeeping action that [Operations](/docs/operations/README.md#derived-files-served-data-and-the-web-restart) states. The embedding directories it retains follow the resolved embedding mode, as [Serving artifact build](/docs/backend/text-and-vectors/serving-artifact-build.md#the-artifact-family-the-build-directory-and-the-embedding-directory) states.
 
-The embedding directories the prune retains follow the resolved embedding mode, as [Serving artifact build](/docs/backend/text-and-vectors/serving-artifact-build.md#the-artifact-family-the-build-directory-and-the-embedding-directory) states.
-
-On a site that serves the embedding features the build requires the target dataset and complete current embedding coverage: every desired chunk of a represented course must be a completed chunk with a compatible vector. A dataset with no current chunk builds with two empty hubs and zero counts, and a dataset that has current chunks needs at least one learning-outcomes chunk among them. An embeddings-off site builds without that coverage.
+On a site that serves the embedding features the build requires the target dataset and complete current embedding coverage: every desired chunk of a represented course must be a completed chunk with a compatible vector. A dataset with no current chunk builds with two empty hubs and zero counts. A dataset that has current chunks needs at least one learning-outcomes chunk among them. An embeddings-off site builds without that coverage.
 
 > [!IMPORTANT]
-> A completed build reaches the site after the full supervisor restart that [Operations](/docs/operations/README.md#derived-files-served-data-and-the-web-restart) states, and `serving-artifacts --prune` runs after that restart succeeds. The supervisor opens the build before it forks its workers, as [Web supervisor](/docs/backend/interfaces/web-supervisor.md#startup-and-validation) describes. The artifact command replaces no running worker and restarts no container.
+> The artifact command replaces no running worker and restarts no container. A completed build reaches the site after the supervisor restart that [Operations](/docs/operations/README.md#derived-files-served-data-and-the-web-restart) states, which [Web supervisor](/docs/backend/interfaces/web-supervisor.md#startup-and-validation) describes.
 
 ## The menu entries and the console tabs
 
@@ -169,6 +179,8 @@ The Settings tab holds the [Dataset roles](/docs/operations/admin-console/datase
 The [Operations](/docs/operations/README.md#the-two-operator-surfaces) overview states how the two surfaces relate, and each tab page states the panels it shows and the actions it offers.
 
 ## What each entry writes
+
+Each entry writes the items in the table and waits for work only where noted.
 
 | Entry | Writes | Waits for work |
 |---|---|---|
@@ -191,9 +203,11 @@ The [Operations](/docs/operations/README.md#the-two-operator-surfaces) overview 
 | Usage | The usage file, with the retained records | No |
 | Rebuild app | The built site image, the recreated database and embedding containers, and the re-created site container | No |
 | Rebuild administration console | The built administration image, and the started one-off that re-creates the administration service | No |
-| Build serving artifacts | The versioned artifact directory with its study fragments and catalogue artifact, and, on a site that serves the embedding features, its hub pair, shared stores and packed search relation, the course centroid table and the stored neighbour table | No |
+| Build serving artifacts | The versioned artifact directory with its study fragments and catalogue artifact, and, on a site that serves the embedding features, its hub pair, shared stores and packed search relation, and the course centroid table | No |
 
 ## What an entry needs
+
+Each operation requires the items in the table before it runs.
 
 | Operation | Requires before it runs |
 |---|---|
@@ -231,7 +245,7 @@ The [Operations](/docs/operations/README.md#the-two-operator-surfaces) overview 
 
 ## Failures and exit status
 
-A failed operation prints one JSON line holding the exception's class name, plus its integer return code for a checked subprocess failure, and then one fixed line of guidance. Neither line carries an input value, a failure message, or a path from the failure. The menu prints both lines in its own output and continues, and a machine command prints them to standard error.
+A failed operation prints one JSON line holding the exception's class name, plus its integer return code for a checked subprocess failure, and then one fixed line of guidance. Neither line carries an input value, a failure message, or a path from the failure. The menu prints both lines in its own output and continues. A machine command prints them to standard error.
 
 The command returns 0 after a success, 1 after a failure, and 130 on an interrupt. A not-ready `preflight` prints its report and returns 1.
 

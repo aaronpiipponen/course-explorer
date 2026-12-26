@@ -30,7 +30,7 @@ export function DocsMenu({
   const closeOnPageLink = (event: MouseEvent<HTMLElement>) => {
     if (
       event.target instanceof Element &&
-      event.target.closest('a[href^="/docs#"]')
+      event.target.closest('a[href^="/docs"]')
     )
       onClose();
   };

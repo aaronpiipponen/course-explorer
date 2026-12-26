@@ -3,9 +3,9 @@
   <title id="t">Translation session from the dataset copy to the dataset return</title>
   <desc id="d">The worker reads its own copy of the Working dataset. The selector queues the cells to
   translate, the translation runtime answers one cell per request, and the output file is republished
-  after every entry. The import writes the entries into the translation store of the same copy, and
-  the dataset return brings the whole copy back. The accent frame marks the steps that run on the
-  worker.</desc>
+  in batches and at the end of the run. The import writes the entries into the translation store of
+  the same copy, and the dataset return brings the whole copy back. The accent frame marks the steps
+  that run on the worker.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
             markerWidth="8" markerHeight="8" orient="auto-start-reverse">
@@ -32,7 +32,7 @@
 
   <rect x="56" y="248" width="252" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
   <text x="182" y="274" text-anchor="middle" font-size="16" fill="#ececf2">Output file</text>
-  <text x="182" y="296" text-anchor="middle" font-size="14" fill="#a3a4b8">Republished per entry</text>
+  <text x="182" y="296" text-anchor="middle" font-size="14" fill="#a3a4b8">Republished in batches</text>
 
   <rect x="354" y="248" width="252" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
   <text x="480" y="274" text-anchor="middle" font-size="16" fill="#ececf2">Import</text>

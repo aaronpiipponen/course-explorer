@@ -1,8 +1,10 @@
 # Structural route deduplication
 
-This report measures whether solving each identical structural subexpression once makes the minimum route search faster with the same route results.
+This log measures whether solving each identical structural subexpression once makes the minimum route search faster with the same route results.
 
-**Evidence status:** Comparative. **Run date:** 19 October 2026.
+**Development log.** Runs of 19 October 2026. Within a scenario the three baseline repetitions ran before the three prototype repetitions, with no interleaving.
+
+**Outcome:** not adopted. Route outcome, credits and course set matched in all 330 paired comparisons, occurrence evidence differed in 117, and the exact search showed no material gain.
 
 ## The question
 
@@ -10,11 +12,11 @@ A solver structure can contain the same subtree at several occurrences. The requ
 
 The [minimum route](/docs/backend/prerequisites/minimum-route.md) is the set of courses that meets a course's prerequisites with the fewest new credits. The minimum route calculation folds the calculation pieces of one solver structure into a frontier. A frontier is the set of partial candidate routes one fold step keeps, with one partition for each distinct module shortfall. A repeated subtree is a candidate for one solve that serves every occurrence.
 
-In this report, a structural subexpression is one subtree of a solver structure, with its provenance fields ignored, and an occurrence is one position where that subtree appears. Occurrence evidence is the set of occurrence labels that a route result selects and attributes to each course.
+In this log, a structural subexpression is one subtree of a solver structure, with its provenance fields ignored, and an occurrence is one position where that subtree appears. Occurrence evidence is the set of occurrence labels that a route result selects and attributes to each course.
 
 The experiment asked whether solving each identical structural subexpression once makes the exact search materially faster, and whether it returns exactly the same route fields and occurrence evidence.
 
-The measured answer is negative for the exact search. The route fields match in every comparison, the occurrence evidence does not, and the mixed cases gain or lose depending on where the exact attempt reaches the allocation limit.
+The exact search did not become materially faster. The route fields match in every comparison. The occurrence evidence does not. The mixed cases gain or lose depending on where the exact attempt reaches the allocation limit.
 
 ## The prototype
 
@@ -26,7 +28,15 @@ Each subexpression receives one interned structural identity. The identity retai
 |---|---|
 | Expression kind, course group, unexpandable content work key, credit bounds, count bounds, module group, unresolved reason, reference and detail, ordered child identities, and the role that separates an expanded-course branch from an ordinary AND | Origin, official kind, inferred category and inference metadata |
 
-The memo key carries more than the structural identity. It also carries the basis course set, the activity-exception set, whether a module shortfall is allowed, whether graph marks apply, and a signature of the relative cyclic course occurrences under the subexpression. A course cycle is a chain of prerequisites that returns to a course already on the chain. Two identical structures that close a course cycle at different positions therefore do not share an entry.
+The memo key carries more than the structural identity. It also carries:
+
+- the basis course set
+- the activity-exception set
+- whether a module shortfall is allowed
+- whether graph marks apply
+- a signature of the relative cyclic course occurrences under the subexpression
+
+A course cycle is a chain of prerequisites that returns to a course already on the chain. Two identical structures that close a course cycle at different positions therefore do not share an entry.
 
 One memo entry stores the representative occurrence, its solved frontier, every occurrence label it created and its located problems. A repeated occurrence copies the frontier, relabels shortfalls, problems and blockers to its own occurrence prefix, and replays each recorded label under that prefix. The trace therefore carries the representative's labels at each repeated place.
 
@@ -38,9 +48,9 @@ Provenance independence has a second effect. A reused obligation reconstructs on
 
 ### Matrix and variants
 
-The experiment used the shared matrix of the graph and route line on one read-only selected dataset: eight target courses, three controls, five toggle combinations and two bases. The [graph and route experiments overview](/docs/experiments/graph-and-route-algorithms/README.md#the-matrix-the-samples-and-what-they-share) lists the courses and the five combinations, and [the courses and the bases](/docs/experiments/graph-and-route-algorithms/README.md#the-courses-and-the-bases) states how the nonempty basis is chosen. That matrix gives 110 scenarios, and each scenario ran both variants three times, which gives 660 runs.
+The experiment used the shared matrix of the graph and route line on one read-only selected dataset: eight target courses, three controls, five toggle combinations and two bases. The [graph and route experiments overview](/docs/experiments/graph-and-route-algorithms/README.md#the-matrix-the-samples-and-what-they-share) lists the courses and the five combinations, and [the courses and the bases](/docs/experiments/graph-and-route-algorithms/README.md#the-courses-and-the-bases) states how the nonempty basis is chosen. That matrix gives 110 scenarios. Each scenario ran both variants three times, which gives 660 runs.
 
-Two variants ran in every scenario. The baseline is an instrumented copy of the product exact search. The prototype is the same evaluator with the interned-ID memo. A nested tuple key representation was tried and did not complete the matrix, so every speed table in this report measures the baseline and the interned-ID prototype only. The [failed approaches](#failed-approaches) section states why the tuple representation failed.
+Two variants ran in every scenario. The baseline is an instrumented copy of the product exact search. The prototype is the same evaluator with the interned-ID memo. A nested tuple key representation was tried and did not complete the matrix, so every speed table in this log measures the baseline and the interned-ID prototype only. The [failed approaches](#failed-approaches) section states why the tuple representation failed.
 
 Each comparison paired the same repetition number, and within a scenario the three baseline repetitions ran before the three prototype repetitions, with an explicit garbage collection before each run. A scenario's reported time is the median of its three runs per variant.
 
@@ -81,7 +91,9 @@ Across the 330 paired comparisons the route outcome, total new credits, new cour
 
 ## Solve time by course
 
-The ratio is the baseline total divided by the prototype total. A value above one means the prototype is faster. Each total sums the ten scenario medians for one course, with the exact attempt and the greedy fallback included. The two totals measure the baseline and the interned-ID prototype, each with its exact attempt and greedy fallback. The ratio is computed from the unrounded millisecond totals, before the seconds are rounded to 0.01, so the two control rows can show 0.00 s and carry a ratio below one.
+The ratio is the baseline total divided by the prototype total. A value above one means the prototype is faster. Each total sums the ten scenario medians for one course, with the exact attempt and the greedy fallback included, and the two totals measure the baseline and the interned-ID prototype.
+
+The ratio is computed from the unrounded millisecond totals, before the seconds are rounded to 0.01, so the two control rows can show 0.00 s and carry a ratio below one.
 
 | Course | Build total, 10 scenarios (s) | Build median (s) | Baseline total (s) | Prototype total (s) | Ratio | Max occurrences | Max unique | Core mismatches | Evidence mismatches |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -137,7 +149,13 @@ No consistent exact-speed gain appears. The measurements do not identify which p
 
 ## Approximate and no-route cases
 
-The mixed cases split into gains and losses. The four recommended+inferred combinations gain, because the exact attempt reaches the 700,000 limit sooner in the prototype while the greedy fallback stays close. YKT.SOA.303 recommended+inferred-active-off loses because its greedy fallback dominates the total. PSY.324 recommended-only loses because the prototype does more work before returning No route exists. The four time columns measure the baseline and the interned-ID prototype, each with its exact attempt and greedy fallback. The table lists one empty-basis row for each of these six cases. The nonempty rows of the same combinations repeat the direction.
+The mixed cases split into gains and losses:
+
+- The four recommended+inferred combinations gain, because the exact attempt reaches the 700,000 limit sooner in the prototype while the greedy fallback stays close.
+- YKT.SOA.303 recommended+inferred-active-off loses because its greedy fallback dominates the total.
+- PSY.324 recommended-only loses because the prototype does more work before returning No route exists.
+
+The four time columns measure the baseline and the interned-ID prototype, each with its exact attempt and greedy fallback. The table lists one empty-basis row for each of these six cases. The nonempty rows of the same combinations repeat the direction.
 
 | Course | Combination | Basis | Baseline exact (ms) | Baseline greedy (ms) | Prototype exact (ms) | Prototype greedy (ms) | Ratio | Outcome |
 |---|---|---|---:|---:|---:|---:|---:|---|
@@ -186,7 +204,11 @@ The tree build is a separate cost and is not part of either solve total. Build t
 | MATH.MA.880 recommended+inferred, empty | 3.2 | 6.6 | 3.7 |
 | MATH.MA.725 recommended+inferred, empty | 5.9 | 6.3 | 3.4 |
 
-In several large cases the build is comparable to or larger than the solve. On YKT.SOA.303 active-only-off, the 36.4 s build is larger than either total solve. On MATH.MA.880 recommended+inferred, the 3.2 s build is close to the 3.7 s prototype total and about half the 6.6 s baseline total. On MATH.MA.725 recommended+inferred, the 5.9 s build is close to the 6.3 s baseline solve and exceeds the 3.4 s prototype solve.
+In several large cases the build is comparable to or larger than the solve:
+
+- On YKT.SOA.303 active-only-off, the 36.4 s build is larger than either total solve.
+- On MATH.MA.880 recommended+inferred, the 3.2 s build is close to the 3.7 s prototype total and about half the 6.6 s baseline total.
+- On MATH.MA.725 recommended+inferred, the 5.9 s build is close to the 6.3 s baseline solve and exceeds the 3.4 s prototype solve.
 
 The build is a cold compile per scenario. It is not a browser payload, a cache measurement or an HTTP measurement. A browser route solver meets the build and payload before any solve, and the browser cost of both is untested.
 
@@ -194,7 +216,9 @@ The build is a cold compile per scenario. It is not a browser payload, a cache m
 
 ### Empty-support partitions
 
-A reuse step that took every partition of a representative frontier, including partitions with empty support, promoted a discarded alternative to the neutral empty-set partition on the COMP.CS.500 control. That fabricated a zero-cost route, so the control validation failed. The failure produced a false route rather than a slow one. The applied rule skips every partition with empty support, so a discarded alternative cannot become the neutral empty set. The failed run is not part of the speed data, and the extra cost of skipping empty partitions was not measured.
+A reuse step took every partition of a representative frontier, including partitions with empty support. On the COMP.CS.500 control, that promoted a discarded alternative to the neutral empty-set partition. The result was a fabricated zero-cost route, so the control validation failed. The failure produced a false route rather than a slow one.
+
+The applied rule skips every partition with empty support, so a discarded alternative cannot become the neutral empty set. The failed run is not part of the speed data, and the extra cost of skipping empty partitions was not measured.
 
 ### Nested tuple structural keys
 
@@ -205,7 +229,7 @@ nested key(node) = (kind, fields, nested key(child 0), nested key(child 1), ...)
 interned key(node) = (kind, fields, child id 0, child id 1, ...)
 ```
 
-The experiment ran this representation under the same 4.295 GB address-space cap and 700,000 allocation limit as the matrix reported here. On YKT.SOA.303 the run completed the 123,883-occurrence scenarios with approximate routes and ended before the 477,533-occurrence Active only off scenarios returned. The record names no single scenario that exhausted the address space. The run contributes no speed value, so every speed table in this report compares the baseline with the interned-ID prototype only.
+The experiment ran this representation under the same 4.295 GB address-space cap and 700,000 allocation limit as the matrix reported here. On YKT.SOA.303 the run completed the 123,883-occurrence scenarios with approximate routes and ended before the 477,533-occurrence Active only off scenarios returned. The record names no single scenario that exhausted the address space. The run contributes no speed value, so every speed table in this log compares the baseline with the interned-ID prototype only.
 
 The applied representation interns one integer per distinct structure and builds each parent key from its children's integers. A key is then the same size at every occurrence and every depth, and the memo holds one key per distinct structure and evaluation context rather than one nested key per occurrence. The interned-ID prototype completed the matrix where the tuple representation did not.
 
@@ -236,7 +260,7 @@ The nested tuple representation failed on memory before it completed the matrix,
 
 The deduplication mechanic was not promoted. On this evidence it did not make the exact search materially faster, did not avoid the 700,000 allocation limit and changed occurrence evidence.
 
-The tree build and payload come before any browser solve. Their browser cost and sharing only large duplicate subtrees, with the product's occurrence reconstruction preserved exactly, are untested. The helping cases are MATH.MA.880 and MATH.MA.725 recommended+inferred at about 1.8x. The costly cases are YKT.SOA.303 active-only-off at about 0.92x and PSY.324 recommended-only at about 0.53x.
+The tree build and payload come before any browser solve. Two questions remain untested: their browser cost, and sharing only large duplicate subtrees with the product's occurrence reconstruction preserved exactly. The helping cases are MATH.MA.880 and MATH.MA.725 recommended+inferred at about 1.8x. The costly cases are YKT.SOA.303 active-only-off at about 0.92x and PSY.324 recommended-only at about 0.53x.
 
 ## Untested questions
 

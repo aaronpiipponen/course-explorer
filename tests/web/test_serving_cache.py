@@ -31,4 +31,3 @@ def test_serving_caches_are_reused_for_the_supervisor_identity() -> None:
     assert b'"dataset_identity"' in first.catalogue_body
     assert gzip.decompress(first.catalogue_gzip) == first.catalogue_body
     assert first.next_course_reports is second.next_course_reports
-    assert first.course_centroids is second.course_centroids

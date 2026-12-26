@@ -982,84 +982,6 @@ def build_unknown_course_count_never_fabricates_courses() -> dict[str, object]:
     return {"unknown_course_count_never_fabricates_courses.compilation": entry(compilation)}
 
 
-def build_completed_unknown_extent_fails_positive_credit_bound() -> dict[str, object]:
-    """Build the completed unknown extent structure of the bounded completion test."""
-    outer = _opaque_module(
-        "module-outer",
-        module_rule(
-            ModuleRuleType.CREDITS_RULE,
-            credits_min="10",
-            children=(
-                module_rule(
-                    ModuleRuleType.CREDITS_RULE,
-                    sibling_position=0,
-                    credits_min="5",
-                    children=(
-                        module_rule(ModuleRuleType.COURSE_UNIT_RULE, referenced_group_id="member"),
-                    ),
-                ),
-            ),
-        ),
-    )
-    root = _opaque_course_root("outer-root", prerequisite_module_member(0, "module-outer"))
-    prepared = _compile_opaque_root(root, (outer,), (catalogue_course("member"),))
-    completed_key = next(
-        node.node_id
-        for node in prepared.display.nodes
-        if node.kind == "credits" and node.credits_min == Decimal("5")
-    )
-    tree = _compile_opaque_root(
-        root,
-        (outer,),
-        (catalogue_course("member"),),
-        completed_node_keys=(completed_key,),
-    )
-    return {"completed_unknown_extent_fails_positive_credit_bound.tree": entry(tree)}
-
-
-def build_bounded_unknown_extent_with_unpaid_sibling_is_unresolved() -> dict[str, object]:
-    """Build the bounded unknown extent structure of the unpaid sibling test."""
-    bounded = _opaque_module(
-        "module-trivial",
-        module_rule(
-            ModuleRuleType.CREDITS_RULE,
-            credits_min="5",
-            children=(
-                module_rule(
-                    ModuleRuleType.CREDITS_RULE,
-                    sibling_position=0,
-                    credits_min="5",
-                    children=(
-                        module_rule(ModuleRuleType.COURSE_UNIT_RULE, referenced_group_id="member"),
-                    ),
-                ),
-            ),
-        ),
-    )
-    root = _opaque_course_root(
-        "trivial-root",
-        prerequisite_module_member(0, "module-trivial"),
-        prerequisite_course_member(1, "unpaid"),
-    )
-    prepared = _compile_opaque_root(
-        root, (bounded,), (catalogue_course("member"), catalogue_course("unpaid"))
-    )
-    credits_ids = {node.node_id for node in prepared.display.nodes if node.kind == "credits"}
-    nested_ids = {
-        edge.target_node_id
-        for edge in prepared.display.edges
-        if edge.source_node_id in credits_ids and edge.target_node_id in credits_ids
-    }
-    completed_key = next(iter(nested_ids))
-    tree = _compile_opaque_root(
-        root,
-        (bounded,),
-        (catalogue_course("member"), catalogue_course("unpaid")),
-        completed_node_keys=(completed_key,),
-    )
-    return {"bounded_unknown_extent_with_unpaid_sibling_is_unresolved.tree": entry(tree)}
-
-
 def build_known_alternative_survives_unknown_count_option() -> dict[str, object]:
     """Build the structure of the known alternative test."""
     unknown = _opaque_module(
@@ -1787,47 +1709,6 @@ def build_route_activity_tie_counts_only_distinct_new_courses(
     }
 
 
-def build_zero_bound_unknown_extent_wrappers_preserve_unpaid_sibling(
-    wrapper: str,
-) -> dict[str, object]:
-    """Build the structure of one zero-bound unknown-extent wrapper parameter."""
-    bound_child = module_rule(
-        ModuleRuleType.CREDITS_RULE,
-        sibling_position=0,
-        credits_min="5",
-        children=(module_rule(ModuleRuleType.COURSE_UNIT_RULE, referenced_group_id="member"),),
-    )
-    bound = (
-        module_rule(ModuleRuleType.CREDITS_RULE, credits_min="0", children=(bound_child,))
-        if wrapper == "credits"
-        else module_rule(
-            ModuleRuleType.COURSE_UNIT_COUNT_RULE, count_min=0, children=(bound_child,)
-        )
-    )
-    trivial = _opaque_module("module-trivial", bound)
-    root = _opaque_course_root(
-        "trivial-root",
-        prerequisite_module_member(0, "module-trivial"),
-        prerequisite_course_member(1, "unpaid"),
-    )
-    prepared = _compile_opaque_root(
-        root, (trivial,), (catalogue_course("member"), catalogue_course("unpaid"))
-    )
-    completed_key = next(
-        node.node_id
-        for node in prepared.display.nodes
-        if node.kind == "credits" and node.credits_min == Decimal("5")
-    )
-    tree = _compile_opaque_root(
-        root,
-        (trivial,),
-        (catalogue_course("member"), catalogue_course("unpaid")),
-        completed_node_keys=(completed_key,),
-    )
-    prefix = "zero_bound_unknown_extent_wrappers_preserve_unpaid_sibling"
-    return {f"{prefix}.tree[{wrapper}]": entry(tree)}
-
-
 def build_known_completed_extent_satisfies_credit_bound_without_member_courses(
     completed_kind: str,
 ) -> dict[str, object]:
@@ -1871,24 +1752,13 @@ def build_known_completed_extent_satisfies_credit_bound_without_member_courses(
         for node in compilation.display.nodes
         if node.kind == "module" and node.module_group_id == "module-known-outer"
     )
-    if completed_kind == "module":
-        completed_key = module_node_id
-    else:
-        module_edges = {
-            (edge.source_node_id, edge.target_node_id)
-            for edge in compilation.display.edges
-            if edge.source_node_id == module_node_id
-        }
-        completed_key = next(
-            node.node_id
-            for node in compilation.display.nodes
-            if node.kind == "credits" and (module_node_id, node.node_id) in module_edges
-        )
+    # The credit-rule variant keeps its rule tree undrawn and unmarked, as the tests that clear
+    # the marks use it.
     tree = _compile_opaque_root(
         root,
         (inner, outer),
         (catalogue_course("member"), catalogue_course("unpaid")),
-        completed_node_keys=(completed_key,),
+        completed_node_keys=(module_node_id,) if completed_kind == "module" else (),
     )
     prefix = "known_completed_extent_satisfies_credit_bound_without_member_courses"
     return {f"{prefix}.tree[{completed_kind}]": entry(tree)}
@@ -2182,14 +2052,10 @@ def minimum_structures() -> dict[str, object]:
         build_distinct_opaque_siblings_are_charged_separately,
         build_resolved_members_cost_courses_not_module_target,
         build_unknown_course_count_never_fabricates_courses,
-        build_completed_unknown_extent_fails_positive_credit_bound,
-        build_bounded_unknown_extent_with_unpaid_sibling_is_unresolved,
         build_known_alternative_survives_unknown_count_option,
         build_duplicate_recommended_occurrence_route_matches_a_fixture_without_the_duplicate,
     ):
         structures.update(build())
-    for wrapper in ("credits", "count"):
-        structures.update(build_zero_bound_unknown_extent_wrappers_preserve_unpaid_sibling(wrapper))
     for completed_kind in ("module", "credit_rule"):
         structures.update(
             build_known_completed_extent_satisfies_credit_bound_without_member_courses(

@@ -6,7 +6,7 @@ import { useWebFeatures } from "../../app/useWebFeatures";
 import { useProfileSelector } from "../../state/useProfileSelector";
 import { useWording } from "../useWording";
 import { searchMethodLabel } from "../wording";
-import { courseCredits, courseName } from "./presentation";
+import { creditsText, courseName } from "./presentation";
 import { CourseMenu } from "./CourseMenu";
 import { useCourseMenuTrigger } from "./useCourseMenuTrigger";
 import { useMediaQuery } from "../useMediaQuery";
@@ -17,6 +17,8 @@ export type CoursePick = {
   onPick: () => void;
   text: string;
   ariaLabel: string;
+  /** Draw the row with the shared current-row tint for a course the caller already holds. */
+  current?: boolean;
 };
 
 /** Props one caller supplies to the element that opens its course menu. */
@@ -107,9 +109,7 @@ function CourseCardView({
           {courseName(course, language)}
         </span>
         <span className="course-meta course-meta-cell">
-          <span className="course-credit">
-            {courseCredits(course, language)}
-          </span>
+          <span className="course-credit">{creditsText(course, language)}</span>
           <span
             className={`course-activity ${course.is_active ? "active" : "inactive"}`}
           >

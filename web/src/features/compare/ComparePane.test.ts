@@ -8,6 +8,7 @@ import { WebFeaturesContext } from "../../app/webFeaturesContext";
 import { NoticeProvider } from "../../shared/NoticeProvider";
 import { StoreContext } from "../../state/context";
 import { createBrowserStore, type BrowserStore } from "../../state/store";
+import { uiText } from "../../shared/wording";
 import type {
   CourseComparisonReport,
   CourseSummary,
@@ -15,6 +16,7 @@ import type {
 } from "../../api/types";
 import { ComparePane } from "./ComparePane";
 import { replaceComparisonSlot } from "./actions";
+import { waitFor } from "../../test/waitFor";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -107,6 +109,7 @@ describe("Compare slot hydration", () => {
 
   it("retains the unchanged slot summary when the other slot changes", async () => {
     const summaryRequests: string[][] = [];
+    let failComparison = false;
     const fetchFixture = vi.fn(
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const path = String(input);
@@ -121,6 +124,12 @@ describe("Compare slot hydration", () => {
           return response(report);
         }
         if (path === "/api/comparison") {
+          if (failComparison)
+            return {
+              ok: false,
+              status: 500,
+              json: async () => ({}),
+            } as unknown as Response;
           return response(
             comparisonReport(
               summaries[body.course_a as string],
@@ -177,6 +186,7 @@ describe("Compare slot hydration", () => {
                       fi: "Lähdemerkintä",
                     },
                     assumed_course_credits: "5",
+                    instance_key: "test-site",
                     study_plan_script: null,
                     study_plan_formats: [],
                   },
@@ -204,6 +214,18 @@ describe("Compare slot hydration", () => {
       expect(summaryRequests).toEqual([["course-c"]]);
       expect(container.querySelector('[data-slot="1"] .course-card')).toBe(
         unchanged,
+      );
+
+      // A refused comparison shows the error notice without the empty-slot prompt.
+      failComparison = true;
+      await act(async () => {
+        replaceComparisonSlot(store, "course-a", 1);
+      });
+      await waitFor(() =>
+        expect(container.querySelector(".error-notice")).toBeTruthy(),
+      );
+      expect(container.textContent).not.toContain(
+        uiText("en", "Select two courses to compare"),
       );
     } finally {
       window.matchMedia = originalMatchMedia;

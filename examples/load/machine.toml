@@ -1,8 +1,9 @@
-# Example machine configuration for the serving load tooling. Copy this file to
-# tools/load/machine.toml and replace the values with the machine's own. The three [stack]
+# Example machine configuration for the serving load tooling.
+#
+# Copy this file to tools/load/machine.toml and replace the values with the machine's own. The three [stack]
 # host values must be 127.0.0.1.
 [stack]
-# The stack binds loopback only. The load client reaches it through its own SSH local forward.
+# The stack binds loopback only. The server opens the forward to the load client.
 web_host = "127.0.0.1"
 web_port = 18026
 web_workers = 4
@@ -22,9 +23,5 @@ host = "load-client.example.org"
 user = "load"
 directory = "C:\\course-explorer-load"
 k6 = "C:\\tools\\k6.exe"
-# The SSH target the load client reaches to open its forward to the stack's loopback port.
-tunnel_host = "server.example.org"
-tunnel_user = "operator"
-tunnel_port = 22
-# The loopback port on the load client that carries the forward.
+# The loopback port on the load client that receives the server-opened forward.
 forward_port = 18026

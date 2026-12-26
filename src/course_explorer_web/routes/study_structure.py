@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, Response
 
+from course_explorer.serving_artifacts import DatasetEnvelope
 from course_explorer.study_structure import commands
 from course_explorer_web.reports import dataset_report_response
 from course_explorer_web.request_limits import BoundedRequest
@@ -36,4 +37,4 @@ def study_structure(request: StudyStructureRequest) -> Response:
         academic_year_start=bundle.academic_year_start,
         session_factory=cache.database.factory(),
     )
-    return dataset_report_response(report, serving)
+    return dataset_report_response(report, DatasetEnvelope(dataset_identity=serving.identity))

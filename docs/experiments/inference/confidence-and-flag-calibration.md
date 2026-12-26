@@ -1,10 +1,14 @@
 # Confidence and flag calibration
 
-This report tests whether the confidence and the finding flags a model states can decide which inferred prerequisites reach publication.
+This log tests whether the confidence and the finding flags a model states can decide which inferred prerequisites reach publication.
 
-**Evidence status:** Comparative. **Run dates:** 26, 28 and 29 September 2026.
+**Development log.** Runs of 26, 28 and 29 September 2026. Every saved answer is one sample.
 
-The [Experiments section](/docs/experiments/README.md#inference) gives the catalogue, the evidence labels and the hardware specifications. This report covers one line of the inference work: the stated confidence and the finding flags as a gate on publication. The [Reference answers and judging](/docs/experiments/inference/reference-answers-and-judging.md) page states the reference answers, the blind judge, the four verdicts, the rubric and the correction of the reference. The [held-out local model quality](/docs/experiments/inference/held-out-model-quality.md) report states the model comparison and the policy that was selected from it.
+**Outcome:** No confidence cutoff, flag cutoff, finding drop or demotion was adopted, and no candidate rule improved the ByteShape fit 100 or the distinct 50. Required support rose only from 0.48 at 0.70 or above to 0.57 at 0.90 or above, and all 18 unsupported findings on the ByteShape fit 100 sat at confidence 0.95.
+
+The [Experiments section](/docs/experiments/README.md#inference) gives the catalogue and the hardware specifications. This log covers one line of the inference work: the stated confidence and the finding flags as a gate on publication.
+
+The [Reference answers and judging](/docs/experiments/inference/reference-answers-and-judging.md) page states the reference answers, the blind judge, the four verdicts, the rubric and the correction of the reference. The [Held-out local model quality](/docs/experiments/inference/held-out-model-quality.md) log states the model comparison and the policy that was selected from it.
 
 ## The question
 
@@ -66,7 +70,11 @@ From 0.70 or above to 0.90 or above the required set falls from 185 findings to 
 
 ### What the bins showed
 
-For required options the supported rate rose only from 0.48 at 0.70 or above to 0.57 at 0.90 or above, by way of 0.49 at 0.80 or above and 0.55 at 0.85 or above. The individual bins were not monotone. The 64-finding 0.80 bin held 0.39, below the 0.50 of the six-finding 0.75 bin, and the seven-finding 0.60 bin held 0.57. At 0.90 or above, 24 of 56 required findings were not supported, 16 `partly`, six `unsupported` and two `unclear`, or 43 percent. The `partly` verdict also dominated several required cells, with 26 of the 64 findings at 0.80.
+For required options the supported rate rose only from 0.48 at 0.70 or above to 0.57 at 0.90 or above, by way of 0.49 at 0.80 or above and 0.55 at 0.85 or above.
+
+The individual bins were not monotone. The 64-finding 0.80 bin held 0.39, below the 0.50 of the six-finding 0.75 bin, and the seven-finding 0.60 bin held 0.57. The `partly` verdict also dominated several required cells, with 26 of the 64 findings at 0.80.
+
+At 0.90 or above, 24 of 56 required findings were not supported: 16 `partly`, six `unsupported` and two `unclear`, or 43 percent.
 
 Recommended options were mildly better and improving, 0.61 at 0.70, 0.67 at 0.75 and 0.77 at 0.80. Only one recommended finding was emitted above 0.80, so no cutoff above 0.80 was usable for the category.
 
@@ -84,13 +92,13 @@ In total, 161 of the 200 targets carried at least one routing flag. The 34 requi
 
 Keeping required findings only at routing confidence 0.8 or above, with neither `directness_ambiguity` nor `substitute_overlap_ambiguity`, retained 44 findings: 29 supported, nine `partly`, four `unsupported` and two `unclear`. That is an in-sample observation and not a chosen filter.
 
-A split-half check fitted the rule on one half of the 200 targets and scored it on the other. The halves were 100 targets each, sorted by identity and shuffled with seed 20260926, and the search covered routing cutoffs and the exclusion of zero to three of the five saved flags. Mean supported share on the fitting half was 0.75, and on the held-out half 0.57, against 0.48 with no filter. That is a weak out-of-sample signal.
+A split-half check fitted the rule on one half of the 200 targets and scored it on the other. The halves were 100 targets each, sorted by identity and shuffled with seed 20260926. The search covered routing cutoffs and the exclusion of zero to three of the five saved flags. Mean supported share on the fitting half was 0.75, and on the held-out half 0.57, against 0.48 with no filter. That is a weak out-of-sample signal.
 
-Two observations closed this route. The reference model's evidence strings did not distinguish a correct claim from an incorrect one, so they were not turned into a text classifier. The routing flags were part of the result schema that prompt v6 used, and the per-finding flag schema replaced that form, so a rule fitted on the target-level flags could not be carried into the per-finding flags. The target-level metadata stayed raw evidence.
+Two observations closed this route. The reference model's evidence strings did not distinguish a correct claim from an incorrect one, so they were not turned into a text classifier. The routing flags were part of the result schema that prompt v6 used. The per-finding flag schema replaced that form, so a rule fitted on the target-level flags could not be carried into the per-finding flags. The target-level metadata stayed raw evidence.
 
 ## The held-out rule fit
 
-The test moved to a local model's own per-finding confidence and flags. Qwen3.8-27B IQ3_S ByteShape, with prompt v9 and schema version 2, answered all 150 held-out targets with 150 valid results, and its 168 findings were judged blind. Within the 150, the 50 shared comparison targets served as the distinct validation set, and the other 100 were the fit set. A drop or demote rule was fitted on the 100 and applied unchanged to the 50.
+The test moved to a local model's own per-finding confidence and flags. Qwen3.8-27B IQ3_S ByteShape, with prompt v9 and schema version 2, answered all 150 held-out targets with 150 valid results. Its 168 findings were judged blind. Within the 150, the 50 shared comparison targets served as the distinct validation set, and the other 100 were the fit set. A drop or demote rule was fitted on the 100 and applied unchanged to the 50.
 
 The search covered a baseline, a drop of findings at confidence 0.80 or below, 0.85 or below and 0.90 or below, a drop of any flagged finding, a demotion of required options flagged `requiredness_uncertain`, and one rule that combined a 0.90 cutoff with that demotion. Of the 168 findings, 109 sat on the fit 100, and 18 of those were unsupported.
 
@@ -125,7 +133,7 @@ The same target-level check was repeated on the 150. Of those targets, 107 held 
 
 Routing confidence was 0.9 on 147 of 168 findings, and routing flags were empty on 154 of 168. The metadata therefore marked targets with no unsupported finding rather than harmful ones, and no low-confidence target was harmful.
 
-Qwen3.8-27B IQ3-MIX (MIX below) added the same observation. MIX ran the 50 and then the other 100, and its 150 targets held 15 unsupported required findings among 100 required findings. All 11 unsupported findings on the other 100 lacked both a finding flag and a routing flag. The ByteShape rule was not transferred to MIX and was not refitted to it, so a MIX-specific calibration is untested.
+Qwen3.8-27B IQ3-MIX (MIX below) added the same observation. MIX ran the 50 and then the other 100. Its 150 targets held 15 unsupported required findings among 100 required findings. All 11 unsupported findings on the other 100 lacked both a finding flag and a routing flag. The ByteShape rule was not transferred to MIX and was not refitted to it, so a MIX-specific calibration is untested.
 
 ## The selected policy
 
@@ -133,11 +141,19 @@ Three signals were tested as a gate, and each ended without a rule. The diagram 
 
 ![The three tests of confidence and flags. The stated confidence of the 386 judged findings was read in bins, the target-level routing confidence and flags were checked on the 200 reference targets, and a drop or demote rule was fitted on 100 ByteShape fit targets and applied to the distinct 50. Each test ended without a rule.](/docs/diagrams/inference-confidence-flag-tests.svg)
 
-On 29 September 2026 the policy was selected and applied. It keeps inferred recommended options exactly as emitted, applies no confidence cutoff and no flag cutoff, drops no emitted finding and demotes no required finding to recommended. Per-finding confidence and flags, and target-level routing confidence and flags, are retained as raw evidence and never filter or transform published output. [Inference](/docs/backend/inference/inference.md#proposals-and-publication) states the applied configuration: `INFERENCE_RECOMMENDATION_POLICY` is `include`, and `INFERENCE_FINDING_FILTER_POLICY` is `none`.
+On 29 September 2026 the policy was selected and applied. It keeps inferred recommended options exactly as emitted. It applies no confidence cutoff and no flag cutoff, drops no emitted finding and demotes no required finding to recommended.
 
-No target is rerouted because its output looks uncertain. The one deduction against official data is composition, which absorbs an inferred option that an official option already names in full, removes from an inferred option the members that an official option of the other category covers, and drops an equivalence group that repeats the target course and one official single-course substitute. That deduction compares the output with official structure, and it is not a confidence or flag filter.
+Per-finding confidence and flags, and target-level routing confidence and flags, are retained as raw evidence and never filter or transform published output. [Inference](/docs/backend/inference/inference.md#proposals-and-publication) states the applied configuration: `INFERENCE_RECOMMENDATION_POLICY` is `include`, and `INFERENCE_FINDING_FILTER_POLICY` is `none`.
 
-The fitted ByteShape rule was not transferred, because it had failed on distinct targets. A MIX-specific rule was neither fitted nor rejected on its own evidence. The [held-out local model quality](/docs/experiments/inference/held-out-model-quality.md) report states the selected configuration and the measured quality it keeps.
+No target is rerouted because its output looks uncertain. The one deduction against official data is composition. It does three things:
+
+- It drops an inferred option that holds every course of an official option of the same category.
+- It removes from an inferred option the courses of an official option of the other category that the inferred option holds in full.
+- It drops an equivalence group that repeats the target course and one official single-course substitute.
+
+That deduction compares the output with official structure, and it is not a confidence or flag filter.
+
+The fitted ByteShape rule was not transferred, because it had failed on distinct targets. A MIX-specific rule was neither fitted nor rejected on its own evidence. The [held-out local model quality](/docs/experiments/inference/held-out-model-quality.md) log states the selected configuration and the measured quality it keeps.
 
 ## What the numbers support
 

@@ -6,7 +6,7 @@ host restart. The clock measures only elapsed time while an owned local GPU runt
 including its between-unit dwell, accumulates across runtime switches and same-boot pauses, and
 persists at completed atomic-unit checkpoints as well as at committed failed-generation-attempt
 checkpoints (so repeated local rejections cannot starve the reboot interval). The clock and the
-due read honour the one configured restart toggle. The handshake reads the worker host's boot
+due read honor the one configured restart toggle. The handshake reads the worker host's boot
 identity, issues exactly one restart through the worker transport, and proves a changed boot plus
 a healthy worker environment before returning. Both owners read one per-session ``gpu-clock.json``
 schema-1 record and the transport/connection settings, and whichever worker host runs the GPU mode

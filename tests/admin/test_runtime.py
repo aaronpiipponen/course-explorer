@@ -445,7 +445,7 @@ def test_inference_runtime_rejects_exited_owned_child(
 def test_owned_runtime_refuses_occupied_or_foreign_process(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """An occupied port spawns nothing. A reused foreign PID is never signalled or overwritten."""
+    """An occupied port spawns nothing. A reused foreign PID is never signaled or overwritten."""
     monkeypatch.setattr(Path, "home", staticmethod(lambda: tmp_path))
     directory = _prepare_runtime(tmp_path)
     spec = _spec(tmp_path)

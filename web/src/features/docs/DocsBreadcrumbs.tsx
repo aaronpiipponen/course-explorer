@@ -1,7 +1,12 @@
-/** Canonically labelled wiki breadcrumb chain. */
+/** Canonically labeled wiki breadcrumb chain. */
 import { Fragment } from "react";
+import { docsAddress } from "../../../tools/wiki/address.mjs";
 import { DOCS_PAGES, DOCS_SECTIONS, type DocsPageId } from "./registry";
 
+/**
+ * Render the wiki breadcrumb chain from the home page through the page's section and parent
+ * pages.
+ */
 export function DocsBreadcrumbs({ pageId }: { pageId: DocsPageId }) {
   if (pageId === "home")
     return <div className="docs-crumbs">{DOCS_PAGES.home.nav}</div>;
@@ -19,12 +24,12 @@ export function DocsBreadcrumbs({ pageId }: { pageId: DocsPageId }) {
   const below = chain.slice(1);
   return (
     <div className="docs-crumbs">
-      <a href="/docs#home">{DOCS_PAGES.home.nav}</a>
+      <a href={docsAddress("home")}>{DOCS_PAGES.home.nav}</a>
       <span>/</span>
       {below.length === 0 ? (
         section.title
       ) : (
-        <a href={`/docs#${section.page}`}>{section.title}</a>
+        <a href={docsAddress(section.page)}>{section.title}</a>
       )}
       {below.map((id) => (
         <Fragment key={id}>
@@ -32,7 +37,7 @@ export function DocsBreadcrumbs({ pageId }: { pageId: DocsPageId }) {
           {id === pageId ? (
             DOCS_PAGES[id].nav
           ) : (
-            <a href={`/docs#${id}`}>{DOCS_PAGES[id].nav}</a>
+            <a href={docsAddress(id)}>{DOCS_PAGES[id].nav}</a>
           )}
         </Fragment>
       ))}

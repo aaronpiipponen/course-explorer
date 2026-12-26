@@ -48,6 +48,16 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const clearAction = useCallback((key: string) => {
+    setNotices((current) => {
+      const match = current.find((notice) => notice.key === key);
+      if (!match?.action) return current;
+      return current.map((notice) =>
+        notice.id === match.id ? { ...notice, action: undefined } : notice,
+      );
+    });
+  }, []);
+
   const show = useCallback(
     (
       text: (language: DisplayLanguage) => string,
@@ -109,7 +119,10 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const api = useMemo<NoticeApi>(() => ({ show, dismiss }), [dismiss, show]);
+  const api = useMemo<NoticeApi>(
+    () => ({ show, dismiss, clearAction }),
+    [clearAction, dismiss, show],
+  );
 
   return (
     <NoticeContext.Provider value={api}>

@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type {
   CourseSummary,
+  ModuleSummary,
   StructureRule,
   StudyStructureReport,
 } from "../../api/types";
@@ -12,9 +13,11 @@ import {
   NO_CONTENT,
   officialHomes,
   indexResolved,
+  buildProgrammeForest,
+  modulePlace,
   type StructureEntry,
 } from "./model";
-import { emptyEdits } from "./state";
+import { emptyEdits, UNPLACED_KEY } from "./state";
 import { resetScope } from "./edits";
 import { uiText } from "../../shared/wording";
 import { displayContents } from "./display";
@@ -36,6 +39,7 @@ const rule = (
 ): StructureRule => ({
   node_type,
   sibling_position,
+  local_id: null,
   require_min: null,
   require_max: null,
   all_mandatory: null,
@@ -50,13 +54,15 @@ const rule = (
   unresolved: null,
   ...fields,
 });
-const moduleSummary = {
+const moduleSummary: ModuleSummary = {
   group_id: "root",
   source_version_id: "root",
   module_type: "DegreeProgramme",
   code: "ROOT",
   name_fi: "Root",
   name_en: "Root",
+  credits_min: null,
+  credits_max: null,
 };
 
 describe("structure projection", () => {
@@ -66,7 +72,7 @@ describe("structure projection", () => {
       const module = {
         ...moduleSummary,
         group_id: "nested",
-        module_type: "StudyModule",
+        module_type: "StudyModule" as const,
         code: "NEST",
         name_fi: "Nested",
         name_en: "Nested",
@@ -75,6 +81,7 @@ describe("structure projection", () => {
         module,
         target_credits_min: null,
         target_credits_max: null,
+        year_tag: null,
         rule: rule("CompositeRule", 0, {
           all_mandatory: true,
           children: [rule("CourseUnitRule", 0, { course: repeated })],
@@ -117,13 +124,14 @@ describe("structure projection", () => {
         module: moduleSummary,
         target_credits_min: null,
         target_credits_max: null,
+        year_tag: null,
         rule: rule("CompositeRule", 0, {
           all_mandatory: true,
           children: [mandatory, oneChoice, credits],
         }),
       };
       const tree = buildStructure(
-        { academic_year_start: 2026, root },
+        { academic_year_start: 2026, member_group_ids: [], root },
         "r",
         language,
       );
@@ -239,10 +247,12 @@ describe("structure projection", () => {
       });
       const wrapperReport: StudyStructureReport = {
         academic_year_start: 2026,
+        member_group_ids: [],
         root: {
           module: moduleSummary,
           target_credits_min: "20",
           target_credits_max: null,
+          year_tag: null,
           rule: rule("CreditsRule", 3, {
             credits_min: "20",
             children: [
@@ -279,7 +289,7 @@ describe("structure projection", () => {
       const customModule = {
         ...moduleSummary,
         group_id: "custom-module",
-        module_type: "StudyModule",
+        module_type: "StudyModule" as const,
       };
       const choicePlacement = resolveStructure(
         tree,
@@ -292,10 +302,12 @@ describe("structure projection", () => {
           reports: {
             "custom-module": {
               academic_year_start: 2026,
+              member_group_ids: [],
               root: {
                 module: customModule,
                 target_credits_min: null,
                 target_credits_max: null,
+                year_tag: null,
                 rule: rule("CompositeRule", 0, { all_mandatory: true }),
               },
             },
@@ -313,10 +325,12 @@ describe("structure projection", () => {
       const bundleChoice = buildStructure(
         {
           academic_year_start: 2026,
+          member_group_ids: [],
           root: {
             module: moduleSummary,
             target_credits_min: null,
             target_credits_max: null,
+            year_tag: null,
             rule: rule("CompositeRule", 0, {
               require_min: 0,
               require_max: 1,
@@ -405,21 +419,23 @@ describe("structure projection", () => {
     const module = {
       ...moduleSummary,
       group_id: "nested",
-      module_type: "StudyModule",
+      module_type: "StudyModule" as const,
       code: "NEST",
     };
     const extraModule = {
       ...moduleSummary,
       group_id: "extra",
-      module_type: "StudyModule",
+      module_type: "StudyModule" as const,
       code: "EXTRA",
     };
     const nestedReport: StudyStructureReport = {
       academic_year_start: 2026,
+      member_group_ids: [],
       root: {
         module: extraModule,
         target_credits_min: null,
         target_credits_max: null,
+        year_tag: null,
         rule: rule("CompositeRule", 0, {
           all_mandatory: true,
           children: [
@@ -430,10 +446,12 @@ describe("structure projection", () => {
     };
     const rootReport: StudyStructureReport = {
       academic_year_start: 2026,
+      member_group_ids: [],
       root: {
         module: moduleSummary,
         target_credits_min: null,
         target_credits_max: null,
+        year_tag: null,
         rule: rule("CompositeRule", 0, {
           all_mandatory: true,
           children: [
@@ -443,6 +461,7 @@ describe("structure projection", () => {
                 module,
                 target_credits_min: null,
                 target_credits_max: null,
+                year_tag: null,
                 rule: nestedReport.root.rule,
               },
             }),
@@ -451,6 +470,7 @@ describe("structure projection", () => {
                 module,
                 target_credits_min: null,
                 target_credits_max: null,
+                year_tag: null,
                 rule: nestedReport.root.rule,
               },
             }),
@@ -513,15 +533,17 @@ describe("structure projection", () => {
       ...moduleSummary,
       group_id: "wrapper",
       source_version_id: "wrapper-v1",
-      module_type: "StudyModule",
+      module_type: "StudyModule" as const,
       code: "WRAPPER",
     };
     const tree = buildStructure({
       academic_year_start: 2026,
+      member_group_ids: [],
       root: {
         module: moduleSummary,
         target_credits_min: null,
         target_credits_max: null,
+        year_tag: null,
         rule: rule("CompositeRule", 0, {
           all_mandatory: true,
           children: [
@@ -535,6 +557,7 @@ describe("structure projection", () => {
                     module: wrapper,
                     target_credits_min: null,
                     target_credits_max: null,
+                    year_tag: null,
                     rule: rule("CompositeRule", 0, {
                       all_mandatory: true,
                       children: [
@@ -596,5 +619,62 @@ describe("structure projection", () => {
       expect(
         resolveStructure(tree, edits, NO_CONTENT).versionSelectionRequiredIds,
       ).toEqual([]);
+  });
+
+  it("places a module as a programme, in Unplaced studies, under a holder or nowhere", () => {
+    const nested = {
+      ...moduleSummary,
+      group_id: "nested",
+      module_type: "StudyModule" as const,
+      code: "NEST",
+    };
+    const extra = { ...nested, group_id: "extra", code: "EXTRA" };
+    const body = rule("CompositeRule", 0, { all_mandatory: true });
+    const rootReport: StudyStructureReport = {
+      academic_year_start: 2026,
+      member_group_ids: [],
+      root: {
+        module: moduleSummary,
+        target_credits_min: null,
+        target_credits_max: null,
+        year_tag: null,
+        rule: rule("CompositeRule", 0, {
+          all_mandatory: true,
+          children: [
+            rule("ModuleRule", 0, {
+              module: {
+                module: nested,
+                target_credits_min: null,
+                target_credits_max: null,
+                year_tag: null,
+                rule: body,
+              },
+            }),
+          ],
+        }),
+      },
+    };
+    const extraReport: StudyStructureReport = {
+      academic_year_start: 2026,
+      member_group_ids: [],
+      root: {
+        module: extra,
+        target_credits_min: null,
+        target_credits_max: null,
+        year_tag: null,
+        rule: body,
+      },
+    };
+    const projection = resolveStructure(
+      buildProgrammeForest([rootReport]),
+      { ...emptyEdits(), modulePlacements: { extra: UNPLACED_KEY } },
+      { reports: { extra: extraReport }, courses: new Map() },
+    );
+    const place = (groupId: string) =>
+      modulePlace(projection, ["root"], groupId);
+    expect(place("root")).toEqual({ kind: "programme" });
+    expect(place("extra")).toEqual({ kind: "unplaced" });
+    expect(place("nested")).toEqual({ kind: "held", holder: moduleSummary });
+    expect(place("unknown")).toEqual({ kind: "absent" });
   });
 });

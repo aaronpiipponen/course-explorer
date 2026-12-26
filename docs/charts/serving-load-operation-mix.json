@@ -1,7 +1,7 @@
 {
   "type": "bar",
   "title": "Operation mix of one light cycle and one heavy cycle",
-  "description": "The operations in one light cycle and one heavy cycle of the capacity workload, counted by operation. Both cycles hold 44 operations, and the heavy cycle trades searches and comparisons for prerequisite, recommendation and next-course requests.",
+  "description": "The operations in one light cycle and one heavy cycle of the capacity workload, counted by operation. Both cycles hold 44 operations, and the heavy cycle trades searches for prerequisite, recommendation and next-course requests.",
   "valueAxis": "Operations per cycle",
   "categories": [
     "Title search",

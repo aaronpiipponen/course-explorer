@@ -26,7 +26,6 @@ from course_explorer.db.models import (
     SourceSnapshot,
 )
 from course_explorer.db.session import session_scope
-from course_explorer.embeddings import neighbors
 from course_explorer.embeddings.generation import embedding_configuration_sha256
 from course_explorer.enums import (
     CourseEmbeddingStatus,
@@ -206,18 +205,6 @@ def _add_chunk(
             embedding=(list(cosine_vector(cosine)) if is_completed else None),
         )
     )
-
-
-def seed_neighbors(factory: object, *, rows_per_chunk: int = 10) -> None:
-    """Replace the stored neighbour rows of the fixture chunk graph."""
-    with session_scope(factory) as session:
-        neighbors.replace_all(
-            session,
-            embedding_configuration_hash=embedding_configuration_sha256(embedding_settings()),
-            rows_per_chunk=rows_per_chunk,
-            hnsw_iterative_scan="relaxed_order",
-            hnsw_max_scan_tuples=20000,
-        )
 
 
 def _seed_semantic_courses(database: tuple[Engine, object]) -> dict[str, UUID]:

@@ -1,8 +1,10 @@
 # Read memory and bounded reads
 
-Three read shapes for one recommendation pool are compared by the client memory they retain and by whether the smallest returns the same result.
+This log compares three read shapes for one recommendation pool by the client memory they retain and by whether the smallest returns the same result.
 
-**Evidence status:** Comparative. **Run date:** 21 October 2026.
+**Development log.** Runs of 21 October 2026. The measurements use fixed cohorts and one pinned dataset, with one recorded pass per sequence.
+
+**Outcome:** not adopted. The bounded read returned 319 of 319 results at a 171.5 MB process peak against 546.9 MB, about two seconds slower per recorded sample.
 
 ## The question
 
@@ -84,11 +86,15 @@ The growth on the candidate read for the three shapes is plotted below.
 
 ![Resident growth at the 50-course basis for the full carrier read, the descriptive read and the streamed 512-row read. The full carrier read adds 233.9 MB, and the descriptive and streamed reads add 18.7 and 15.5 MB.](/docs/charts/runtime-memory-candidate-retention.svg)
 
-At the 50-course basis the full candidate read added 233.9 MB and set a 753.2 MB process peak. The descriptive candidate read added 18.7 MB. The streamed read held a 31,363,072-byte float32 matrix, 31.36 MB for 7,657 rows by 1,024 components, and added 15.5 MB at 512 rows. The 128-row partition added 0.0 MB. The two streamed deltas differ while the matrix is the same size, so the difference reflects allocator state, not matrix size.
+At the 50-course basis the full candidate read added 233.9 MB and set a 753.2 MB process peak. The descriptive candidate read added 18.7 MB. The streamed read held a 31,363,072-byte float32 matrix, 31.36 MB for 7,657 rows by 1,024 components. It added 15.5 MB at 512 rows, and the 128-row partition added 0.0 MB.
+
+The two streamed deltas differ while the matrix is the same size, so the difference reflects allocator state, not matrix size.
 
 The full candidate read holds every chunk as a carrier, so the 233.9 MB is carrier retention, not array bytes. The streamed read holds the matrix and one bounded partition. Resident memory did not return to the post-import baseline because Python allocator arenas remain resident, and this line makes no claim that freed carriers return memory to the operating system.
 
-The streamed candidate read used two SQL statements of at most 1,000 triples each. At the 50-course basis it used 90 partitions at 128 rows and 23 at 512 rows, with a largest partition of 128 or 512 rows. Its chunk digest equals the saved descriptive digest, and the recorded streamed row counts equal the full-read counts. The full-row equality is recorded but not a code-enforced assertion, so a skipped non-descriptive row would not fail the comparison.
+The streamed candidate read used two SQL statements of at most 1,000 triples each. At the 50-course basis it used 90 partitions at 128 rows and 23 at 512 rows, with a largest partition of 128 or 512 rows.
+
+Its chunk digest equals the saved descriptive digest, and the recorded streamed row counts equal the full-read counts. The full-row equality is recorded but not a code-enforced assertion, so a skipped non-descriptive row would not fail the comparison.
 
 ## The matched bounded read
 
@@ -126,7 +132,9 @@ The process peak and the largest recorded sample growth of the two legs are plot
 
 The bounded leg lowered the process peak by 375.4 MB and each recorded sample growth by 241 to 254 MB. It was about 2 s slower per recorded sample, 17 to 20 percent, 10.0 s over the four sample runs and 9.3 s over the whole process.
 
-A process peak belongs to the sequence that produced it. The 753.2 MB peak in the growth table came from the full candidate read of 11,405 rows in its own sequence, which started from a 139.8 MB post-representative baseline. The matched materialized leg read 7,657 descriptive rows from a 113.7 MB fresh baseline and peaked at 546.9 MB. Subtracting 171.5 from 753.2 would charge a difference in read shape, row count and process state to the bounded read, so the paired result is 546.9 to 171.5 MB.
+A process peak belongs to the sequence that produced it. The 753.2 MB peak in the growth table came from the full candidate read of 11,405 rows, which ran in its own sequence. That sequence started from a 139.8 MB post-representative baseline.
+
+The matched materialized leg read 7,657 descriptive rows from a 113.7 MB fresh baseline and peaked at 546.9 MB. Subtracting 171.5 from 753.2 would charge a difference in read shape, row count and process state to the bounded read. The paired result is therefore 546.9 to 171.5 MB.
 
 The materialized carrier arithmetic is 255.0 MB from 7,657 descriptive rows at 33,309 bytes per measured carrier, consistent with the recorded growth. The bounded leg holds one candidate group's carriers and one row partition. The warmup sets the process high-water mark, which masks the per-sample peak excess, so the warmup growth and the per-sample resident deltas are the evidence.
 
@@ -144,7 +152,9 @@ Two prepared candidate matrices from the fixed 50-course basis vectors, 31,363,0
 | 33.6 MB | 6 | 1 | 5 | 1 | 3 | 31,358,976 bytes | 228.0 to 165.5 |
 | 134.2 MB | 6 | 2 | 4 | 2 | 0 | 62,722,048 bytes | 259.4 to 196.9 |
 
-A 33.6 MB bound holds one of the two matrices, so a second key evicts the first. A 134.2 MB bound holds both, and expiry removes each after the 2 s window. After clearing the 134.2 MB cache, resident memory fell by 62,488,576 bytes, 62.49 MB, which matches the two held matrices within allocator granularity. The 33.6 MB release is larger than its retained bytes because it follows the no-cache policy in the same process.
+A 33.6 MB bound holds one of the two matrices, so a second key evicts the first. A 134.2 MB bound holds both, and expiry removes each after the 2 s window. After clearing the 134.2 MB cache, resident memory fell by 62,488,576 bytes, 62.49 MB, which matches the two held matrices within allocator granularity.
+
+The 33.6 MB release is larger than its retained bytes because it follows the no-cache policy in the same process.
 
 ### Course facts
 
@@ -165,7 +175,9 @@ Each policy ran one cold six-call sequence in a fresh process. The four requeste
 | 33.6 MB | 5 | 1 | 1 | 0 | 2,622,010 bytes | 159.6 | 159.6 |
 | 134.2 MB | 5 | 1 | 1 | 0 | 2,622,010 bytes | 159.9 | 159.9 |
 
-The four entries total 2,622,010 bytes, 2.62 MB, far below the 33.6 MB bound. The 33.6 MB and 134.2 MB bounds are not exercised at the measured per-course payload size and no eviction occurs. Whole-entry arithmetic at the largest measured entry gives 40 entries at 33.6 MB and 161 entries at 134.2 MB. The bounds count object-graph bytes, not resident memory.
+The four entries total 2,622,010 bytes, 2.62 MB, far below the 33.6 MB bound. The 33.6 MB and 134.2 MB bounds are not exercised at the measured per-course payload size, and no eviction occurs.
+
+Whole-entry arithmetic at the largest measured entry gives 40 entries at 33.6 MB and 161 entries at 134.2 MB. The bounds count object-graph bytes, not resident memory.
 
 A cold miss issued one SQL statement, and a hit issued none. The first A call took 0.203 to 0.214 s, each other cold miss 0.136 to 0.162 s, the hit 0.000 s and the expired A call 0.198 to 0.199 s.
 
@@ -173,11 +185,15 @@ Expiry works on access. Key A expired after the 2 s window and was re-read on th
 
 Post-clear resident memory was 15.9 to 16.2 MB above the fresh baseline, while the Python-traced figure returned to about 0.11 MB above it. The no-cache process ended 5.0 MB above its baseline. Entry sizing walks allocate a transient identity set, so a call's resident growth and time include that accounting work.
 
-Neither prepared cache became a product facility. The matrix bounds count array bytes and the course-fact bounds count object-graph bytes, so neither is a resident-set size. The course-fact bounds never bind at the measured payload, so no eviction cost is measured, and Python-allocation retention and a cache-specific process peak were not recorded. A cache budget has to come from the intended entry count, and these measurements give no product budget.
+Neither prepared cache became a product facility. The matrix bounds count array bytes and the course-fact bounds count object-graph bytes, so neither is a resident-set size. The course-fact bounds never bind at the measured payload, so no eviction cost is measured. Python-allocation retention and a cache-specific process peak were not recorded.
+
+A cache budget has to come from the intended entry count, and these measurements give no product budget.
 
 ## Direct-prerequisite raw-input reuse
 
-The reuse question asks whether the raw course and module inputs of one prerequisite compilation can be retained across compilations. One comparison used a fixed single-course basis with five candidate ids and five compilations. It read 63 SQL statements and retained 122 canonical courses, five modules, five inferred reads and 106 equivalence reads. The serialized JSON character count of the retained courses and modules was 424,688, which excludes the inferred and equivalence cache entries and is not a UTF-8 byte measure.
+The reuse question asks whether the raw course and module inputs of one prerequisite compilation can be retained across compilations. One comparison used a fixed single-course basis with five candidate ids and five compilations. It read 63 SQL statements and retained 122 canonical courses, five modules, five inferred reads and 106 equivalence reads.
+
+The serialized JSON character count of the retained courses and modules was 424,688. That count excludes the inferred and equivalence cache entries and is not a UTF-8 byte measure.
 
 That basis made no candidate eligible, so the product's official second pass, which compiles the discovered targets, had zero targets. The shared-context and fresh-context passes both executed zero statements and returned empty lists. Both result lists are empty, so the digests match and the comparison answers nothing about reuse. The raw-input retention and the read count were measured, and the reuse saving was unmeasured on that basis.
 
@@ -223,7 +239,9 @@ The matched comparison drew no product memory budget, cache budget or float32 pr
 
 The 21 October values describe the measured build. Its descriptive read was a SQL projection that returned one carrier per row, and both matched legs scored with the same float64 consumer.
 
-The product answers the same read from the shared float64 chunk store, and its recommendation scorer marshals those rows in native code. [Serving artifact build and shared stores](/docs/experiments/runtime-storage-and-serving/serving-artifact-build-and-shared-stores.md) describes that store. The measured streaming leg therefore describes the measured build, not the product read. The 497-entry per-process descriptive chunk cache was selected and applied, then replaced by the shared float64 chunk store. Its retained budget is described in [Descriptive chunk caching](/docs/experiments/runtime-storage-and-serving/descriptive-chunk-caching.md). The served read path measured on 28 October 2026 is a separate account, in [Served read path](/docs/experiments/runtime-storage-and-serving/served-read-path.md).
+The product answers the same read from the shared float64 chunk store, and its recommendation scorer marshals those rows in native code. [Serving artifact build and shared stores](/docs/experiments/runtime-storage-and-serving/serving-artifact-build-and-shared-stores.md) describes that store. The measured streaming leg therefore describes the measured build, not the product read.
+
+The 497-entry per-process descriptive chunk cache was selected and applied and then replaced by the shared float64 chunk store. Its retained budget is described in [Descriptive chunk caching](/docs/experiments/runtime-storage-and-serving/descriptive-chunk-caching.md). The served read path measured on 28 October 2026 is a separate account in [Served read path](/docs/experiments/runtime-storage-and-serving/served-read-path.md).
 
 ## Limitations
 

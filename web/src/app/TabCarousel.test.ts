@@ -134,6 +134,7 @@ describe("carousel touch swipes", () => {
                     fi: "Lähdemerkintä",
                   },
                   assumed_course_credits: "5",
+                  instance_key: "test-site",
                   study_plan_script: null,
                   study_plan_formats: [],
                 },

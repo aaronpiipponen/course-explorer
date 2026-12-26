@@ -3,32 +3,25 @@
 This neutral read owner serves request-time consumers that need whole stored chunk vectors rather
 than a best-chunk score: it selects the exact requested current representatives' completed,
 configuration-compatible rows and returns each row's carrier metadata, character length and vector.
-A descriptive read answers from the shared float64 chunk store of the serving artifact build. The
-repository also holds the bounded nearest-chunk read. It never re-derives official identity, reads
-stored text or source snapshots, generates, repairs or writes a chunk, and imports no comparison or
-inference code. The search score aggregation lives in `search/repository.py`. This is a separate
-projection.
+A descriptive read answers from the shared float64 chunk store of the serving artifact build. It
+never re-derives official identity, reads stored text or source snapshots, generates, repairs or
+writes a chunk, and imports no comparison or inference code. The search score aggregation lives in
+`search/repository.py`. This is a separate projection.
 """
 
 from __future__ import annotations
 
 import uuid
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 import numpy
-from sqlalchemy import Integer, column, func, select, tuple_, values
-from sqlalchemy.dialects.postgresql import UUID as PgUUID
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session, sessionmaker
 
 from course_explorer.curriculum import RepresentedCourseSummary
-from course_explorer.db.models import (
-    Course,
-    CourseEmbeddingChunk,
-    CourseEmbeddingNeighbor,
-    CourseVersion,
-)
+from course_explorer.db.models import Course, CourseEmbeddingChunk, CourseVersion
 from course_explorer.embeddings.hub import subtract_hub, subtract_hub_for_field
 from course_explorer.enums import (
     CourseEmbeddingStatus,
@@ -72,7 +65,7 @@ def centre_chunks(
     *,
     outcomes_hub: Sequence[float] | None = None,
 ) -> tuple[TeachingEmbeddingChunk, ...]:
-    """Return the chunks with each embedding in its field's hub-centred form.
+    """Return the chunks with each embedding in its field's hub-centered form.
 
     Outcomes use the outcomes hub when supplied, because the outcomes field shares a template.
     """
@@ -89,17 +82,8 @@ def centre_chunks(
     )
 
 
-@dataclass(frozen=True)
-class TeachingEmbeddingNeighbor:
-    """One request-local nearest stored chunk hit for one representative triple."""
-
-    group_id: str
-    source_version_id: str
-    representative_source_hash: str
-
-
 class TeachingEmbeddingRepository:
-    """Read current compatible vectors or bounded approximate neighbors."""
+    """Read current compatible stored chunk vectors."""
 
     def __init__(self, factory: sessionmaker[Session]) -> None:
         self._factory = factory
@@ -238,82 +222,3 @@ class TeachingEmbeddingRepository:
                 embedding,
             ) in session.execute(statement)
         )
-
-    def find_nearest_chunks(
-        self,
-        basis_chunks: Sequence[TeachingEmbeddingChunk],
-        *,
-        embedding_configuration_hash: str,
-        top_k: int,
-        active_only: bool,
-        excluded_group_ids: Collection[str] = (),
-    ) -> tuple[TeachingEmbeddingNeighbor, ...]:
-        """Read at most `top_k` stored nearest descriptive neighbors per supplied chunk.
-
-        The stored neighbour table is the only read path. Its rows join the target chunk, version
-        and course for the identity, and the request's activity scope and excluded groups apply
-        before the per-chunk limit. The window orders each chunk's rows by descending score and
-        target chunk and keeps the top `top_k`, and the projection returns each representative
-        triple once, which is the pool the prefilter and scorer read. A dataset whose stored chunks
-        carry no neighbour row returns no neighbour: the opened artifact set refuses that dataset,
-        and this read does not re-verify the table's coverage.
-        """
-        if not basis_chunks:
-            return ()
-        query_values = (
-            values(
-                column("query_index", Integer),
-                column("query_chunk_id", PgUUID(as_uuid=True)),
-                name="basis_chunks",
-            )
-            .data([(index, chunk.chunk_id) for index, chunk in enumerate(basis_chunks)])
-            .alias("basis_chunks")
-        )
-        ranked = (
-            select(
-                query_values.c.query_index.label("query_index"),
-                Course.group_id.label("group_id"),
-                CourseVersion.source_version_id.label("source_version_id"),
-                CourseEmbeddingChunk.representative_source_hash.label("source_hash"),
-                CourseEmbeddingNeighbor.score.label("score"),
-                func.row_number()
-                .over(
-                    partition_by=query_values.c.query_index,
-                    order_by=(
-                        CourseEmbeddingNeighbor.score.desc(),
-                        CourseEmbeddingNeighbor.target_chunk_id,
-                    ),
-                )
-                .label("position"),
-            )
-            .select_from(
-                query_values.join(
-                    CourseEmbeddingNeighbor,
-                    CourseEmbeddingNeighbor.query_chunk_id == query_values.c.query_chunk_id,
-                )
-            )
-            .join(
-                CourseEmbeddingChunk,
-                CourseEmbeddingChunk.id == CourseEmbeddingNeighbor.target_chunk_id,
-            )
-            .join(CourseVersion, CourseVersion.id == CourseEmbeddingChunk.course_version_id)
-            .join(Course, Course.id == CourseVersion.course_id)
-            .where(
-                CourseEmbeddingChunk.embedding_configuration_hash == embedding_configuration_hash,
-                Course.group_id.not_in(tuple(excluded_group_ids)) if excluded_group_ids else True,
-                Course.is_active.is_(True) if active_only else True,
-            )
-            .subquery("ranked_neighbors")
-        )
-        statement = (
-            select(
-                ranked.c.group_id,
-                ranked.c.source_version_id,
-                ranked.c.source_hash,
-            )
-            .where(ranked.c.position <= top_k)
-            .group_by(ranked.c.group_id, ranked.c.source_version_id, ranked.c.source_hash)
-        )
-        with self._factory() as session:
-            rows = tuple(session.execute(statement))
-        return tuple(TeachingEmbeddingNeighbor(*row) for row in rows)

@@ -17,7 +17,8 @@ was unavailable. Every other failure propagates. A site that serves no semantic 
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from collections.abc import Set as AbstractSet
 
 from pydantic import BaseModel, ConfigDict
 
@@ -35,6 +36,40 @@ from course_explorer.search.lookup import (
 from course_explorer.search.service import CourseSearchResult, CourseSearchService
 
 
+def effective_tiers(
+    configured: Sequence[SearchMethod], *, semantic_served: bool
+) -> tuple[SearchMethod, ...]:
+    """Return the configured tier order, without ``semantic`` when no semantic service answers."""
+    return tuple(method for method in configured if semantic_served or method != "semantic")
+
+
+def order_by_tier(
+    priority: Sequence[SearchMethod],
+    sources: Mapping[str, Mapping[SearchMethod, int]],
+    inactive: AbstractSet[str],
+) -> tuple[tuple[str, tuple[SearchMethod, ...]], ...]:
+    """Return each group id with its match sources in tier order, groups in result order.
+
+    ``sources`` maps a group id to the position of its match in each method's own result list.
+    Groups sort by the tier position of their primary source, then active before inactive, then the
+    primary source's own position.
+    """
+    tier_position = {method: index for index, method in enumerate(priority)}
+    ordered = {
+        group_id: tuple(sorted(group_sources, key=tier_position.__getitem__))
+        for group_id, group_sources in sources.items()
+    }
+    keyed = sorted(
+        ordered,
+        key=lambda group_id: (
+            tier_position[ordered[group_id][0]],
+            group_id in inactive,
+            sources[group_id][ordered[group_id][0]],
+        ),
+    )
+    return tuple((group_id, ordered[group_id]) for group_id in keyed)
+
+
 class _UnifiedModel(BaseModel):
     """Frozen, closed DTO base for the unified-search contract."""
 
@@ -42,12 +77,13 @@ class _UnifiedModel(BaseModel):
 
 
 class UnifiedCourseSearchResult(_UnifiedModel):
-    """One canonical course with every match source and the per-method scores."""
+    """One canonical course with every match source, the per-method scores and its academic years."""
 
     course: CourseSummary
     match_sources: tuple[SearchMethod, ...]
     fuzzy_score: float | None = None
     semantic_score: float | None = None
+    academic_year_starts: tuple[int, ...]
 
 
 class UnifiedSearchReport(_UnifiedModel):
@@ -129,11 +165,7 @@ class UnifiedCourseSearchService:
                 semantic_available = True
 
         configured_tiers = self._search_settings.search_tier_priority
-        effective_tiers = (
-            configured_tiers
-            if self._semantic_search is not None
-            else tuple(method for method in configured_tiers if method != "semantic")
-        )
+        tiers = effective_tiers(configured_tiers, semantic_served=self._semantic_search is not None)
         effective_semantic_min_score = (
             self._search_settings.semantic_search_min_score
             if semantic_min_score is None
@@ -150,7 +182,7 @@ class UnifiedCourseSearchService:
             fuzzy_min_score=effective_fuzzy_min_score,
             include_inactive=include_inactive,
             semantic_available=semantic_available,
-            tier_priority=effective_tiers,
+            tier_priority=tiers,
             results=self._merge(exact_matches, substring_matches, fuzzy_matches, semantic_matches),
         )
 
@@ -185,20 +217,14 @@ class UnifiedCourseSearchService:
             register(semantic.course.group_id, semantic.course, "semantic", position)
             semantic_scores[semantic.course.group_id] = semantic.score
 
-        tier_position = {method: index for index, method in enumerate(priority)}
-        merged: list[tuple[tuple[object, ...], UnifiedCourseSearchResult]] = []
-        for group_id, summary in summaries.items():
-            group_sources = sources[group_id]
-            ordered_sources = tuple(sorted(group_sources, key=tier_position.__getitem__))
-            primary = ordered_sources[0]
-            result = UnifiedCourseSearchResult(
-                course=summary,
+        inactive = {group_id for group_id, summary in summaries.items() if not summary.is_active}
+        return tuple(
+            UnifiedCourseSearchResult(
+                course=summaries[group_id],
                 match_sources=ordered_sources,
                 fuzzy_score=fuzzy_scores.get(group_id),
                 semantic_score=semantic_scores.get(group_id),
+                academic_year_starts=self._course_lookup.academic_year_starts(group_id),
             )
-            key = (tier_position[primary], not summary.is_active, group_sources[primary])
-            merged.append((key, result))
-
-        merged.sort(key=lambda item: item[0])
-        return tuple(result for _, result in merged)
+            for group_id, ordered_sources in order_by_tier(priority, sources, inactive)
+        )

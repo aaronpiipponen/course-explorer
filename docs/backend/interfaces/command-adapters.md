@@ -6,12 +6,14 @@ The scripts directory holds one adapter per command surface: the feature reads, 
 
 | Script | Callable | Report |
 |---|---|---|
+| `scripts/module_search.py` | `course_explorer.search.module_commands.run_module_search_command` | `ModuleSearchReport` |
 | `scripts/search.py` | `course_explorer.search.commands.run_search_command` | `UnifiedSearchReport` |
 | `scripts/catalogue.py` | `course_explorer.search.lookup_commands.run_catalogue_command` | `CatalogueReport` |
 | `scripts/compare_courses.py` | `course_explorer.comparison.commands.run_course_comparison_command` | `CourseComparisonReport` |
 | `scripts/prerequisites.py` | `course_explorer.prerequisite.commands.run_prerequisite_command` or `run_minimum_route_command` | `PrerequisiteGraphReport` or a minimum-route result |
 | `scripts/next_courses.py` | `course_explorer.next_courses.commands.run_next_courses_command` | `NextCoursesReport` |
 | `scripts/recommendations.py` | `course_explorer.recommendations.commands.run_recommendations_command` | `RecommendationsReport` |
+| `scripts/recommended_modules.py` | `course_explorer.recommendations.module_commands.run_recommended_modules_command` | `RecommendedModulesReport` |
 | `scripts/study_structure.py` | `course_explorer.study_structure.commands.run_study_structure_command` | `StudyStructureReport` |
 | `scripts/admin.py` | `course_explorer_admin.cli.main` | The owner's DTO per administration command |
 | `scripts/mock_data.py` | `course_explorer.mock_data.run_mock_data_command` | `NormalizationReport`, `CourseEmbeddingCoverageReport`, `ServingArtifactsReport`, or nothing |
@@ -28,17 +30,19 @@ The site image and the administration image start their processes from their `CM
 | Script | Arguments |
 |---|---|
 | `search.py` | `query` positional, `--display-language` required with choices from `get_args(DisplayLanguage)`, `--semantic-min-score` float, `--fuzzy-min-score` float, `--active-only` store true |
+| `module_search.py` | `query` positional, the same display-language and score options as `search.py`, and `--active-only` store true |
 | `catalogue.py` | No argument and no option |
 | `compare_courses.py` | `course_a` and `course_b` positionals, no option |
 | `prerequisites.py` | `course_code` positional, `--completed`, `--selected`, `--excluded`, `--completed-node`, and `--excluded-node` append, `--include-recommended`, `--include-inferred`, `--active-only`, `--basis` with the choices `completed` and `selected`, `--route` store true |
-| `next_courses.py` | `--selected` and `--completed` append, `--basis`, `--mode` with the choices `all` and `at_least_one`, `--display-language` required, `--include-inferred`, and the mutually exclusive `--active-only` and `--all-courses` |
-| `recommendations.py` | The same set as `next_courses.py` |
+| `next_courses.py` | `--selected`, `--completed` and `--custom` append, `--basis` with the choices `completed`, `selected` and `custom`, `--mode` with the choices `all` and `at_least_one`, `--display-language` required, `--include-inferred`, and the mutually exclusive `--active-only` and `--all-courses` |
+| `recommendations.py` | `--selected`, `--completed` and `--custom` append, `--basis` with the choices `completed`, `selected` and `custom`, `--display-language` required, and the mutually exclusive `--active-only` and `--all-courses` |
+| `recommended_modules.py` | The same set as `recommendations.py`, with `--min-similarity` float |
 | `study_structure.py` | `root_group_id` positional, `--module-version GROUP_ID=VERSION_ID` append |
 | `admin.py` | No parser, the dispatcher owns it |
 | `build_native.py` | `--non-interactive` and `--fixtures` store true, and no positional argument |
 | `mock_data.py` | `action` positional with the choices `load-curriculum`, `load`, `write-artifacts` and `write-bundle`, `--fixture-dir` defaulting to `data/mock`, `--raw-root` defaulting to `data/mock-import` |
 
-`search.py` maps `--active-only` to `include_inactive=not args.active_only`. `next_courses.py` and `recommendations.py` call `parser.set_defaults(active_only=True)`, so an invocation without either activity flag reads active courses only. `prerequisites.py` builds one `options` dict and passes it to whichever prerequisite command the invocation selects. `--route` prints the minimum-new-credit result from the shared TypeScript solver run through Node.
+`search.py` and `module_search.py` map `--active-only` to `include_inactive=not args.active_only`. `next_courses.py`, `recommendations.py` and `recommended_modules.py` call `parser.set_defaults(active_only=True)`, so an invocation without either activity flag reads active courses or active modules only. `prerequisites.py` builds one `options` dict and passes it to whichever prerequisite command the invocation selects. `--route` prints the minimum-new-credit result from the shared TypeScript solver run through Node.
 
 The comparison adapter takes its identities as positionals and declares no option. The structure adapter takes its root as a positional and repeatable exact group-to-version selections, so it owns argument parsing alone and no selection rule.
 
@@ -47,6 +51,28 @@ The comparison adapter takes its identities as positionals and declares no optio
 Every script under `scripts/` that imports the product calls `install()` from `scripts/_checkout_source.py` before its first product import. `install()` puts the `src` directory of the checkout that holds the script first on `sys.path` and prepends it to `PYTHONPATH`, so the process and the children it starts read that checkout's package. The adapters keep their product imports inside `main()` after the call, so no product module loads before the checkout is on the path.
 
 The image environment sets `PYTHONPATH` to `/app/src`, the `src` directory of the package tree the image copies, and `scripts/self-host.sh` passes the checkout's own `src` directory as `PYTHONPATH` to the container it runs.
+
+## The CLI serving context
+
+`course_explorer.serving_context.open_cli_context()` is the one context the five adapters that read the serving files and one database open after their argument parse. The five adapters are `search.py`, `module_search.py`, `recommended_modules.py`, `compare_courses.py` and `recommendations.py`.
+
+The context:
+
+- loads the database, web and embedding settings
+- opens the serving artifact set for the site's embedding switch
+- yields one engine's session factory beside a `projection()` method that builds the lookup table on it
+- offers `module_reads(projection)` for the module activity set and build-year row selection
+- disposes the engine when the command returns
+
+The adapters read `context.settings`, `context.embedding`, `context.artifacts`, `context.projection()` and `context.session_factory`:
+
+- `search.py` and `compare_courses.py` pass `session_factory`.
+- `search.py`, `module_search.py`, `recommended_modules.py`, `compare_courses.py` and `recommendations.py` pass a projection.
+- `module_search.py` passes `context.module_reads(projection).inactive_only_versions` and no session factory.
+- `recommended_modules.py` reads `context.module_reads(projection)` once and passes its `inactive_only_versions` and `build_year_rows`, and no session factory.
+- `recommendations.py` reads the hub pair and shared store from the artifact set and passes no session factory.
+
+One owner holds that wiring, so an adapter parses its arguments and makes its one command call.
 
 ## Delegation and output
 
@@ -64,7 +90,7 @@ A feature adapter lets every exception propagate, so a command failure reaches t
 
 - `_parser()` builds `ArgumentParser(prog="admin.py")` with one subcommand per command group:
   - `menu`, `preflight`, `rebuild`, `rebuild-admin` and `restart-admin` take no further argument, and `serving-artifacts` takes optional `--dataset ID` and `--prune`.
-  - `deploy` takes no argument, and it is the one subcommand the dispatcher runs itself through `deploy.deploy_containers`, without a delegate in `commands`.
+  - `deploy` takes optional `--skip-artifacts`, and it is the one subcommand the dispatcher runs itself through `deploy.deploy_containers`, without a delegate in `commands`.
   - `coverage` takes one required kind out of `teaching-text`, `embedding` and `inference` plus a required `--role` of `selected` or `working`, and `summary` takes one required kind out of `catalogue` and `inference` plus the same required role.
   - `setup` takes `datasets` or `worker`, with `--branch` defaulting to `main`. The worker choice alone uses the branch, and the dataset choice refuses a branch other than `main`.
   - `migrate` takes `selected`, `working` or `database`.
@@ -77,7 +103,11 @@ A feature adapter lets every exception propagate, so a command failure reaches t
   - `self-host` takes `example`, `real-database`, `up`, `publish` or `unpublish`.
   - Each stage name takes one action out of `_ACTIONS`.
 - The `logs read` source choices come from the source literal itself, and `--lines` is required on both log verbs. The administration backend passes a configuration file or key and a backup name after a `--` separator, which the parser accepts as a positional argument. A target id is refused when it begins with a hyphen, so it cannot reach the parser as an option. The worker branch uses the `--branch=BRANCH` form.
-- `main(argv=None, *, run_command=None, run_summary=None, configuration_families=())` parses one command and delegates once. An absent command, or `menu`, runs `run_operator_menu`. `target inference TARGET_ID` delegates once to `commands.read_inference_target_disposition`, which is the same owner the menu's identity-first flow reads before it asks for a decision. A supplied `run_command` or `run_summary` replaces that one call and nothing else, so a wrapper can inject an extra route without a second parser. The family tuple reaches the configuration save and the menu's configuration entry alone, so a wrapper supplies the validation families of a package the base product does not import.
+- `main(argv=None, *, run_command=None, run_summary=None, configuration_families=())` parses one command and delegates once:
+  - An absent command, or `menu`, runs `run_operator_menu`.
+  - `target inference TARGET_ID` delegates once to `commands.read_inference_target_disposition`, which is the same owner the menu's identity-first flow reads before it asks for a decision.
+  - A supplied `run_command` or `run_summary` replaces that one call and nothing else, so a wrapper can inject an extra route without a second parser.
+  - The family tuple reaches the configuration save and the menu's configuration entry alone, so a wrapper supplies the validation families of a package the base product does not import.
 - `_emit(report)` prints `report.model_dump_json()` to standard output and the fixed `worker_origin_notice(report)` text to standard error.
 - `main` returns 0 on success, 1 on failure, and 130 on `KeyboardInterrupt`. `preflight` returns 1 when the report carries no resources or reports them as not ready.
 - `_fail(exc, operation)` prints `format_operator_error(exc)`, which holds only the exception class name and the `returncode` of a checked subprocess failure. It then prints `operator_guidance(operation, configuration_error=isinstance(exc, ValidationError))`.
@@ -86,7 +116,12 @@ A feature adapter lets every exception propagate, so a command failure reaches t
 - The five self-host names stand for `self-host example`, `self-host real-database`, `self-host up`, `self-host publish` and `self-host unpublish`. `deploy` is for the deployment owner, `configuration` for the configuration commands, `server` for the server status, `logs` for the log reads, `rebuild` for the three rebuild and restart verbs, `usage` for the usage report, `password` for the password command, and `feedback` for the feedback reads and deletion.
 - `coverage` and `summary` print `REPORT_SCOPE` to standard error as well.
 
-The self-host setup commands follow the same delegate shape. `run_administrative_example_setup` takes one `ExampleSetupInput`, and `run_administrative_real_database_setup` takes one `RealDatabaseSetupInput`, each with an optional process runner and writer. Each delegate resolves the production subprocess runner and calls `setup_example` or `setup_real_database` in `course_explorer_admin.self_host` once, and each returns the transient `SelfHostReport`: the address to open and the Selected dataset id, which is `null` for the example path. The two menu entries that ask the workflow's questions are `run_example_setup_interactive` and `run_real_database_setup_interactive`, which take a reader and a writer and return the same report or nothing. `run_administrative_stack_up` takes the same optional runner and writer, delegates once to `up_configured_stack`, and returns no report.
+The self-host setup commands follow the same delegate shape.
+
+- `run_administrative_example_setup` takes one `ExampleSetupInput`, with an optional process runner and writer. It resolves the production subprocess runner, calls `setup_example` in `course_explorer_admin.self_host` once, and returns the transient `SelfHostReport`: the address to open and the Selected dataset id, which is `null` for the example path.
+- `run_administrative_real_database_setup` takes one `RealDatabaseSetupInput` with the same optional runner and writer. It resolves the production subprocess runner, calls `setup_real_database` in `course_explorer_admin.self_host` once, and returns the same `SelfHostReport`.
+- `run_example_setup_interactive` and `run_real_database_setup_interactive` are the two menu entries that ask the workflow's questions. They take a reader and a writer and return the same report or nothing.
+- `run_administrative_stack_up` takes the same optional runner and writer, delegates once to `up_configured_stack`, and returns no report.
 
 The four cleanup commands each call one command function and emit its report. `run_administrative_dataset_list` returns a `DatasetListReport`, `run_administrative_dataset_delete` takes the one dataset id and returns a `DatasetDeletionReport`, `run_administrative_backup_list` returns a `BackupListReport`, and `run_administrative_backup_delete` takes the one relative name and returns a `BackupDeletionReport`.
 
@@ -94,9 +129,21 @@ The two dataset delegates resolve the production subprocess runner exactly as se
 
 A cleanup failure prints the class token and the `dataset-list` or `backup-list` guidance for a listing and the `dataset-cleanup` or `backup-cleanup` guidance for a deletion, so a refusal names the listing and the running database service rather than a payload.
 
-The three configuration commands each call one command function and emit its report. `run_administrative_config_list` returns a `ConfigurationFilesReport`, `run_administrative_config_read` takes the one file name and returns a `ConfigurationFileReport`, and `run_administrative_config_set` takes the one file, the one key and the one JSON literal value plus an optional tuple of settings families, and returns a `ConfigurationWriteReport`. The families belong to the caller, and the editor for the files lives in `course_explorer_admin.configuration` beside the file-source owner it reads and writes through. A save failure prints the class token and the `configuration` guidance, so a refusal names the listing, the key and the file permissions rather than a value. A caller supplies the families of a package the base product does not import as the tuple, and the dispatcher accepts an empty tuple.
+The three configuration commands call one command function each and emit its report. The editor for the files lives in `course_explorer_admin.configuration` beside the file-source owner it reads and writes through. The families belong to the caller.
 
-The three feedback commands each call one command function and emit its report. `run_administrative_feedback_list` takes the optional query and filter mapping and returns a `FeedbackListReport`, `run_administrative_feedback_attachment` takes the two UUIDs and returns a `FeedbackAttachmentReport`, and `run_administrative_feedback_delete` takes one UUID and returns a `FeedbackDeletionReport`. Each delegate opens `feedback_context()` once and delegates once to the one feedback owner, which owns the configured matching, the scoped read and the named deletion. The dispatcher decodes `--filters` with `parse_feedback_filters` and converts the UUID arguments inside its safe-error block. A refusal prints the class token and the feedback guidance, so it names the configured definition, the database connection and the stored identity rather than a query, a filter value or file bytes.
+- `run_administrative_config_list` returns a `ConfigurationFilesReport`.
+- `run_administrative_config_read` takes the one file name and returns a `ConfigurationFileReport`.
+- `run_administrative_config_set` takes the one file, the one key and the one JSON literal value, plus an optional tuple of settings families, and returns a `ConfigurationWriteReport`.
+
+A caller supplies the families of a package the base product does not import as the tuple, and the dispatcher accepts an empty tuple. A save failure prints the class token and the `configuration` guidance, so a refusal names the listing, the key and the file permissions rather than a value.
+
+The three feedback commands call one command function each and emit its report. Each delegate opens `feedback_context()` once and delegates once to the one feedback owner, which owns the configured matching, the scoped read and the named deletion.
+
+- `run_administrative_feedback_list` takes the optional query and filter mapping and returns a `FeedbackListReport`.
+- `run_administrative_feedback_attachment` takes the two UUIDs and returns a `FeedbackAttachmentReport`.
+- `run_administrative_feedback_delete` takes one UUID and returns a `FeedbackDeletionReport`.
+
+The dispatcher decodes `--filters` with `parse_feedback_filters` and converts the UUID arguments inside its safe-error block. A refusal prints the class token and the feedback guidance, so it names the configured definition, the database connection and the stored identity rather than a query, a filter value or file bytes.
 
 The server status, log, usage and rebuild commands each call one command function and emit its report.
 
@@ -108,7 +155,12 @@ The server status, log, usage and rebuild commands each call one command functio
 
 The command-log delegate imports its owner inside the call, because the administration backend package imports this dispatcher.
 
-The two administration maintenance commands follow the same delegate shape. `run_administrative_admin_rebuild` takes an optional runner and returns an `AdminRebuildReport`, and `run_administrative_restart_admin` takes an optional runner and returns an `AdminRestartReport`. Both reports come from `course_explorer_admin.rebuild`, both delegates resolve the production subprocess runner as setup does, and `commands` re-exports the two report models beside its delegates. The behavior of the two operations, the own image and service they act on and the ordering a sequence of them holds belong to their owner, so this layer neither validates a service nor orders the two calls.
+The two administration maintenance commands follow the same delegate shape. Both resolve the production subprocess runner as setup does, and both reports come from `course_explorer_admin.rebuild`.
+
+- `run_administrative_admin_rebuild` takes an optional runner and returns an `AdminRebuildReport`.
+- `run_administrative_restart_admin` takes an optional runner and returns an `AdminRestartReport`.
+
+`commands` re-exports the two report models beside its delegates. The behavior of the two operations, the own image and service they act on and the ordering a sequence of them holds belong to their owner, so this layer neither validates a service nor orders the two calls.
 
 The server status and the log reads resolve the production subprocess runner exactly as setup does, and the session-log delegate passes that runner to its owner because a worker source reaches the configured worker over the transport. A failure prints the class token and the `server`, `logs`, `rebuild` or `usage` guidance, so a refusal names the site container and this checkout, the listed session and source, the prepared resources, or the requested window and the usage-file permissions rather than a payload.
 
@@ -138,11 +190,12 @@ To add an adapter:
 | Test file | Covers |
 |---|---|
 | `tests/search/test_search_command.py` | The search command's service composition and engine disposal, the single bounded query-embedding attempt, and the real lexical methods served without any embedding composition. |
-| `tests/search/test_lookup_commands.py` | The catalogue command's minimal official projection and its empty summary shortcut. |
+| `tests/search/test_lookup_commands.py` | The catalogue command's official catalogue projection and its empty summary shortcut. |
 | `tests/comparison/test_comparison_command.py` | The comparison command's refusal of blank inputs before any settings load or I/O. |
 | `tests/prerequisite/test_prerequisite_command.py` | Graph and route preparation over one shared structure with their results kept separate, the drawing refusal that leaves calculation and counts truthful, and the machine command returning the shared Node result. |
 | `tests/next_courses/test_next_courses_command.py` | The next-course command's input validation before I/O and its empty-basis shortcut with no candidate or compiler read. |
 | `tests/recommendations/test_recommendations_command.py` | The recommendation command's input validation and its empty-basis shortcut with no I/O. |
+| `tests/recommendations/test_recommended_modules.py` | The module list's trimmed basis vector over stored centroids, its configured floor cut and meter, its Active only precomputed set, its threshold-then-rank build-year selection, its order and rows, and its empty-basis shortcut. |
 | `tests/study_structure/test_study_structure_command.py` | The structure command's blank-root refusal before settings and the explicit module-version selection forwarded to the shared batch service. |
 | `tests/admin/test_operator_commands.py` | The dispatcher's input refusal, preflight status, hidden password entry with mismatch refusal, feedback list/attachment/delete delegation with parsed filters and UUIDs, class-only safe failures with no payload, and the `nothing` disposition mapping. |
 | `tests/feedback/test_feedback_service.py` | The feedback owner's validated submission, configured search and filters, scoped attachment read, named deletion and no-write refusals over a disposable `_test` database and temporary files. |

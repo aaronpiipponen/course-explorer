@@ -4,7 +4,7 @@ import type { CourseSummary } from "../../api/types";
 import { useProfileSelector } from "../../state/useProfileSelector";
 import { useWording } from "../useWording";
 import { CourseMenu } from "./CourseMenu";
-import { courseCredits, courseName } from "./presentation";
+import { creditsText, courseName } from "./presentation";
 import { useCourseMenuTrigger } from "./useCourseMenuTrigger";
 import { useMediaQuery } from "../useMediaQuery";
 import { PHONE_CONTENT_QUERY } from "../viewport";
@@ -65,7 +65,7 @@ export function CourseListRow({
             {!course.is_active && (
               <i className="course-list-inactive">{t("inactive")} · </i>
             )}
-            {trailing ?? courseCredits(course, language)}
+            {trailing ?? creditsText(course, language)}
           </span>
         )}
         {showMarkers && (

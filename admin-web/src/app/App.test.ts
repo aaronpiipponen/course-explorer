@@ -77,7 +77,7 @@ const DASHBOARD_REPORT: ServerStatusReport = {
     configured_workers: 2,
     started_at: "2026-10-10T04:39:00Z",
     uptime_seconds: 3600,
-    checkout_branch: "admin-ui",
+    checkout_branch: "main",
     checkout_revision: "a".repeat(40),
   },
   host: {

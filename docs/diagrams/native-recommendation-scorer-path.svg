@@ -2,7 +2,7 @@
      aria-labelledby="t d" font-family="system-ui, sans-serif">
   <title id="t">One recommendation request and its native call</title>
   <desc id="d">The path runs from the prepared basis and the candidate pool through one native call to
-  the ranked report. The native call centres and normalizes the candidate rows, computes the
+  the ranked report. The native call centers and normalizes the candidate rows, computes the
   relatedness and coverage dots, applies the near-duplicate cut and orders the kept candidates.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
@@ -20,7 +20,7 @@
   <rect x="272" y="120" width="192" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
   <text x="368" y="146" text-anchor="middle" font-size="16" fill="#ececf2">Candidate pool</text>
-  <text x="368" y="168" text-anchor="middle" font-size="14" fill="#a3a4b8">stored neighbours</text>
+  <text x="368" y="168" text-anchor="middle" font-size="14" fill="#a3a4b8">stored centroids</text>
 
   <text x="480" y="100" font-size="16" fill="#a3a4b8">One native call</text>
   <rect x="480" y="108" width="224" height="100" rx="8" fill="none"

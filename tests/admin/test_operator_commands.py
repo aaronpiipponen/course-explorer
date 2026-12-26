@@ -165,15 +165,16 @@ def test_operator_commands_report_status_refuse_bad_input_and_map_nothing(
                 commands.run_administrative_password(
                     username="synthetic-operator", read_password=warning_reader
                 )
-            with pytest.raises(getpass.GetPassWarning):
-                commands._read_hidden_secret("Prompt: ", read_password=warning_reader)
-            assert (
-                commands._read_hidden_secret(
-                    "Prompt: ", read_password=lambda prompt: "shared-entry"
-                )
-                == "shared-entry"
-            )
             assert delegated == []
+            assert (
+                commands.run_administrative_password(
+                    username="synthetic-operator",
+                    read_password=lambda prompt: "shared-entry",
+                )
+                == report
+            )
+            assert len(delegated) == 1
+            assert delegated[0]["password"].get_secret_value() == "shared-entry"
             return
         answers = ["first-entry", "first-entry"]
         if case == "password-mismatch":
@@ -406,11 +407,16 @@ def test_operator_commands_report_status_refuse_bad_input_and_map_nothing(
 
     if case == "deploy":
         # The deploy command runs the deployment owner and writes its fixed step names.
-        def containers(*, runner, write):
+        artifacts_skipped: list[bool] = []
+
+        def containers(*, runner, write, skip_artifacts):
+            artifacts_skipped.append(skip_artifacts)
             write("deploy-step")
 
         monkeypatch.setattr(_CLI_MODULE.deploy, "deploy_containers", containers)
         assert _CLI_MODULE.main(["deploy"]) == 0
+        assert _CLI_MODULE.main(["deploy", "--skip-artifacts"]) == 0
+        assert artifacts_skipped == [False, True]
         captured = capsys.readouterr()
         assert "deploy-step" in captured.err
         return

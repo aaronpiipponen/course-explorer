@@ -2,9 +2,11 @@
 
 Two candidate packets for the same held-out target courses were compared through reference answers judged against the supplied teaching text.
 
-**Evidence status:** Comparative. **Run dates:** 26 to 27 September 2026.
+**Development log.** Runs of 26 to 27 September 2026. Each target and packet pair holds one answer.
 
-The [Experiments section](/docs/experiments/README.md#inference) states the catalogue, the hardware specifications and the evidence labels.
+**Outcome:** CE-only top 50 was selected as the packet policy. It emitted fewer unsupported required options, 22 of 47 against 30 of 50, while the per-target comparison did not separate the packets.
+
+The [Experiments section](/docs/experiments/README.md#inference) states the catalogue and the hardware specifications.
 
 ## The question
 
@@ -25,7 +27,7 @@ For one target the two packets shared the target, the prompt, the schema, the se
 
 ## Cohort and answers
 
-The paired comparison ran on the first 100 targets of a fixed set of 200 held-out target courses. The 200 are active courses with a representative version, chosen deterministically from one catalogue snapshot and spread across the catalogue. They are disjoint from the 100 development targets, and courses used in prompt examples are excluded from the set and from its candidate lists. A pair is the CE-only answer and the RRF answer for one target.
+The paired comparison ran on the first 100 targets of a fixed set of 200 held-out target courses. The 200 are active courses with a representative version, chosen deterministically from one catalogue snapshot and spread across the catalogue. They are disjoint from the 100 development targets. Courses used in prompt examples are excluded from the set and from its candidate lists. A pair is the CE-only answer and the RRF answer for one target.
 
 The pairs come from the shared reference corpus. [Reference answers and judging](/docs/experiments/inference/reference-answers-and-judging.md) states how it was produced: one DeepSeek V4.1 Flash answer for each of the 200 targets under prompt version 6, with a second answer under the RRF packet for the first 100. Both packets used the same prompt text, prompt version and strict result schema.
 
@@ -48,7 +50,7 @@ A finding is one proposed option or one proposed equivalence group. The 100 pair
 | Found only by the CE-only answer | 98 |
 | Found only by the RRF answer | 107 |
 
-The two answers of a pair therefore differed on 205 findings and agreed on 52. In the 100 pairs, the CE-only answers emitted 150 findings in total and the RRF answers 159, so the 52 shared findings give a finding F1 of about 0.34 between the two answers for the same target, computed as twice the shared count divided by the sum of the two totals.
+The two answers of a pair therefore differed on 205 findings and agreed on 52. In the 100 pairs, the CE-only answers emitted 150 findings in total and the RRF answers 159. The 52 shared findings therefore give a finding F1 of about 0.34 between the two answers for the same target, computed as twice the shared count divided by the sum of the two totals.
 
 ### Judged support
 
@@ -76,7 +78,9 @@ The tables give the verdict counts and the score of each category, first for the
 | Recommended options | 34 | 22 | 4 | 8 | 0 | 0.71 |
 | Equivalence groups | 23 | 20 | 2 | 1 | 0 | 0.91 |
 
-The CE-only row of all differing findings holds 57 supported, nine partly supported, 31 unsupported and one unclear finding, which scores 61.5 of 97, or 0.63. The same row for the RRF packet holds 52 supported, 15 partly supported, 39 unsupported and one unclear finding, which scores 59.5 of 106, or 0.56. These scores cover the differing findings only, and they are not the supported share over every finding a packet emitted. [Inference experiments](/docs/experiments/inference/README.md#shared-method-and-cohorts) states the difference between a score and a share.
+The CE-only row of all differing findings holds 57 supported, nine partly supported, 31 unsupported and one unclear finding, which scores 61.5 of 97, or 0.63. The same row for the RRF packet holds 52 supported, 15 partly supported, 39 unsupported and one unclear finding, which scores 59.5 of 106, or 0.56.
+
+These scores cover the differing findings only, and they are not the supported share over every finding a packet emitted. [Inference experiments](/docs/experiments/inference/README.md#shared-method-and-cohorts) states the difference between a score and a share.
 
 The chart compares the judged support of the two packets by category.
 
@@ -115,7 +119,7 @@ CE-only top 50 was selected as the packet policy. It emitted fewer unsupported r
 
 The selected packet does not win on the per-target measure. Its case rests on the required-option row and on the cost of the ranking stage, not on a decisive margin between the two answers.
 
-The quality ranking this report uses places a right course in the right category first, a right course in the wrong required or recommended category second, and an omission third, and treats a course that is not a prerequisite at all as the error to refuse. An unsupported required option is therefore the costliest error this comparison can see, which is why the required row carried more weight than the near-tie in the per-target counts.
+The quality ranking this log uses places a right course in the right category first, a right course in the wrong required or recommended category second, and an omission third, and treats a course that is not a prerequisite at all as the error to refuse. An unsupported required option is therefore the costliest error this comparison can see, which is why the required row carried more weight than the near-tie in the per-target counts.
 
 ## What the comparison supports
 
@@ -127,11 +131,11 @@ Not supported: a claim that either packet is decisively better on the whole answ
 
 ## Limitations
 
-The category-wide limits apply to these verdicts. One judge and one rubric, a bounded rendering of each course and no official prerequisite record mean that a verdict records what the supplied text supports, not that the university requires the course, and that a true prerequisite both packets omitted is invisible to the comparison. [Inference experiments](/docs/experiments/inference/README.md#limitations) states these limits in full.
+The category-wide limits apply to these verdicts. One judge and one rubric, a bounded rendering of each course and no official prerequisite record mean that a verdict records what the supplied text supports, not that the university requires the course. They also mean that a true prerequisite both packets omitted is invisible to the comparison. [Inference experiments](/docs/experiments/inference/README.md#limitations) states these limits in full.
 
 The shared limits also record 45 equivalence groups whose group-wide support was never judged, because their members were compared with the target instead of with one another. The equivalence rubric is strict, so that row reads as a lower bound, and the RRF lead on equivalence groups rests on the weakest verdicts in the comparison.
 
-One sample per slot. Each answer is one DeepSeek V4.1 Flash sample, and no target was answered twice under the same packet. Both packets were answered by that model, so the comparison measures the two packets for it only. The 0.34 finding F1 across the paired answers and the 178 differences that involve courses in both packets are the available evidence about sampling variation, and both mix it with the packet difference.
+One sample per slot. Each answer is one DeepSeek V4.1 Flash sample, and no target was answered twice under the same packet. Both packets were answered by that model, so the comparison measures the two packets for it only. The 0.34 finding F1 across the paired answers and the 178 differences that involve courses in both packets are the available evidence about sampling variation. Both mix it with the packet difference.
 
 The paired subset is the first 100 targets of the fixed target order, not a random sample. The 100 unpaired targets carry only a CE-only answer, so the comparison covers half of the held-out set.
 

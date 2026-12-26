@@ -260,6 +260,7 @@ class Stack:
             "HOME": os.environ.get("HOME", ""),
             "PATH": os.environ.get("PATH", ""),
             "LANG": os.environ.get("LANG", ""),
+            "POSTGRES_PASSWORD": self.machine.stack.database_password,
             "PYTHONPATH": str(checkout / "src"),
         }
         selection_process = subprocess.run(

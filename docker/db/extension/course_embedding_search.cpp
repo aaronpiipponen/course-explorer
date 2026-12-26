@@ -1,9 +1,12 @@
 /* Exact semantic scan over the packed course embedding block relation.
  *
- * The query vector is already hub-centred, and its dimension sets the width of every score. Each
- * stored block holds up to 128 centred float32 vectors, the group number of each vector and its
- * precomputed squared norm. The scan keeps the best cosine score of each group and returns every
- * group that a stored vector names.
+ * The query vector is already hub-centered, and its dimension sets the width of every score. Each
+ * stored block holds up to 128 centered float32 vectors, the group number of each vector and its
+ * precomputed squared norm. The build numbers active groups first, so the leading group numbers
+ * belong to active courses. The scan receives the number of leading groups in scope, skips a block
+ * whose group numbers all lie at or above that count before reading its vectors, and skips a
+ * vector outside the count. It keeps the best cosine score of each group in scope and returns every
+ * in-scope group that a stored vector names.
  */
 
 extern "C" {
@@ -59,14 +62,17 @@ inline double score_vector(const float *centred, const float *query, double norm
     return 1.0 - (1.0 - score);
 }
 
-inline void keep_best(double *best, int group, double score, int groups)
+void release_arrays(ArrayType *group_array, Datum group_datum, ArrayType *norm_array,
+                    Datum norm_datum, bytea *vectors, Datum vector_datum, Datum *group_values,
+                    Datum *norm_values, bool *group_nulls, bool *norm_nulls)
 {
-    if (group < 0 || group >= groups)
-        ereport(ERROR,
-                (errcode(ERRCODE_DATA_EXCEPTION),
-                 errmsg("course embedding group %d is outside the %d-group identity map", group,
-                        groups)));
-    if (score > best[group]) best[group] = score;
+    pfree(group_values);
+    pfree(norm_values);
+    pfree(group_nulls);
+    pfree(norm_nulls);
+    if ((Pointer) group_array != DatumGetPointer(group_datum)) pfree(group_array);
+    if ((Pointer) norm_array != DatumGetPointer(norm_datum)) pfree(norm_array);
+    if (vectors != nullptr && (Pointer) vectors != DatumGetPointer(vector_datum)) pfree(vectors);
 }
 
 }  // namespace
@@ -76,16 +82,15 @@ extern "C" Datum course_embedding_search_scan(PG_FUNCTION_ARGS)
     Oid oid = PG_GETARG_OID(0);
     Vector *query = PG_GETARG_VECTOR_P(1);
     double qnorm = PG_GETARG_FLOAT8(2);
-    int groups = PG_GETARG_INT32(3);
-    if (query->dim <= 0 || groups <= 0 || !(qnorm > 0.0))
-        ereport(ERROR,
-                (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-                 errmsg("invalid query dimension, norm or group count")));
+    int scope = PG_GETARG_INT32(3);
+    if (query->dim <= 0 || scope <= 0 || !(qnorm > 0.0))
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+                        errmsg("invalid query dimension, norm or group scope")));
     const int dim = query->dim;
     InitMaterializedSRF(fcinfo, 0);
     ReturnSetInfo *rs = (ReturnSetInfo *) fcinfo->resultinfo;
-    double *best = (double *) palloc(sizeof(double) * groups);
-    for (int i = 0; i < groups; ++i) best[i] = -INFINITY;
+    double *best = (double *) palloc(sizeof(double) * scope);
+    for (int i = 0; i < scope; ++i) best[i] = -INFINITY;
     Relation rel = table_open(oid, AccessShareLock);
     TableScanDesc scan = table_beginscan(rel, GetActiveSnapshot(), 0, nullptr);
     TupleTableSlot *slot = table_slot_create(rel, nullptr);
@@ -106,15 +111,6 @@ extern "C" Datum course_embedding_search_scan(PG_FUNCTION_ARGS)
             ereport(ERROR, (errcode(ERRCODE_DATA_EXCEPTION),
                             errmsg("null packed norm array")));
         ArrayType *norm_array = DatumGetArrayTypeP(norm_datum);
-        Datum vector_datum = slot_getattr(slot, 5, &isnull);
-        if (isnull)
-            ereport(ERROR, (errcode(ERRCODE_DATA_EXCEPTION),
-                            errmsg("null packed vectors")));
-        bytea *vectors = DatumGetByteaPP(vector_datum);
-        if (VARSIZE_ANY_EXHDR(vectors) != (Size) n * dim * sizeof(float))
-            ereport(ERROR,
-                    (errcode(ERRCODE_DATA_EXCEPTION),
-                     errmsg("packed block payload is not %d float32 vectors", n)));
         Datum *group_values;
         Datum *norm_values;
         bool *group_nulls;
@@ -129,30 +125,55 @@ extern "C" Datum course_embedding_search_scan(PG_FUNCTION_ARGS)
             ereport(ERROR,
                     (errcode(ERRCODE_DATA_EXCEPTION),
                      errmsg("packed block arrays disagree with its vector count")));
-        const float *packed = (const float *) VARDATA_ANY(vectors);
+        bool in_scope = false;
         for (int i = 0; i < n; ++i) {
-            if (group_nulls[i] || norm_nulls[i])
+            if (group_nulls[i])
                 ereport(ERROR,
                         (errcode(ERRCODE_DATA_EXCEPTION),
                          errmsg("null packed identity or norm")));
-            keep_best(best, DatumGetInt32(group_values[i]),
-                      score_vector(packed + (Size) i * dim, query->x,
-                                   DatumGetFloat8(norm_values[i]), qnorm, dim),
-                      groups);
+            int group = DatumGetInt32(group_values[i]);
+            if (group < 0)
+                ereport(ERROR,
+                        (errcode(ERRCODE_DATA_EXCEPTION),
+                         errmsg("course embedding group %d is outside the %d-group identity map",
+                                group, scope)));
+            if (group < scope) in_scope = true;
         }
-        pfree(group_values);
-        pfree(norm_values);
-        pfree(group_nulls);
-        pfree(norm_nulls);
-        if ((Pointer) group_array != DatumGetPointer(group_datum)) pfree(group_array);
-        if ((Pointer) norm_array != DatumGetPointer(norm_datum)) pfree(norm_array);
-        if ((Pointer) vectors != DatumGetPointer(vector_datum)) pfree(vectors);
+        if (!in_scope) {
+            release_arrays(group_array, group_datum, norm_array, norm_datum, nullptr, 0,
+                           group_values, norm_values, group_nulls, norm_nulls);
+            ExecClearTuple(slot);
+            continue;
+        }
+        Datum vector_datum = slot_getattr(slot, 5, &isnull);
+        if (isnull)
+            ereport(ERROR, (errcode(ERRCODE_DATA_EXCEPTION),
+                            errmsg("null packed vectors")));
+        bytea *vectors = DatumGetByteaPP(vector_datum);
+        if (VARSIZE_ANY_EXHDR(vectors) != (Size) n * dim * sizeof(float))
+            ereport(ERROR,
+                    (errcode(ERRCODE_DATA_EXCEPTION),
+                     errmsg("packed block payload is not %d float32 vectors", n)));
+        const float *packed = (const float *) VARDATA_ANY(vectors);
+        for (int i = 0; i < n; ++i) {
+            if (norm_nulls[i])
+                ereport(ERROR,
+                        (errcode(ERRCODE_DATA_EXCEPTION),
+                         errmsg("null packed identity or norm")));
+            int group = DatumGetInt32(group_values[i]);
+            if (group >= scope) continue;
+            double score = score_vector(packed + (Size) i * dim, query->x,
+                                        DatumGetFloat8(norm_values[i]), qnorm, dim);
+            if (score > best[group]) best[group] = score;
+        }
+        release_arrays(group_array, group_datum, norm_array, norm_datum, vectors, vector_datum,
+                       group_values, norm_values, group_nulls, norm_nulls);
         ExecClearTuple(slot);
     }
     ExecDropSingleTupleTableSlot(slot);
     table_endscan(scan);
     table_close(rel, AccessShareLock);
-    for (int i = 0; i < groups; ++i) {
+    for (int i = 0; i < scope; ++i) {
         if (best[i] == -INFINITY) continue;
         Datum values[2] = {Int32GetDatum(i), Float8GetDatum(best[i])};
         bool nulls[2] = {false, false};

@@ -74,7 +74,7 @@ class PeppiLegacyCapture:
         """Record pending Peppi evidence and return whether discovery and fetching finished.
 
         One walk runs for every published period in source-block order. The navigation entries
-        and one organisation's education types do not depend on the period, so each is read once
+        and one organization's education types do not depend on the period, so each is read once
         and reused for the later periods.
         """
         store.set_periods(
@@ -141,7 +141,7 @@ class PeppiLegacyCapture:
     ) -> tuple[str, ...]:
         """Record one period's discovery walk and return its distinct programme ids.
 
-        Every period-dependent request carries the period. An organisation's education types are
+        Every period-dependent request carries the period. An organization's education types are
         period-independent, so the first period reads them into ``education_types`` and a later
         period reuses them.
         """
@@ -240,7 +240,7 @@ class PeppiLegacyCapture:
         store: RawCaptureStore,
         on_boundary: CaptureBoundary | None,
     ) -> tuple[str, ...]:
-        """Return one organisation's education-type ids, reading them only on first use."""
+        """Return one organization's education-type ids, reading them only on first use."""
         cached = education_types.get(organisation_id)
         if cached is not None:
             return cached
@@ -270,7 +270,7 @@ class PeppiLegacyCapture:
         store: RawCaptureStore,
         on_boundary: CaptureBoundary | None,
     ) -> tuple[str, ...]:
-        """Return the top-level organisation and nested unit ids in one ordered list."""
+        """Return the top-level organization and nested unit ids in one ordered list."""
         ordered: dict[str, None] = {}
         for organisation in organisations:
             organisation_id = _required_text(organisation.get("id"), "organisation id")

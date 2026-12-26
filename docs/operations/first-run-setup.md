@@ -1,14 +1,12 @@
 # First-run installation reference
 
-This page states the first-run workflows' prompts, inputs, working files, instance resources and
-addresses.
+This page states the first-run workflows' prompts, inputs, working files, instance resources and addresses.
 
-The refusals of those workflows and of the stack verbs, with the work a failed run leaves in place,
-are listed in [First-run troubleshooting](/docs/operations/first-run-troubleshooting.md).
+The refusals of those workflows and of the stack verbs, with the work a failed run leaves in place, are listed in [First-run troubleshooting](/docs/operations/first-run-troubleshooting.md).
 
 ## The university map
 
-The example workflow writes `INSTANCE_KEY` into `config/web.toml`, the one university instance the site presents, from the tracked university table in `universities.toml` at the repository root, each container and volume derives from that key, and the four ports are chosen values that default to the tracked example files. The key also selects the university's public curriculum source and course-page address. The table holds 36 entries in four source families: 35 name a real university, and the last names the fictional Example University the example configuration presents.
+The example workflow writes `INSTANCE_KEY` into `config/web.toml`, the one university instance the site presents, from the tracked university table in `universities.toml` at the repository root. Each container and volume derives from that key, and the four ports are chosen values that default to the tracked example files. The key also selects the university's public curriculum source and course-page address. The table holds 36 entries in four source families: 35 name a real university, and the last names the fictional Example University the example configuration presents.
 
 - The Sisu family holds 10 entries. Nine read the Sisu Kori API: Aalto, Helsinki, Jyväskylä, LUT, Hanken, Tampere, Arcada, LAB and Åland. The tenth is the fictional Example University, which names a fictional Kori base.
 - Eight read the Peppi legacy public JSON API: Turku, Eastern Finland, Oulu, Vaasa, Vaasa UAS, Åbo Akademi, Lapland and the University of the Arts Helsinki.
@@ -26,14 +24,20 @@ scripts/self-host.sh up [--shared-root PATH]
 scripts/self-host.sh down [--shared-root PATH]
 scripts/self-host.sh publish [--shared-root PATH]
 scripts/self-host.sh unpublish [--shared-root PATH]
-scripts/self-host.sh deploy [--shared-root PATH]
+scripts/self-host.sh deploy [--shared-root PATH] [--skip-artifacts]
 ```
 
 The bootstrap checks Docker, Docker Compose, the Docker daemon, Git in the checkout and write access to `/var/run/docker.sock` before anything else, and before the model download, the image builds or any Compose command. A missing item refuses the run with one message that names it. A socket the account cannot write refuses with the `docker` group guidance. The bootstrap never runs `sudo`.
 
-The shared directory is `--shared-root PATH`, otherwise `COURSE_EXPLORER_SHARED_ROOT`, otherwise `$HOME/.local/share/course-explorer`. An interactive `example` or `real-database` run asks `Shared directory [PATH]: ` and takes the default on an empty answer. Those two verbs and `publish` and `unpublish` prepare the resolved directory, mount it and pass it to the image. `publish` and `unpublish` require `--shared-root` or `COURSE_EXPLORER_SHARED_ROOT`. `up`, `down` and `deploy` pass a supplied value as an override without creating or mounting it, and with no supplied value they read `ADMIN_SHARED_ROOT` from `config/database.toml`. The bootstrap refuses a relative path and a path inside the checkout, and it creates the directory and its parents for the verbs that prepare it.
+The shared directory is `--shared-root PATH`, otherwise `COURSE_EXPLORER_SHARED_ROOT`, otherwise `$HOME/.local/share/course-explorer`. An interactive `example` or `real-database` run asks `Shared directory [PATH]: ` and takes the default on an empty answer.
 
-The bootstrap builds the administration target of `docker/server/Dockerfile` into a setup image whose tag carries a digest of the checkout path, so two checkouts on one daemon never share it. `example`, `real-database`, `up` and `deploy` build the image, and `down`, `publish` and `unpublish` use the image the checkout already has. The image runs with the host network namespace, the account's uid and gid, the Docker socket's group, the checkout mounted at its host path, the shared directory for the verbs that pass it, and the Docker socket. The bootstrap creates the account's `~/.ssh` directory at mode 0700 when it is absent, and passes it and the host home to the image. A Compose build of the same administration target reuses the image's layers.
+Those two verbs, and `publish` and `unpublish`, prepare the resolved directory, mount it and pass it to the image. `publish` and `unpublish` require `--shared-root` or `COURSE_EXPLORER_SHARED_ROOT`, and the supplied directory must name the same directory as `ADMIN_SHARED_ROOT` in `config/database.toml`.
+
+`up`, `down` and `deploy` pass a supplied value as an override without creating or mounting it. With no supplied value they read `ADMIN_SHARED_ROOT` from `config/database.toml`. The bootstrap refuses a relative path and a path inside the checkout, and it creates the directory and its parents for the verbs that prepare it.
+
+The bootstrap builds the administration target of `docker/server/Dockerfile` into a setup image whose tag carries a digest of the checkout path, so two checkouts on one daemon never share it. `example`, `real-database`, `up` and `deploy` build the image, and `down`, `publish` and `unpublish` use the image the checkout already has.
+
+The image runs with the host network namespace, the account's uid and gid, the Docker socket's group, the checkout mounted at its host path, the shared directory for the verbs that pass it, and the Docker socket. The bootstrap creates the account's `~/.ssh` directory at mode 0700 when it is absent, and passes it and the host home to the image. A Compose build of the same administration target reuses the image's layers.
 
 Each verb runs one fixed command:
 
@@ -45,19 +49,23 @@ Each verb runs one fixed command:
 | `down` | `down` through `course_explorer_admin.compose`, which leaves every volume and dataset in place |
 | `publish` | `python scripts/admin.py self-host publish` |
 | `unpublish` | `python scripts/admin.py self-host unpublish` |
-| `deploy` | `python scripts/admin.py deploy` |
+| `deploy` | `python scripts/admin.py deploy [--skip-artifacts]` |
 
 Every verb runs the bootstrap's Docker, Compose, daemon, Git and socket checks before the image starts.
 
 ### The deploy verb
 
-`deploy` runs one container deployment of the checkout it runs in and takes no input. It refuses while a stage is not idle, before it builds any service image, and its first failing step stops the sequence and reports the failure, so a step that did not run changes no container and no image.
+`deploy` runs one container deployment of the checkout it runs in. `--skip-artifacts` leaves the current serving artifacts and their prune alone, for a change that touches neither the artifact build nor the data. It refuses while a stage is not idle, before it builds any service image. Its first failing step stops the sequence and reports the failure, so a step that did not run changes no container and no image.
 
-The deployment reuses a valid Selected dataset and enrolls the configured database on a bootstrap state root, unless that database is the configured example database. An enrolled site migrates the served dataset and builds its serving artifacts, and a bootstrap site migrates the configured database and writes the example artifacts. [The deploy command](/docs/backend/interfaces/self-host-and-deploy-commands.md#the-deploy-command) states the step sequence, the enrollment of the served dataset and the services the deployment builds and starts.
+The deployment reuses a valid Selected dataset and enrolls the configured database on a bootstrap state root, unless that database is the configured example database. An enrolled site migrates the served dataset and builds its serving artifacts, and a bootstrap site migrates the configured database and writes the example artifacts.
+
+It then applies the feedback application store's migration chain and builds and starts the site services. [The deploy command](/docs/backend/interfaces/self-host-and-deploy-commands.md#the-deploy-command) states the step sequence, the enrollment of the served dataset and the services the deployment builds and starts.
 
 ## What the workflows write
 
-The example workflow writes the working files in the table below and, when it creates the environment file, both generated database passwords. It also writes the chosen instance key, the four ports, the two origin addresses, the feature-switch defaults and the resolved shared directory into their subsystem files. The real-database workflow requires those working files and the two running services, and it writes one named database, that database's initial Selected receipt and pointer, and its serving artifacts, then re-creates the site container. The copy starts from the tracked example assets under `examples/` and needs no manual file edit for the example path.
+The example workflow writes the working files in the table below and, when it creates the environment file, both generated database passwords. It also writes the chosen instance key, the four ports, the two origin addresses, the feature-switch defaults and the resolved shared directory into their subsystem files.
+
+The real-database workflow requires those working files and the two running services. It writes one named database, that database's initial Selected receipt and pointer, and its serving artifacts, then re-creates the site container. The copy starts from the tracked example assets under `examples/` and needs no manual file edit for the example path.
 
 | Working path | Holds |
 |---|---|
@@ -73,6 +81,8 @@ The example workflow writes the working files in the table below and, when it cr
 Template materialization writes only an absent working file. The example workflow then writes its own keys into the subsystem files named in [The instance resources](#the-instance-resources). The embedding model, the reservation files and the site proxy project live in the machine-wide shared directory outside the checkout, and a relative `EMBEDDING_ARTIFACT_PATH` resolves inside it. A symlinked or non-regular working path is refused rather than followed. A present `config/` directory is an ordinary directory that receives the absent templates.
 
 ## The example prompts
+
+The example workflow runs through one command.
 
 ```bash
 scripts/self-host.sh example
@@ -97,7 +107,9 @@ The bootstrap asks for the shared directory, then the workflow asks its own ques
 | `Feedback publication token: ` | The sender token, read hidden, only when publication is chosen |
 | `Administration password: ` and `Repeat administration password: ` | The account's password, read hidden twice |
 
-The workflow copies the absent working files, writes the instance and device values, generates both database passwords, creates the administration account, preflights the container host, prepares the pinned model, builds the database and embedding images, starts those two services, migrates and loads the example dataset, prepares the feedback application store, builds and starts the site and administration services, and proves both HTML shells and the bootstrap catalogue. Those services are `web` and `admin`, with the feedback sender of a publication run and the worker of a same-machine host. A domain-mode run then writes the instance's site file into the shared proxy project, starts that project and reloads it.
+The workflow copies the absent working files, writes the instance and device values, generates both database passwords, creates the administration account, preflights the container host, prepares the pinned model, and builds the database and embedding images. It starts those two services, migrates and loads the example dataset, prepares the feedback application store, builds and starts the site and administration services, and proves both HTML shells and the bootstrap catalogue.
+
+Those services are `web` and `admin`, with the feedback sender of a publication run and the worker of a same-machine host. A domain-mode run then writes the instance's site file into the shared proxy project, starts that project and reloads it.
 
 Every service the workflow starts runs under the Compose restart policy, so it starts at boot with the Docker daemon and returns after a failure. [Starting, stopping and updating a copy](/docs/operations/server-containers.md#starting-stopping-and-updating-a-copy) lists the services that `up` starts and what `down` leaves in place. Fixed step names go to standard error and the one report goes to standard output.
 
@@ -107,7 +119,7 @@ The machine command reads one JSON object from standard input and takes no secre
 
 ```bash
 read -rsp 'Administration password: ' ADMIN_PASSWORD
-printf '%s\n' "{\"serve_mode\":\"local\",\"instance_key\":\"example\",\"web_port\":8037,\"admin_web_port\":8039,\"postgres_port\":5433,\"embedding_port\":8081,\"username\":\"OPERATOR\",\"password\":\"${ADMIN_PASSWORD}\",\"confirm_download\":true}" | scripts/self-host.sh example --shared-root /srv/course-explorer
+printf '%s\n' "{\"serve_mode\":\"local\",\"instance_key\":\"example\",\"web_port\":8037,\"admin_web_port\":8039,\"postgres_port\":5433,\"embedding_port\":8081,\"username\":\"OPERATOR\",\"password\":\"${ADMIN_PASSWORD}\",\"confirm_download\":true}" | scripts/self-host.sh example --shared-root ~/.local/share/course-explorer
 unset ADMIN_PASSWORD
 ```
 
@@ -164,11 +176,15 @@ The workflow writes the four ports to their owning subsystem files and writes th
 
 ### The shared directory
 
-The shared directory is one machine-wide path outside the checkout. The workflow resolves the configured `ADMIN_SHARED_ROOT`, which accepts an absolute path, a bare `~` that resolves to the host home directory, or a path beginning with `~/`, writes the resolved value to `config/database.toml`, and creates the directory with its parents when it is absent, together with its `models/` and `locks/` directories at mode 0700. A present directory is adopted with its other contents and permissions as they are. A blank, relative or in-checkout path fails before the services start. The pinned embedding model is written into `models/` there, and the reservation files of the stages, the Working dataset owners and the site rebuild live in `locks/`. A domain-mode run creates the site proxy project in `proxy/` there.
+The shared directory is one machine-wide path outside the checkout. The workflow resolves the configured `ADMIN_SHARED_ROOT`, which accepts an absolute path, a bare `~` that resolves to the host home directory, or a path beginning with `~/`.
+
+It writes the resolved value to `config/database.toml`, and it creates the directory with its parents when it is absent, together with its `models/` and `locks/` directories at mode 0700. A present directory is adopted with its other contents and permissions as they are. A blank, relative or in-checkout path fails before the services start.
+
+The pinned embedding model is written into `models/` there, and the reservation files of the stages, the Working dataset owners and the site rebuild live in `locks/`. A domain-mode run creates the site proxy project in `proxy/` there.
 
 ## Editing a working file
 
-The example workflow materializes the absent working templates in the table above from the tracked examples, writes the chosen instance and device values, and leaves any other present working file byte for byte. To change a value, save it with the configuration command from the administration container, which takes one JSON literal per key, and restart the container that reads it.
+The example workflow materializes the absent working templates in the table above from the tracked examples, writes the chosen instance and device values, and leaves any other present working file byte for byte. To change a value, save it with the configuration command from the administration container, which takes one JSON literal per key. Then restart the container that reads it.
 
 ```bash
 docker exec PROJECT-admin-1 python scripts/admin.py config set config/web.toml WEB_PORT 8037
@@ -183,12 +199,16 @@ The workflow creates the feedback role and database, applies the feedback chain 
 
 The serve mode decides the proxy arrangement. Local mode starts no proxy: the site answers on its loopback port, the administration backend holds its loopback bind and exact HTTPS origin, and any external site address belongs to the operator's own proxy. The example address is loopback HTTP, the only address at which the feature site accepts plain HTTP. A blank app address in local mode derives `http://localhost:<web_port>/`, and a blank administration origin derives `https://localhost:<admin_web_port>`.
 
-Domain mode publishes the site through the machine-wide site proxy project in `ADMIN_SHARED_ROOT/proxy/`. The workflow writes the instance's site file from `app_url`, starts the project when it is absent and reloads the running proxy. Caddy supplies the domain's certificate and the HTTP-to-HTTPS redirect on ports 80 and 443. The instance's site file carries the proxy's configured bind address when `PROXY_BIND_ADDRESS` sets one. The console is loopback-only in both modes and is reached through the operator's own HTTPS proxy. [Self-hosting](/docs/getting-started/self-hosting.md#the-machine-wide-site-proxy) states the project and [Removing a public site](/docs/getting-started/self-hosting.md#removing-a-public-site) the removal.
+Domain mode publishes the site through the machine-wide site proxy project in `ADMIN_SHARED_ROOT/proxy/`. The workflow writes the instance's site file from `app_url`, starts the project when it is absent and reloads the running proxy. Caddy supplies the domain's certificate and the HTTP-to-HTTPS redirect on ports 80 and 443. The instance's site file carries the proxy's configured bind address when `PROXY_BIND_ADDRESS` sets one.
 
-A domain-mode address is an HTTPS address outside loopback without an explicit port. The preflight reads the host's listening table on the configured bind address and the wildcard address, or on every address when none is configured, and a listener on port 80 or 443 other than the running proxy refuses the run. Each external origin may name a proxy port that differs from its backend's loopback port.
+The console is loopback-only in both modes and is reached through the operator's own HTTPS proxy. [Self-hosting](/docs/getting-started/self-hosting.md#the-machine-wide-site-proxy) states the project and [Removing a public site](/docs/getting-started/self-hosting.md#removing-a-public-site) the removal.
+
+A domain-mode address is an HTTPS address outside loopback without an explicit port. The preflight reads the host's listening table on the configured bind address and the wildcard address, or on every address when none is configured. A listener on port 80 or 443 other than the running proxy refuses the run. Each external origin may name a proxy port that differs from its backend's loopback port.
 
 ## Check the running copy
 
-Open `http://127.0.0.1:8037`, the address from `WEB_HOST` and `WEB_PORT` in `config/web.toml`. The top bar shows the tabs the site serves, with **Docs** beside them. `WEB_EMBEDDINGS_ENABLED = false` in `config/web.toml` hides the **Compare** tab and the comparison controls. `WEB_INFERENCE_ENABLED = false` hides the **Inferred** controls and mark. `WEB_PREREQUISITES_ENABLED = false` hides the **Prerequisites** tab and Next courses, and it hides **Discover** when embeddings are also off. **Docs** opens the documentation wiki inside the app, and a page the configuration does not select opens on GitHub.
+Open `http://127.0.0.1:8037`, the address from `WEB_HOST` and `WEB_PORT` in `config/web.toml`. The top bar shows the tabs the site serves, with **Docs** beside them.
+
+`WEB_EMBEDDINGS_ENABLED = false` in `config/web.toml` hides the **Compare** tab and the comparison controls. `WEB_INFERENCE_ENABLED = false` hides the **Inferred** controls and mark. `WEB_PREREQUISITES_ENABLED = false` hides the **Prerequisites** tab and Next courses, and it hides **Discover** when embeddings are also off. **Docs** opens the documentation wiki inside the app, and a page the configuration does not select opens on GitHub.
 
 The browser, console and Python checks are listed in [Local checks](/docs/testing/local-checks.md).

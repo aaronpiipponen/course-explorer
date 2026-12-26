@@ -1,5 +1,6 @@
 /** Ephemeral plain-substring search over generated page titles and Markdown text, title matches first. */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { docsAddress } from "../../../tools/wiki/address.mjs";
 import { DOCS_ORDER, DOCS_PAGES, type DocsPageId } from "./registry";
 
 /**
@@ -120,7 +121,7 @@ export function DocsSearch({ shortcut = true }: { shortcut?: boolean }) {
           matches.map(({ id, snippet }) => (
             <a
               key={id}
-              href={`/docs#${id}`}
+              href={docsAddress(id)}
               onClick={() => {
                 setOpen(false);
                 setQuery("");

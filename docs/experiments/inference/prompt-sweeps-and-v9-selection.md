@@ -1,10 +1,16 @@
 # Prompt sweeps and the v9 selection
 
-This report records the prompt sweep that raised a local model's supported share, the re-tuning on the same 50 targets, and the selection of v9.
+This log records the prompt sweep that raised a local model's supported share, the re-tuning on the same 50 targets, and the selection of v9.
 
-**Evidence status:** Comparative. **Run dates:** 27 and 28 September 2026.
+**Development log.** Runs of 27 and 28 September 2026. Each candidate was judged once in one pass.
 
-The [Experiments section](/docs/experiments/README.md#inference) gives the catalogue, the evidence labels and the hardware. The [Inference experiments](/docs/experiments/inference/README.md) overview places this report in the category. [Prompt and flag schema tuning](/docs/experiments/inference/prompt-and-flag-schema-tuning.md) covers the prompt contract, the finding-flag vocabulary and the first sequence from the v6 baseline to a frozen checkpoint. This report covers the sweep that followed, the re-tuning on the same 50 targets, the blind judgment of six candidates and the v9 selection. The held-out validity and supported share of v9 belong to [held-out local model quality](/docs/experiments/inference/held-out-model-quality.md), and the fitted cutoff rule belongs to [confidence and flag calibration](/docs/experiments/inference/confidence-and-flag-calibration.md).
+**Outcome:** The c4 flags variant was adopted as prompt version 9 with schema version 2. It held one unsupported finding of 58 against four of 59 in the same-batch v8 control.
+
+The [Experiments section](/docs/experiments/README.md#inference) gives the catalogue and the hardware. The [Inference experiments](/docs/experiments/inference/README.md) overview places this log in the category.
+
+[Prompt and flag schema tuning](/docs/experiments/inference/prompt-and-flag-schema-tuning.md) covers the prompt contract, the finding-flag vocabulary and the first sequence from the v6 baseline to a frozen checkpoint. This log covers the sweep that followed, the re-tuning on the same 50 targets, the blind judgment of six candidates and the v9 selection.
+
+The held-out validity and supported share of v9 belong to [held-out local model quality](/docs/experiments/inference/held-out-model-quality.md), and the fitted cutoff rule belongs to [confidence and flag calibration](/docs/experiments/inference/confidence-and-flag-calibration.md).
 
 ## The question
 
@@ -14,13 +20,19 @@ Two questions ran through the sweep. Could a completeness prompt or a stronger f
 
 The ranking places a right course in the right category first, a right course in the wrong required or recommended category second, and an omission third. A course that is not a prerequisite at all is the error that matters.
 
-Two measures answer different questions. The primary measure is the supported share, the findings a candidate emitted that the blind judge marks supported divided by the findings it emitted. The secondary measure is F1 against the corrected reference, which is one DeepSeek V4.1 Flash answer per target corrected for the precision of the findings that answer emitted. The reference cannot recover a prerequisite that answer omitted, and it holds more findings than any local model emits, so its F1 is a disagreement diagnostic and is low by construction. [Reference answers and judging](/docs/experiments/inference/reference-answers-and-judging.md) states the corpus, the blind judge and the four-verdict rubric.
+Two measures answer different questions. The primary measure is the supported share, the findings a candidate emitted that the blind judge marks supported divided by the findings it emitted. A higher share means more of the emitted findings held up. The secondary measure is F1 against the corrected reference. That reference is one DeepSeek V4.1 Flash answer per target, corrected for the precision of the findings that answer emitted.
+
+The reference cannot recover a prerequisite that answer omitted, and it holds more findings than any local model emits. Its F1 is therefore a disagreement diagnostic and is low by construction. [Reference answers and judging](/docs/experiments/inference/reference-answers-and-judging.md) states the corpus, the blind judge and the four-verdict rubric.
 
 ## Setup and comparison conditions
 
-The [prompt and flag schema tuning](/docs/experiments/inference/prompt-and-flag-schema-tuning.md) report states the model, the request settings, the 50 tuning targets, the 15-target format subset, the corrected reference and the blind judge. Every variant here ran on ByteShape Qwen3.8-27B IQ3_S under those settings, and the [Inference experiments](/docs/experiments/inference/README.md#shared-method-and-cohorts) overview states the category method.
+The [prompt and flag schema tuning](/docs/experiments/inference/prompt-and-flag-schema-tuning.md) log states the model, the request settings, the 50 tuning targets, the 15-target format subset, the corrected reference and the blind judge. Every variant here ran on ByteShape Qwen3.8-27B IQ3_S under those settings, and the [Inference experiments](/docs/experiments/inference/README.md#shared-method-and-cohorts) overview states the category method.
 
-Three conditions belong to this sweep. Every re-tuning variant started from the exact v8 prompt bytes and inherited the v8 examples byte for byte, and the v8 control ran those exact bytes on the same 50 in the same comparison, so it is the comparison for the selection. Every full-50 run reported one context skip on the oversize packet, so 49 targets were valid. The v8 control returned 47 because two transport errors also lost `LAAL.615` and `AUT.250`. A format screen used a 15-target subset of the 50, drawn by size, of which 14 returned a valid result.
+Three conditions belong to this sweep.
+
+- Every re-tuning variant started from the exact v8 prompt bytes and inherited the v8 examples byte for byte. The v8 control ran those exact bytes on the same 50 in the same comparison, so it is the comparison for the selection.
+- Every full-50 run reported one context skip on the oversize packet, so 49 targets were valid. The v8 control returned 47 because two transport errors also lost `LAAL.615` and `AUT.250`.
+- A format screen used a 15-target subset of the 50, drawn by size, of which 14 returned a valid result.
 
 A finding is one option with all of its courses taken together, or one equivalence group, and the scores pool findings over the valid targets.
 
@@ -74,7 +86,7 @@ The seven tested an overlap rule for near-identical or older courses, a rule tha
 
 ## Blind judgment of the six candidates
 
-Each candidate was judged once, in one pass. The six judgments covered 324 emitted claim occurrences in total. The comparison for the selection is the same-night v8 control, because the v8b support counts come from a separate judge pass over a different claim set.
+Each candidate was judged once, in one pass. The six judgments covered 324 emitted claim occurrences in total. The comparison for the selection is the same-batch v8 control, because the v8b support counts come from a separate judge pass over a different claim set.
 
 | Candidate | Valid | Claims | Supported | Supported share | Unsupported | Unsupported required |
 |---|---:|---:|---:|---:|---:|---|
@@ -87,7 +99,7 @@ Each candidate was judged once, in one pass. The six judgments covered 324 emitt
 
 c4 flags is the unique minimum on outright unsupported findings, one of 58, and on unsupported required findings, one of 29. The v8 control held four and three of 30. c3 moved the other way, with eight outright and eight of 33 required, so the entry-discipline direction did not reduce unsupported findings on this cohort. c12, c9 and c10 each held three unsupported required findings, and none beat c4 on either count.
 
-The supported share alone favours c12, 0.735 over 49 claims, against c4's 0.603 over 58. It is a precision measure over emitted claims, so a candidate that emits fewer claims can show a higher share, and it does not rank the candidates by the costliest error. c9 emitted the fewest claims and held the lowest share, 0.500 over 44.
+The supported share alone favors c12, 0.735 over 49 claims, against c4's 0.603 over 58. It is a precision measure over emitted claims, so a candidate that emits fewer claims can show a higher share, and it does not rank the candidates by the costliest error. c9 emitted the fewest claims and held the lowest share, 0.500 over 44.
 
 The chart plots the unsupported counts from the table above. c4 sits alone at the minimum.
 
@@ -152,7 +164,7 @@ The chart plots the nine F1 values from the table.
 
 The c4 flags variant became prompt v9 with schema version 2. The frozen v9 prompt carries the c4 instructions that the blind judgment covered. Only heading labels differ, and the examples parse identically, so the blind verdicts apply to the applied prompt. [Prompt and flag schema tuning](/docs/experiments/inference/prompt-and-flag-schema-tuning.md) describes the flag vocabulary and the multi-flag contract that schema version 2 carries.
 
-The selection is a small-sample directional result, not a proven quality gain. It rests on c4's 58 claims from one pass. c4 held one unsupported finding against four in the same-night control, and a supported share of 0.603 against 0.542.
+The selection is a small-sample directional result, not a proven quality gain. It rests on c4's 58 claims from one pass. c4 held one unsupported finding against four in the same-batch control, and a supported share of 0.603 against 0.542.
 
 The flags did not clearly isolate the errors. The single unsupported claim was unflagged, and the two unclear claims carried `requiredness_uncertain` and `member_uncertain`. The c4 cohort held no finding with two flags, although the selected instruction added multi-flag guidance.
 
@@ -161,7 +173,7 @@ v9 was then run on the 150 held-out targets. Its validity, supported share and t
 ## Failed hypotheses
 
 - A completeness prompt would improve whole-result agreement. v8b emitted 76 findings against the reference's 80, added the first recommended true positive, and scored F1 0.218 against frozen v7's 0.229, with 14 of 49 exact whole results for both. The extra emission became more false positives than true positives.
-- A strict required boundary would reduce false required claims. c3 entry discipline raised unsupported required findings to eight of 33 and outright unsupported findings to eight of 64, against three of 30 and four of 59 in the same-night control.
+- A strict required boundary would reduce false required claims. c3 entry discipline raised unsupported required findings to eight of 33 and outright unsupported findings to eight of 64, against three of 30 and four of 59 in the same-batch control.
 - A label-only prompt edit would leave a deterministic format score the same. Two version strings moved the 14-target result from 0.227 to 0.286.
 - Deliberate multi-flag guidance would make the model carry two doubts on one finding. The judged c4 cohort's 58 claims carried at most one flag each.
 - A confidence or flag cutoff could remove harmful findings before publication. The c4 flags did not mark its unsupported claim, and the rule fitted on held-out output failed its validation, as [confidence and flag calibration](/docs/experiments/inference/confidence-and-flag-calibration.md) reports.
@@ -180,11 +192,11 @@ v9 was then run on the 150 held-out targets. Its validity, supported share and t
 
 ### Interpreted
 
-The sweep moved format behaviour and support counts more than it moved the corrected-reference agreement score. The six candidates that reached the full 50 differ far more in their supported share than in their F1.
+The sweep moved format behavior and support counts more than it moved the corrected-reference agreement score. The six candidates that reached the full 50 differ far more in their supported share than in their F1.
 
 Required was the weak category. It carried 21 of the 24 unsupported findings, and no candidate reduced that count below one required option.
 
-The selection rests on a single judge pass and small counts. c4's advantage is one unsupported finding against four in the same-night control, which is a directional result rather than a measured quality gap.
+The selection rests on a single judge pass and small counts. c4's advantage is one unsupported finding against four in the same-batch control, which is a directional result rather than a measured quality gap.
 
 The c4 flags did not mark the one claim the judge rejected. Twenty-five of its 58 claims carried a flag and none carried two, so the single unsupported claim was among the 33 without a flag.
 
@@ -209,7 +221,7 @@ The v8 control's 47 valid results and 72-finding reference make its F1 not direc
 | Cohort | The 50 tuning targets with a packet of 50 candidates, 49 valid |
 | Supported share, c4 and v9 | 35 of 58, 0.603, with one unsupported finding |
 | Corrected-reference F1, c4 and v9 | 0.246 over 49 valid targets against 80 findings |
-| Same-night control | 32 of 59, 0.542, with four unsupported findings, and F1 0.244 over 47 valid targets against 72 findings |
+| Same-batch control | 32 of 59, 0.542, with four unsupported findings, and F1 0.244 over 47 valid targets against 72 findings |
 | Format-subset range | 0.222 to 0.286 on 14 valid targets |
 
 A follow-up that compares a prompt against these values needs the same packet, the same 49 valid targets and the same reference. Its supported share needs a fresh judge pass over its own claims.

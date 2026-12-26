@@ -1,9 +1,23 @@
 /** Structure tree, cards, root picker rows and persistent side drawer. */
 .structure-pane {
+  /* The pane keeps the left edge it has while the drawer narrows it, so the row a user opened
+     stays under the pointer and only the right edge compresses. The offset is the centered
+     margin the pane holds when the tab is full width. */
+  --structure-pane-max: 1120px;
+  --structure-pane-gutter: 80px;
+  --structure-pane-offset: max(
+    0px,
+    calc(
+      (100vw - var(--structure-pane-gutter) * 2 - var(--structure-pane-max)) / 2
+    )
+  );
   position: relative;
-  width: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
+  width: min(
+    var(--structure-pane-max),
+    calc(100% - var(--structure-pane-offset))
+  );
+  margin-left: var(--structure-pane-offset);
+  margin-right: 0;
   padding: 24px 24px 40px;
   transition: padding 0.4s cubic-bezier(0.22, 0.8, 0.2, 1);
 }
@@ -14,6 +28,11 @@
 }
 .tab-pane:has(.structure-layout.with-drawer) {
   padding-right: 480px;
+}
+/* The opened row's anchor owns the layout growth. The browser's own scroll anchoring would
+   otherwise adjust the same scroll and make the tree shake. */
+.tab-pane:has(.structure-pane) {
+  overflow-anchor: none;
 }
 .structure-tree {
   width: 100%;
@@ -76,7 +95,7 @@
   border: 1px solid rgb(255 255 255 / 25%);
   border-radius: 50%;
   color: #fff;
-  background: #0a0a0f;
+  background: var(--color-panel);
   cursor: pointer;
   transition: 0.2s;
 }
@@ -158,6 +177,7 @@
 }
 .r2 {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin-top: 1px;
@@ -218,6 +238,7 @@
   margin: 10px 0 4px;
 }
 .structure-course-slot {
+  position: relative;
   min-width: 0;
 }
 /* A held card shows that it is picked up before any movement. Releasing without movement keeps
@@ -541,22 +562,22 @@
   overflow: hidden;
   border-left: 1px solid #b07be8;
   background: #08080c;
-  box-shadow: -30px 0 80px rgb(0 0 0 / 70%);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 70%);
   /* A transformed pane becomes the containing block of its fixed children, so a closed drawer
      would paint its off-canvas edge across the viewport while its pane slides. Visibility follows
      the transform once the close animation has finished. */
   visibility: hidden;
   transform: translateX(100%);
   transition:
-    transform 0.45s cubic-bezier(0.22, 0.8, 0.2, 1),
-    visibility 0s linear 0.45s;
+    transform var(--drawer-slide-duration) var(--phone-rise-ease),
+    visibility 0s linear var(--drawer-slide-duration);
 }
 .sdrawer.open {
   visibility: visible;
   transform: none;
   transition:
     bottom 0.24s cubic-bezier(0.22, 0.8, 0.2, 1),
-    transform 0.45s cubic-bezier(0.22, 0.8, 0.2, 1),
+    transform var(--drawer-slide-duration) var(--phone-rise-ease),
     visibility 0s;
 }
 /* The header and body share one wrapper, so a target change animates them together while the
@@ -728,7 +749,7 @@
   gap: 14px;
   border: 1px solid rgb(255 255 255 / 25%);
   border-radius: 16px;
-  background: #0a0a0f;
+  background: var(--color-panel);
   transition: 0.2s;
 }
 .bar:focus-within {
@@ -776,22 +797,8 @@
 /* The panel opens with a fade and a drop, and closes at once: a picked result clears the query in
    the same frame, so a closing fade would show the emptied panel over the drawer. */
 .dres {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  left: 0;
-  z-index: 8;
   max-height: calc(62vh + 2px);
-  overflow: hidden;
   padding: 0;
-  border: 1px solid #b07be8;
-  border-radius: 14px;
-  background: #0a0a0f;
-  box-shadow: 0 30px 80px rgb(0 0 0 / 90%);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transform: translateY(-10px);
 }
 /* The results box holds only the results, so its scrollbar spans the result list. */
 .dres-results {
@@ -829,27 +836,12 @@
 .dseg-row .dseg {
   margin: 0;
 }
-.dres.open {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transform: none;
-  transition:
-    opacity 0.24s ease,
-    transform 0.32s cubic-bezier(0.22, 0.8, 0.2, 1),
-    visibility 0s;
-}
 .dres .plist {
   display: block;
   overflow: visible;
   border: 0;
   background: transparent;
   padding-bottom: 8px;
-}
-/* The version picker owns its scroll window rather than the drawer search's external owner. */
-.dres .module-version-picker .plist {
-  max-height: 300px;
-  overflow-y: auto;
 }
 .dres .plist .lookup-virtual-row > .prow {
   border: 1px solid rgb(255 255 255 / 12%);
@@ -869,7 +861,7 @@
 }
 .dseg {
   margin: 12px 0 0;
-  background: #0a0a0f;
+  background: var(--color-panel);
 }
 .dseg button {
   padding: 5px 11px;
@@ -951,7 +943,12 @@
 .structure-skeleton i {
   height: 54px;
   border-radius: 12px;
-  background: linear-gradient(90deg, #0a0a0f 25%, #17131f 50%, #0a0a0f 75%);
+  background: linear-gradient(
+    90deg,
+    var(--color-panel) 25%,
+    #17131f 50%,
+    var(--color-panel) 75%
+  );
   background-size: 200% 100%;
   animation: course-lookup-shimmer 1.1s infinite;
 }
@@ -1008,7 +1005,7 @@ body.structure-drawer-open .structure-root-anchor {
     padding: 0 14px;
     border: 1px solid rgb(255 255 255 / 12%);
     border-radius: 10px;
-    background: #0a0a0f;
+    background: var(--color-panel);
   }
   .structure-root-overlay .plist .lookup-virtual-row > .prow:hover {
     background: rgb(255 255 255 / 4%);
@@ -1041,7 +1038,7 @@ body.structure-drawer-open .structure-root-anchor {
   }
 }
 .module-lookup-controls {
-  background: #0a0a0f;
+  background: var(--color-panel);
 }
 .module-lookup-controls > svg {
   width: 18px;
@@ -1102,13 +1099,6 @@ body.structure-drawer-open .structure-root-anchor {
     max-height: none;
     overflow-y: auto;
     background: transparent;
-  }
-  /* At phone widths the version hand-off scrolls inside its own bound, while the ordinary root
-     list keeps the pane's full height. */
-  .structure-root-overlay .module-version-picker .plist {
-    flex: none;
-    max-height: 300px;
-    overflow-y: auto;
   }
   .structure-root-overlay
     .plist
@@ -1295,8 +1285,8 @@ body.structure-drawer-open .structure-root-anchor {
     grid-column: 1 / -1;
   }
   .sdrawer .prow .pn {
-    overflow: visible;
-    text-overflow: clip;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: normal;
     overflow-wrap: anywhere;
   }

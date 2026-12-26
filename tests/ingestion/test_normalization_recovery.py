@@ -32,10 +32,10 @@ pytestmark = [
 ]
 
 
-def test_normalization_removes_a_normalized_version_when_code_becomes_null(
+def test_normalization_retains_a_normalized_version_when_code_becomes_null(
     database: tuple[object, object], tmp_path: Path
 ) -> None:
-    """A coded sole version is excluded when its refreshed source code becomes explicitly null."""
+    """A coded sole version stays stored when its refreshed source code becomes explicitly null."""
     _, factory = database
     capture_repository = CaptureRepository(factory)
     normalization_repository = NormalizationRepository(factory, university=UNIVERSITIES["example"])
@@ -65,17 +65,16 @@ def test_normalization_removes_a_normalized_version_when_code_becomes_null(
     exclusion = second.excluded_null_code_course_versions[0]
     assert exclusion.source_object_id == "course-inactive-v1"
     with factory.begin() as session:
-        assert (
-            session.scalar(
-                select(CourseVersion.id).where(
-                    CourseVersion.source_version_id == exclusion.source_object_id
-                )
+        retained = session.scalar(
+            select(CourseVersion).where(
+                CourseVersion.source_version_id == exclusion.source_object_id
             )
-            is None
         )
+        assert retained is not None
+        assert retained.code
         assert (
             session.scalar(select(Course).where(Course.group_id == exclusion.source_group_id))
-            is None
+            is not None
         )
         assert (
             session.scalar(
@@ -83,7 +82,7 @@ def test_normalization_removes_a_normalized_version_when_code_becomes_null(
                     SourceSnapshot.source_object_id == exclusion.source_object_id
                 )
             )
-            == 0
+            == 1
         )
         assert (
             session.scalar(
@@ -95,10 +94,10 @@ def test_normalization_removes_a_normalized_version_when_code_becomes_null(
         )
 
 
-def test_normalization_removes_only_null_code_version_and_keeps_coded_sibling(
+def test_null_code_exclusion_keeps_the_stored_version_and_coded_sibling(
     database: tuple[object, object], tmp_path: Path
 ) -> None:
-    """Removing one exact version retains its canonical coded sibling and representative."""
+    """An excluded exact version stays stored beside its canonical coded sibling."""
     _, factory = database
     capture_repository = CaptureRepository(factory)
     normalization_repository = NormalizationRepository(factory, university=UNIVERSITIES["example"])
@@ -138,7 +137,7 @@ def test_normalization_removes_only_null_code_version_and_keeps_coded_sibling(
             session.scalar(
                 select(CourseVersion.id).where(CourseVersion.source_version_id == "course-a-z1")
             )
-            is None
+            is not None
         )
         assert (
             session.scalar(
@@ -152,7 +151,7 @@ def test_normalization_removes_only_null_code_version_and_keeps_coded_sibling(
                     OfficialCourseText.course_version_id == old_version_id
                 )
             )
-            is None
+            is not None
         )
         assert (
             session.scalar(
@@ -160,7 +159,7 @@ def test_normalization_removes_only_null_code_version_and_keeps_coded_sibling(
                     SourceSnapshot.source_object_id == "course-a-z1"
                 )
             )
-            == 0
+            == 1
         )
 
     course = next(

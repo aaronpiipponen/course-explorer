@@ -4,8 +4,8 @@ This module owns the committed example TOML settings under ``examples/config/`` 
 ``examples/.env.example`` credential template, the local-conversion translation fixture, the
 alias-keyed settings factory every package settings helper uses, the shared embedding configuration
 the compatible hashes derive from, the shared official catalogue builders and in-memory read double,
-and the shared derived-translation read double and DTO fixture builder. Its values come from the
-committed example tree and template.
+the shared derived-translation read double and DTO fixture builder, and the module member-list read
+double. Its values come from the committed example tree and template.
 """
 
 from __future__ import annotations
@@ -301,6 +301,7 @@ class FakeCurriculum:
         summaries_by_activity: dict[bool | None, tuple[RepresentedCourseSummary, ...]]
         | None = None,
         module_lookup: tuple[CatalogueModuleLookup, ...] = (),
+        course_academic_years: dict[str, tuple[int, ...]] | None = None,
     ) -> None:
         self._teaching_courses = tuple(
             CatalogueTeachingCourse.model_validate(item, from_attributes=True) for item in courses
@@ -314,6 +315,7 @@ class FakeCurriculum:
         )
         self._summaries_by_activity = dict(summaries_by_activity or {})
         self._module_lookup = module_lookup
+        self._course_academic_years = dict(course_academic_years or {})
         self._code_identities = tuple(
             sorted(
                 (course.group_id, course.representative.code)
@@ -386,6 +388,21 @@ class FakeCurriculum:
     def list_module_lookup(self) -> tuple[CatalogueModuleLookup, ...]:
         """Return the prepared module projection directly, never selecting or matching."""
         return self._module_lookup
+
+    def list_course_academic_years(self) -> dict[str, tuple[int, ...]]:
+        """Return the supplied per-course curriculum-period years."""
+        return dict(self._course_academic_years)
+
+
+class FakeModuleMembers:
+    """Stored member-list read double keyed by module version id."""
+
+    def __init__(self, members: dict[str, tuple[str, ...]]) -> None:
+        self._members = members
+
+    def version_members(self, version_id: str) -> tuple[str, ...]:
+        """Return the stored member courses of one module version."""
+        return self._members.get(version_id, ())
 
 
 class FakeTranslations:

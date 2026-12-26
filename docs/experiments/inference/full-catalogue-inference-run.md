@@ -1,26 +1,32 @@
 # Full-catalogue inference run
 
-This report asks whether one inference cycle could finish over every active course without losing a target.
+This log asks whether one inference cycle could finish over every active course without losing a target.
 
-**Evidence status:** Observational. **Run dates:** acceptance 30 September 2026, model attempts 9 to 21 October 2026, post-run read 25 October 2026.
+**Development log.** Runs of 30 September 2026 for the acceptance, 9 to 21 October 2026 for the model attempts, and 25 October 2026 for the post-run read. The coverage measurements are read-only observations of the completed run, with no variant measured against another.
 
-The [Experiments overview](/docs/experiments/README.md) states the catalogue, the evidence labels and the hardware specifications. The [Inference experiments](/docs/experiments/inference/README.md) overview places this report in the category. This report covers execution, coverage and recovery. The quality of the selected configuration is reported in [Held-out model quality](/docs/experiments/inference/held-out-model-quality.md), and its fit and speed in [Local model hardware and throughput](/docs/experiments/inference/local-model-hardware-and-throughput.md).
+**Outcome:** The run completed one processing cycle over all 4,543 active targets and published every one, with no failed or uncovered target. The published sets split into 2,348 with a prerequisite expression and 2,195 complete empty results.
 
-The coverage measurements are read-only observations of the completed run, with no variant measured against another.
+The [Experiments overview](/docs/experiments/README.md) states the catalogue and the hardware specifications. The [Inference experiments](/docs/experiments/inference/README.md) overview places this log in the category. This log covers execution, coverage and recovery. The quality of the selected configuration is reported in [Held-out model quality](/docs/experiments/inference/held-out-model-quality.md), and its fit and speed in [Local model hardware and throughput](/docs/experiments/inference/local-model-hardware-and-throughput.md).
 
 ## The question
 
-Inference proposes prerequisites for one target course from its teaching text and a bounded candidate list. Every active canonical course is a target, an inactive course is a valid candidate source, and one cycle visits every target. The operational question was whether that cycle could complete over the whole active catalogue on a part-time worker without losing a target.
+Inference proposes prerequisites for one target course from its teaching text and a bounded candidate list. Every active canonical course is a target, an inactive course is a valid candidate source, and one cycle visits every target. The operational question was whether that cycle could complete over the whole active catalogue on a worker that runs intermittently without losing a target.
 
-The catalogue holds 4,543 active targets among 11,086 courses. Each target needs a candidate pool, a rerank and one generation call, and the run had to finish inside a month from its start on an AMD Radeon RX 9070 XT (16 GB model), in a machine that also served other work outside the dedicated measurement periods. A defect in one target can go unseen at small scale, so the line checked publication, recovery and full-scale preparation before the whole catalogue ran.
+The catalogue holds 4,543 active targets among 11,086 courses. Each target needs a candidate pool, a rerank and one generation call. On an AMD Radeon RX 9070 XT (16 GB model), the run had to finish within a month of its start. A defect in one target can go unseen at small scale, so the line checked publication, recovery and full-scale preparation before the whole catalogue ran.
 
-The quality question is separate and is not re-measured here. The configuration had been judged on 150 held-out packets, and the run applied it. This report measures execution, [inference coverage](/docs/reference/glossary.md#inference) and recovery, not whether a proposed prerequisite is right.
+The quality question is separate and is not re-measured here. The configuration had been judged on 150 held-out packets, and the run applied it. This log measures execution, [inference coverage](/docs/reference/glossary.md#inference) and recovery, not whether a proposed prerequisite is right.
 
 ## Setup
 
 ### The pipeline a run executes
 
-One processing cycle advances through multiview, rerank, inference and publication and reaches complete when every target checkpoint is terminal and no target is failed. The three compute stages record a durable checkpoint per target, so a stopped run resumes at the first unfinished target unit, and publication runs once over the retained cohort. A stop finalizes on the worker, returns the worker's dataset copy and makes the verified copy the selected dataset. A completed cycle marks every catalogue course processed, the inactive candidate sources included. [Inference processing](/docs/backend/inference/README.md) states the cycle and its checkpoints, and [Stage lifecycle](/docs/operations/stage-lifecycle.md) states the stop and the return.
+One processing cycle advances through multiview, rerank, inference and publication, and reaches complete when every target checkpoint is terminal and no target is failed.
+
+- The three compute stages record a durable checkpoint per target, so a stopped run resumes at the first unfinished target unit, and publication runs once over the retained cohort.
+- A stop finalizes on the worker, returns the worker's dataset copy and makes the verified copy the selected dataset.
+- A completed cycle marks every catalogue course processed, the inactive candidate sources included.
+
+[Inference processing](/docs/backend/inference/README.md) states the cycle and its checkpoints, and [Stage lifecycle](/docs/operations/stage-lifecycle.md) states the stop and the return.
 
 ### The configuration the run applied
 
@@ -106,23 +112,25 @@ The fit rule tests each prepared packet against the local keys in configuration 
 fits = prompt_tokens + 8192 + 1024 <= key_context
 ```
 
-The first key holds 131,072 tokens and enables MTP speculation with two draft tokens. The larger key holds 163,840 tokens and runs without MTP. A packet that fits the first key is generated on that key, and a packet that fits only the larger key is generated on the larger key.
+In the full run, the first key held 131,072 tokens and enabled MTP speculation with two draft tokens. The run's larger key held 163,840 tokens and ran without MTP. A packet that fitted the first key was generated on that key, and a packet that fitted only the larger key was generated on the larger key. The configured second key is Qwen3.8-27B UD-IQ2_S at 262,144 tokens without MTP, and [The fit rule](/docs/backend/inference/inference-scheduling.md#the-fit-rule) states the rule the product applies.
 
 When neither key fits, the packet has no local route. The product records one capacity failure for the target with the reason `context_exceeded`, makes no generation request and writes no work or proposal for it, and blocks its downstream stages. The routing step does not shorten the packet.
 
-The larger key leaves 154,624 tokens for the prompt, because it reserves the output cap and the margin:
+In the run, the larger key left 154,624 tokens for the prompt, because it reserved the output cap and the margin:
 
 ```text
 163840 - 8192 - 1024 = 154624
 ```
 
-One measured oversize packet held 181,131 prompt tokens. This run supplied an explicit oversize route that sent each such target whole to DeepSeek V4.1 Flash, and 23 targets took it. The route sends the packet without truncation. Both routes call the same whole-target writer, which validates the result and records the attempt for the same target and cycle. The route opens only after a completed prompt count finds no fitting key, so a tokenizer failure, a refused admission or a local generation failure does not reach it.
+One measured oversize packet held 181,131 prompt tokens. This run supplied an explicit oversize route that sent each such target whole to DeepSeek V4.1 Flash, and 23 targets took it. The route sends the packet without truncation.
 
-The 23 oversize targets are the measured gap between the full-catalogue packets and the two local keys. The 4,520 local targets were served by Qwen3.8-27B under prompt v9 and schema v2.
+Both routes call the same whole-target writer, which validates the result and records the attempt for the same target and cycle. The route opens only after a completed prompt count finds no fitting key, so a tokenizer failure, a refused admission or a local generation failure does not reach it.
 
-The diagram shows the two fit tests, the product boundary and the route the run supplied outside the fit rule.
+The 23 oversize targets are the measured gap between the full-catalogue packets and the run's two local keys. The 4,520 local targets were served by Qwen3.8-27B under prompt v9 and schema v2.
 
-![A prepared packet is counted with the 8,192-token output cap and the 1,024-token margin, then tested against the 131,072-token MTP key and the 163,840-token no-MTP key. A packet that fits neither ends at the context_exceeded capacity failure on the product path when no oversize route is supplied, while the dashed route supplied by the run sends the whole packet to DeepSeek V4.1 Flash for 23 targets.](/docs/diagrams/inference-run-capacity-routing.svg)
+The diagram shows the two fit tests on the run's local keys and the route the run supplied outside the fit rule.
+
+![In the full-catalogue run, a prepared packet is counted with the 8,192-token output cap and the 1,024-token margin, then tested against the run's 131,072-token MTP key and its 163,840-token no-MTP key. A packet that fits neither ends at the context_exceeded capacity failure where no oversize route is supplied, while the dashed route the run supplied sends the whole packet to DeepSeek V4.1 Flash for 23 targets.](/docs/diagrams/inference-run-capacity-routing.svg)
 
 None of the 23 neither-fit targets ended at `context_exceeded`.
 
@@ -134,7 +142,7 @@ A bounded acceptance of 20 targets ran on 30 September 2026, with 50 candidates 
 
 Eight of the 20 valid results were complete empty results. They named no required, recommended or equivalence finding, and their routing confidence was 0.3 with the routing flag `insufficient_course_information`. Each was validated and stored as a schema v2 result. Proposal composition rejected all eight with a message that composition requires a validated schema v2 result.
 
-The stored read caused the refusal. A complete empty v2 document carries no per-finding flag anywhere, because its option and group lists are empty, and that makes it structurally identical to a v1 document. The stored result was re-read through a left-to-right union that tries v1 first, so exactly this shape came back as a v1 result and composition refused it. The composition path had been exercised only with the in-memory attempt, never with a re-read of the stored document.
+The stored read caused the refusal. A complete empty v2 document carries no per-finding flag anywhere, because its option and group lists are empty. That makes it structurally identical to a v1 document. The stored result was re-read through a left-to-right union that tries v1 first, so exactly this shape came back as a v1 result and composition refused it. The composition path had been exercised only with the in-memory attempt, never with a re-read of the stored document.
 
 Publication would have written the 12 non-empty targets and reported the eight empty ones as having no accepted result, so the partial publication would have looked complete. The acceptance halted before the publication writer was called, and the final stores held 0 inferred sets, 0 groups and 0 members.
 
@@ -146,9 +154,14 @@ The acceptance completed from the stored works with no GPU, model, rerank, embed
 
 ### Readiness at full scale
 
-At full scale, a restore of the catalogue failed because PostgreSQL's parallel index build could not allocate a 64 MB shared-memory segment in the database container's default shared-memory size, and raising that setting to 1 GB let the restore finish with a dataset verification identical to the enrolled receipt.
+At full scale, a restore of the catalogue failed because PostgreSQL's parallel index build could not allocate a 64 MB shared-memory segment in the database container's default shared-memory size. Raising that setting to 1 GB let the restore finish with a dataset verification identical to the enrolled receipt.
 
-The worker session then failed after about 143 s with a database driver error, because two readiness reads built one statement over the whole catalogue: one held 294,810 bind parameters from 58,962 chunk identities, above the driver's 65,535-parameter ceiling, and the other held 11,086 course pairs, above PostgreSQL's statement-complexity limit. Both reads were changed to bounded batches of 1,000 identities or pairs, and the embedding-state digest kept the same record list, sort key and hash, so its bytes, the work identities and the reuse did not change.
+The worker session then failed after about 143 s with a database driver error. Two readiness reads had each built one statement over the whole catalogue:
+
+- one held 294,810 bind parameters from 58,962 chunk identities, above the driver's 65,535-parameter ceiling
+- the other held 11,086 course pairs, above PostgreSQL's statement-complexity limit
+
+Both reads were changed to bounded batches of 1,000 identities or pairs. The embedding-state digest kept the same record list, sort key and hash, so its bytes, the work identities and the reuse did not change.
 
 ## Interpretation
 
@@ -156,13 +169,13 @@ The operational path completed. Every eligible target reached retained complete 
 
 The empty share is the largest fact the run adds. 2,195 of the 4,543 published sets name no option. The coverage counts measure stored results, not correctness, so they cannot separate a correct no-prerequisite answer from a model omission. Judged support measures emitted findings only and inherits the same limit, as [reference answers and judging](/docs/experiments/inference/reference-answers-and-judging.md) states.
 
-The blocking defects were found before the full run, and the run measured the corrected behavior. A full-scale preparation run measured the worker process at 575 MB resident set size and a 621 MB resident high-water mark, and the database container at about 2,000 MB, through its first multiview unit, all inside the 4.295 GB budget. This measured preparation, not a full run under load. No PostgreSQL memory tuning and no per-target lazy course text was applied.
+The blocking defects were found before the full run, and the run measured the corrected behavior. A full-scale preparation run measured the worker process at 575 MB resident set size and a 621 MB resident high-water mark, and the database container at about 2,000 MB, through its first multiview unit. All of it sat inside the 4.295 GB budget. This measured preparation, not a full run under load. No PostgreSQL memory tuning and no per-target lazy course text was applied.
 
-The line does not support quality, per-target speed, rerun behavior or invalidation behavior. The coverage counts and the route split are the evidence, and the quality evidence is on the held-out report.
+The line does not support quality, per-target speed, rerun behavior or invalidation behavior. The coverage counts and the route split are the evidence, and the quality evidence is on the held-out log.
 
 ## Limits
 
-Each limit below changes how a result is read. The limits shared by every inference report are on [Inference experiments](/docs/experiments/inference/README.md#limitations).
+Each limit below changes how a result is read. The limits shared by every inference log are on [Inference experiments](/docs/experiments/inference/README.md#limitations).
 
 - No rerun or invalidation proof. The post-run check asked whether the inferred results exist. A representative command acceptance, an unchanged rerun and a changed-source recalculation were not run, so the finished catalogue has no measured rerun or invalidation behavior.
 - No oversize token counts. The product does not retain prompt-token counts for the 23 oversize targets, and they were not reconstructed, so the oversize route has no token distribution.
@@ -172,7 +185,7 @@ Each limit below changes how a result is read. The limits shared by every infere
 - Unadjudicated empty sets. The 2,195 complete empty sets were not checked against the official record or a human reading, so a correct no-prerequisite answer and a model omission are not separated.
 - Groups untested against official substitutes. The 345 equivalence groups were not tested against official substitutions.
 - Memory under load unavailable. The reading failed for the 20-target acceptance and is recorded as unavailable, and no memory-cap record covers the full run.
-- Elapsed span. The model attempts ran from 2026-10-09 06:19 UTC to 2026-10-21 08:07 UTC, across part-time runs, pauses, restarts and dataset transfers. The span says nothing about throughput, and the generation rate is on the hardware report.
+- Elapsed span. The model attempts ran from 2026-10-09 06:19 UTC to 2026-10-21 08:07 UTC, across intermittent runs, pauses, restarts and dataset transfers. The span says nothing about throughput, and the generation rate is on the hardware log.
 
 ## Open questions
 

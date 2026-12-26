@@ -1,4 +1,5 @@
 /** Five backend-ordered comparison meters and the backend-authored verdict label. */
+import type { ReactNode } from "react";
 import type {
   CourseComparisonReport,
   ComparisonVerdict,
@@ -19,9 +20,13 @@ const VERDICT_KEYS: Record<ComparisonVerdict, UiTextKey> = {
 export function ComparisonResults({
   report,
   loading,
+  failed,
+  help,
 }: {
   report: CourseComparisonReport | null;
   loading: boolean;
+  failed: boolean;
+  help?: ReactNode;
 }) {
   const { t } = useWording();
   const a = report?.course_a.code ?? "A";
@@ -58,21 +63,24 @@ export function ComparisonResults({
       report ? report.meters.overlap.b_in_a : null,
     ],
   ] as const;
-  const verdict = report
-    ? report.verdict === null
-      ? t("not available")
-      : t(VERDICT_KEYS[report.verdict])
-    : loading
-      ? t("Comparing courses…")
-      : t("Select two courses to compare");
+  const verdict = failed
+    ? null
+    : report
+      ? report.verdict === null
+        ? t("not available")
+        : t(VERDICT_KEYS[report.verdict])
+      : loading
+        ? t("Comparing courses…")
+        : t("Select two courses to compare");
   return (
     <>
       <div className="compare-verdict">
-        <strong>{verdict}</strong>
+        {verdict !== null && <strong>{verdict}</strong>}
         <span className="compare-analysis">
           {t("Course information analysis, not official equivalence.")}
           {report?.uses_derived_text ? ` ${t("Includes derived text.")}` : ""}
         </span>
+        {help && <div className="compare-help">{help}</div>}
       </div>
       <div className="comparison-meters">
         {rows.map(([id, label, description, value]) => (

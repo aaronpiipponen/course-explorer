@@ -47,7 +47,11 @@ describe("comparison result presentation", () => {
       createElement(
         StoreContext.Provider,
         { value: store },
-        createElement(ComparisonResults, { report, loading: false }),
+        createElement(ComparisonResults, {
+          report,
+          loading: false,
+          failed: false,
+        }),
       ),
     );
     expect(html).toContain("0%");
@@ -110,11 +114,16 @@ describe("comparison result presentation", () => {
                   fi: "Lähdemerkintä",
                 },
                 assumed_course_credits: "5",
+                instance_key: "test-site",
                 study_plan_script: null,
                 study_plan_formats: [],
               },
             },
-            createElement(ComparisonResults, { report: current, loading }),
+            createElement(ComparisonResults, {
+              report: current,
+              loading,
+              failed: false,
+            }),
           ),
         ),
       );

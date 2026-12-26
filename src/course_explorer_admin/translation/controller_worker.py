@@ -175,7 +175,7 @@ def _publish_prepared_session(
 
     This is the one publication owner: it opens an explicit engine on the session's derived
     database, runs the translation selector with the session's course limit, disposes the
-    engine, and writes prepared control and state. It writes a prepared acknowledgement once and
+    engine, and writes prepared control and state. It writes a prepared acknowledgment once and
     refuses any control/state that is present.
     """
     database_settings = load_raw_database_settings()

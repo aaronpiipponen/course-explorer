@@ -1479,7 +1479,7 @@ pre {
   outline: 2px solid var(--accent-bg);
 }
 
-/* One labelled control per configured select field, so any number of fields wraps into rows. */
+/* One labeled control per configured select field, so any number of fields wraps into rows. */
 .feedback-filters {
   display: grid;
   grid-template-rows: 0fr;

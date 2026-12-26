@@ -302,6 +302,7 @@
   border-right: var(--docs-nav-border-width) solid var(--docs-line);
   scrollbar-width: thin;
   scrollbar-color: var(--docs-line2) transparent;
+  scrollbar-gutter: stable;
 }
 .docs-shell .docs-nav h6 {
   display: flex;
@@ -319,7 +320,7 @@
     color 0.25s;
 }
 .docs-shell .docs-nav h6:hover,
-.docs-shell .docs-nav h6:has(button[aria-expanded="true"]),
+.docs-shell .docs-nav h6:has([aria-expanded="true"]),
 .docs-shell .docs-nav h6.on {
   background: rgb(169 138 224 / 6%);
   color: var(--docs-accent);
@@ -343,9 +344,12 @@
   transform: rotate(90deg);
 }
 .docs-shell .docs-nav h6 a {
+  display: flex;
   flex: 1;
+  align-items: center;
+  justify-content: space-between;
   margin: 0;
-  padding: 7px 10px 7px 4px;
+  padding: 7px 10px 7px 12px;
   border-left: 0;
   color: inherit;
   font: inherit;
@@ -377,7 +381,6 @@
 }
 .docs-shell .docs-nav a.sub {
   position: relative;
-  padding-left: 26px;
   color: var(--docs-muted);
   font-size: 14px;
 }
@@ -385,18 +388,11 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 14px;
   border-left: 1px solid var(--docs-line2);
   content: "";
 }
 .docs-shell .docs-nav a.sub.on {
   color: var(--docs-head);
-}
-.docs-shell .docs-nav a.sub[data-depth="3"] {
-  padding-left: 44px;
-}
-.docs-shell .docs-nav a.sub[data-depth="3"]::before {
-  left: 32px;
 }
 .docs-shell .docs-nav a.has {
   display: flex;
@@ -417,7 +413,6 @@
   font-weight: 500;
 }
 .docs-shell .docs-nav a.home {
-  padding-inline: 10px;
   border-radius: 8px;
   color: var(--docs-head);
 }
@@ -425,16 +420,6 @@
   border-left-color: var(--docs-accent);
   background: var(--docs-accent-bg);
   color: var(--docs-head);
-  font-weight: 500;
-}
-.docs-shell .docs-nav a.home.on {
-  border-left-color: var(--docs-accent-strong);
-  background: linear-gradient(
-    100deg,
-    rgb(90 30 156 / 28%),
-    rgb(169 138 224 / 8%)
-  );
-  box-shadow: inset 2px 0 0 var(--docs-accent-strong);
 }
 .docs-shell .docs-nav a.home.on:hover {
   background: linear-gradient(
@@ -461,6 +446,9 @@
 }
 .docs-shell article {
   max-width: 740px;
+}
+/* The first article takes the place of the served page, so only a later page fades in. */
+.docs-navigated article {
   animation: docs-fade 0.3s ease;
 }
 @keyframes docs-fade {
@@ -507,13 +495,6 @@
   padding-bottom: 20px;
   border-bottom: 1px solid var(--docs-line);
 }
-.docs-shell .docs-lead {
-  margin-bottom: 8px;
-  color: #dcdee6;
-  font-size: 17.5px;
-  line-height: 1.65;
-}
-.docs-shell article section h2,
 .docs-shell .docs-popular-title {
   position: relative;
   margin: 42px 0 12px;
@@ -522,20 +503,6 @@
   font-size: 23px;
   font-weight: 620;
   letter-spacing: -0.012em;
-}
-.docs-shell article section h2 .anc {
-  margin-left: 8px;
-  color: var(--docs-muted);
-  font-size: 18px;
-  font-weight: 400;
-  opacity: 0;
-}
-.docs-shell article section h2:hover .anc {
-  opacity: 1;
-  text-decoration: none;
-}
-.docs-shell article section > p {
-  margin-bottom: 14px;
 }
 .docs-shell .docs-hero {
   padding: 26px 0 8px;
@@ -1049,18 +1016,8 @@
     padding-left: 16px;
     padding-right: 16px;
   }
-  .docs-shell .docs-menu .docs-nav a.sub {
-    padding-left: 30px;
-  }
-  .docs-shell .docs-menu .docs-nav a.sub[data-depth="3"] {
-    padding-left: 48px;
-  }
   .docs-shell .docs-menu .docs-nav a.sub[data-depth="2"] {
     margin-left: 14px;
-    padding-left: 16px;
-  }
-  .docs-shell .docs-menu .docs-nav a.sub[data-depth="3"] {
-    margin-left: 32px;
     padding-left: 16px;
   }
   .docs-menu-foot {
@@ -1119,14 +1076,6 @@
       color 0.25s,
       border-color 0.25s;
   }
-  .docs-shell .docs-nav .docs-branch-title.sub {
-    padding-left: 30px;
-    color: var(--docs-muted);
-    font-size: 14px;
-  }
-  .docs-shell .docs-nav .docs-branch-title.sub[data-depth="3"] {
-    padding-left: 48px;
-  }
   .docs-shell .docs-nav .docs-branch-title:hover,
   .docs-shell .docs-nav .docs-branch-title.open {
     background: var(--docs-panel);
@@ -1140,9 +1089,6 @@
   }
   .docs-shell .docs-nav .docs-branch-title[aria-expanded="true"] i {
     transform: rotate(90deg);
-  }
-  .docs-shell .docs-nav h6 > button:not(.docs-section-title) {
-    padding-left: 16px;
   }
 }
 
@@ -1196,13 +1142,6 @@
   border-left: 1px solid var(--docs-line2);
   content: "";
 }
-.docs-shell .docs-nav a.sub[data-depth="3"] {
-  margin-left: 32px;
-  padding-left: 12px;
-}
-.docs-shell .docs-nav a.sub[data-depth="3"]::before {
-  left: 0;
-}
 
 /* The first nesting level starts on its own guide, so single-nested highlights begin on a line. */
 .docs-shell .docs-nav a[data-depth="1"] {
@@ -1217,9 +1156,62 @@
   content: "";
 }
 
-/* The desktop section title and chevron sit on the highlight's vertical centre. */
+/* The documents the build writes carry this text until the app mounts. The home document keeps the
+   application canvas and its base type, and the page documents reuse the wiki reading styles. */
+.static-home {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 96px 24px 48px;
+}
+.static-home h1 {
+  margin: 0 0 14px;
+  color: #f0f1f5;
+  font-size: 40px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.static-home p {
+  margin: 0 0 24px;
+}
+.static-home nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.static-home a {
+  display: inline-block;
+  padding: 4px 0;
+  color: #a98ae0;
+  text-decoration: none;
+}
+.docs-loading {
+  display: grid;
+  place-items: center;
+  padding: 48px 24px;
+  color: var(--docs-muted);
+}
+/* The page documents the build writes. Their pages list is the first column beside the article, and
+   on a phone it follows the article, where the menu control links to it. */
 @media (min-width: 761px) {
-  .docs-shell .docs-nav h6 a {
-    transform: translateY(2.5px);
+  .static-docs .docs-page-tools {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .static-docs .docs-page-tools {
+    justify-content: flex-end;
+    min-height: 36px;
+  }
+  .docs-shell.static-docs .docs-nav {
+    position: static;
+    order: 1;
+    height: auto;
+    padding: 24px;
+    border-top: 1px solid var(--docs-line);
+    border-right: 0;
   }
 }

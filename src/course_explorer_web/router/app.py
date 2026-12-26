@@ -29,7 +29,7 @@ from course_explorer.config import (
     load_feedback_intake_settings,
     load_web_settings,
 )
-from course_explorer_web.admission import host_cpu
+from course_explorer_web.admission import host_cpu, policy
 from course_explorer_web.admission.classify import AdmissionClass, Classification, classify
 from course_explorer_web.admission.graph_cost import GraphCostCache, graph_cost_field
 from course_explorer_web.admission.identity import cookie_send, identify, set_cookie_value
@@ -148,17 +148,21 @@ class RouterApplication:
         The sample adds one host CPU interval and refreshes the score position from the host CPU and
         the light and heavy activity in the window. An unreadable counter logs one content-free
         error and resets the meter to its unloaded state, so the next good sample stores zero
-        instead of the outage and counts the activity already admitted.
+        instead of the outage and counts the activity already admitted. A sample or reset that opens
+        more heavy slots wakes the queued heavy requests.
         """
-        if self.state is None:
+        if self.state is None or self._settings is None:
             return
+        before_slots = policy.heavy_slots(self.state.load_position, self._settings)
         try:
             busy = host_cpu.busy_cpu_seconds()
         except OSError:
             logger.error("the host CPU counter could not be read; treating the site as unloaded")
             self.state.reset_meter()
-            return
-        self.state.sample(busy, int(time.time()))
+        else:
+            self.state.sample(busy, int(time.time()))
+        if policy.heavy_slots(self.state.load_position, self._settings) > before_slots:
+            await self.state.notify_load_change()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Serve one ASGI call: the lifespan, a refused websocket or one recorded HTTP request."""
@@ -188,15 +192,11 @@ class RouterApplication:
                 return
 
     async def _sample_loop(self) -> None:
-        """Sample once a second and expire idle identities once per identity lifetime."""
-        next_expiry = time.time() + self._settings.admission_identity_ttl_seconds
+        """Sample once a second and drop idle unticketed identities."""
         while True:
             await asyncio.sleep(_SAMPLE_SECONDS)
             await self.sample_once()
-            now = time.time()
-            if now >= next_expiry:
-                self.state.expire(int(now))
-                next_expiry = now + self._settings.admission_identity_ttl_seconds
+            self.state.expire(int(time.time()))
 
     async def _handle_http(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Serve one feedback path or read, admit and forward any other request to one worker."""
@@ -323,8 +323,8 @@ class RouterApplication:
         The handler has checked that the router is started, so the client is present. The admission
         state is present for an admission that carries a ticket or a graph cost.
         """
-        address = self._workers.choose(heavy=admission.heavy)
         try:
+            address = self._workers.choose(heavy=admission.heavy)
             async with self._workers.occupy(address, heavy=admission.heavy):
                 started = time.monotonic()
                 response = await self._client.send(

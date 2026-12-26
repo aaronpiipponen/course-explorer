@@ -1,0 +1,13 @@
+{
+  "type": "line",
+  "title": "Current web memory at all levels with module reads",
+  "description": "Current web cgroup memory in GB at all 15 levels from 10 to 1,500 users for this run's light-only and mixed profiles, with virtual users on a log scale. Both profiles rise throughout, from 0.77 and 0.78 GB at 10 users to 2.12 and 2.32 GB at 1,500 users.",
+  "valueAxis": "Web current memory (GB)",
+  "xAxis": "Virtual users (log scale)",
+  "xScale": "log",
+  "x": [10, 20, 40, 60, 80, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500],
+  "series": [
+    { "name": "Light only", "values": [0.77, 0.91, 0.99, 1.08, 1.15, 1.18, 1.29, 1.33, 1.44, 1.46, 1.52, 1.56, 1.6, 1.71, 2.12] },
+    { "name": "Mixed", "values": [0.78, 0.94, 1.03, 1.17, 1.2, 1.27, 1.43, 1.51, 1.61, 1.65, 1.68, 1.71, 1.8, 1.95, 2.32] }
+  ]
+}

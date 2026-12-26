@@ -7,6 +7,7 @@ import pytest
 
 from course_explorer.config import SearchSettings
 from course_explorer.db import session as session_module
+from course_explorer.instance import UNIVERSITIES
 from course_explorer.search import commands as command_module
 from course_explorer.search.projection import build_lookup_projection
 from tests.support import (
@@ -57,8 +58,8 @@ def test_unified_search_command_wires_the_services_disposes_engine_and_returns_t
             return expected
 
     class Repository:
-        def __init__(self, value, *, group_count):
-            calls.append(("repository", value, group_count))
+        def __init__(self, value, *, group_count, active_group_scope):
+            calls.append(("repository", value, group_count, active_group_scope))
 
     class Provider:
         def __init__(self, settings, *, client=None, query_cache=None, cache_configuration=None):
@@ -96,12 +97,13 @@ def test_unified_search_command_wires_the_services_disposes_engine_and_returns_t
         "tensorit",
         display_language="fi",
         search_group_count=251,
+        search_active_group_scope=7,
         hub=(0.0,) * 1024,
         projection=projection,
     )
 
     assert report is expected
-    assert ("repository", factory, 251) in calls
+    assert ("repository", factory, 251, 7) in calls
     assert ("lookup", settings, projection) in calls
     assert (
         "unified-search",
@@ -143,6 +145,7 @@ def test_unified_search_command_wires_the_services_disposes_engine_and_returns_t
         fuzzy_min_score=90,
         include_inactive=False,
         search_group_count=251,
+        search_active_group_scope=7,
         hub=(0.0,) * 1024,
         projection=projection,
     )
@@ -215,14 +218,19 @@ def test_search_command_limits_query_embedding_to_one_short_attempt(monkeypatch)
     monkeypatch.setattr(
         command_module,
         "SemanticSearchRepository",
-        lambda value, *, group_count: object(),
+        lambda value, *, group_count, active_group_scope: object(),
     )
-    projection = build_lookup_projection(FakeCurriculum((), summaries_by_activity={None: records}))
+    projection = build_lookup_projection(
+        FakeCurriculum((), summaries_by_activity={None: records}),
+        academic_year_start=2026,
+        display_fallback=UNIVERSITIES["example"].display_fallback,
+    )
 
     report = command_module.run_search_command(
         "COMP.CS.100",
         display_language="fi",
         search_group_count=251,
+        search_active_group_scope=7,
         hub=(0.0,) * 1024,
         projection=projection,
     )
@@ -237,10 +245,7 @@ def test_search_command_limits_query_embedding_to_one_short_attempt(monkeypatch)
 
 
 def test_search_without_semantic_preserves_lexical_results(monkeypatch) -> None:
-    """A semantic-free command serves the real lexical methods with no embedding composition."""
-    engine = type(
-        "Engine", (), {"disposed": False, "dispose": lambda self: setattr(self, "disposed", True)}
-    )()
+    """A semantic-free command serves the real lexical methods with no embedding or database setup."""
     settings = search_settings()
     records = represented_rows(
         (
@@ -257,7 +262,9 @@ def test_search_without_semantic_preserves_lexical_results(monkeypatch) -> None:
 
         return refuse
 
-    monkeypatch.setattr(command_module, "load_database_settings", lambda: object())
+    monkeypatch.setattr(
+        command_module, "load_database_settings", refuse_reached("database settings")
+    )
     monkeypatch.setattr(command_module, "load_search_settings", lambda: settings)
     monkeypatch.setattr(
         command_module, "load_embedding_runtime_settings", refuse_reached("embedding settings")
@@ -266,9 +273,13 @@ def test_search_without_semantic_preserves_lexical_results(monkeypatch) -> None:
     monkeypatch.setattr(
         command_module, "SemanticSearchRepository", refuse_reached("semantic repository")
     )
-    monkeypatch.setattr(session_module, "create_database_engine", lambda value: engine)
-    monkeypatch.setattr(session_module, "create_session_factory", lambda value: object())
-    projection = build_lookup_projection(FakeCurriculum((), summaries_by_activity={None: records}))
+    monkeypatch.setattr(session_module, "create_database_engine", refuse_reached("database engine"))
+    monkeypatch.setattr(session_module, "create_session_factory", refuse_reached("session factory"))
+    projection = build_lookup_projection(
+        FakeCurriculum((), summaries_by_activity={None: records}),
+        academic_year_start=2026,
+        display_fallback=UNIVERSITIES["example"].display_fallback,
+    )
 
     report = command_module.run_search_command(
         "COMP.CS.100",
@@ -283,4 +294,3 @@ def test_search_without_semantic_preserves_lexical_results(monkeypatch) -> None:
     assert report.results[0].semantic_score is None
     assert report.semantic_available is False
     assert report.tier_priority == ("exact_code", "substring", "fuzzy_name")
-    assert engine.disposed

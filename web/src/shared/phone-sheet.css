@@ -20,7 +20,7 @@
   overscroll-behavior: contain;
   border-top: 1px solid rgb(255 255 255 / 18%);
   border-radius: 16px 16px 0 0;
-  background: #0a0a0f;
+  background: var(--color-panel);
   box-shadow: 0 -20px 60px rgb(0 0 0 / 70%);
   touch-action: pan-y;
   transition:
@@ -33,6 +33,19 @@
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 12px;
+}
+/* One titled group inside a phone options sheet. The sheet's rows share this alignment. */
+.phone-option {
+  display: grid;
+  width: 100%;
+  gap: 6px;
+  justify-items: center;
+}
+.phone-option-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }
 .phone-sheet-head .pill-btn {
   min-height: 44px;

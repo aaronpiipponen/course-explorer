@@ -1,4 +1,4 @@
-/** Explicit-submit growing search field with a caller-supplied activity slot. */
+/** Explicit-submit growing search field with a caller-supplied aside slot. */
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useWording } from "../../shared/useWording";
 
@@ -7,14 +7,14 @@ export function SearchBar({
   query,
   loading,
   phone,
-  activity,
+  aside,
   onQueryChange,
   onSubmit,
 }: {
   query: string;
   loading: boolean;
   phone: boolean;
-  activity?: ReactNode;
+  aside?: ReactNode;
   onQueryChange: (query: string) => void;
   onSubmit: () => void;
 }) {
@@ -59,7 +59,7 @@ export function SearchBar({
           }
         }}
       />
-      {activity && <span className="search-inline-activity">{activity}</span>}
+      {aside && <span className="search-inline-aside">{aside}</span>}
       <button
         className="search-submit"
         type="submit"

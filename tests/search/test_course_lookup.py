@@ -164,6 +164,12 @@ def test_exact_code_search_parses_comma_whitespace_or_casefolds_and_deduplicates
     )
     assert [result.group_id for result in results] == ["group-alpha", "group-beta"]
     assert curriculum.calls == [None]
+    name_order = lookup.exact_code_search("comp.cs.050, comp.cs.100", display_language="fi")
+    assert [result.group_id for result in name_order] == ["group-alpha", "group-inactive"]
+    active_only = lookup.exact_code_search(
+        "comp.cs.050, comp.cs.100", display_language="fi", include_inactive=False
+    )
+    assert [result.group_id for result in active_only] == ["group-alpha"]
 
 
 def test_substring_search_matches_displayed_name_or_code_without_cap() -> None:
@@ -181,23 +187,47 @@ def test_substring_search_matches_displayed_name_or_code_without_cap() -> None:
     hidden = course(
         "group-hidden",
         version("source-hidden", name_fi="Lineaarialgebra", name_en="Linear algebra", code="H.1"),
+        is_active=False,
     )
-    unnamed_code_match = course("group-unnamed", version("source-unnamed", code="SUBJ.CODE"))
+    unnamed_code_match = course(
+        "group-unnamed", version("source-unnamed", code="SUBJ.CODE"), is_active=False
+    )
     unrepresented = course("group-none", None)
 
     lookup, _ = service(many + (named_code_match, hidden, unnamed_code_match, unrepresented))
 
-    # Every match is returned, ordered alphabetically by displayed name.
+    # Every match is returned, ordered alphabetically by displayed name, with active rows first.
     capped = lookup.substring_search("SUBJ", display_language="fi")
     assert len(capped) == 13
     assert [result.group_id for result in capped[:12]] == [
         f"group-{index:02d}" for index in range(12)
     ]
     assert capped[-1].group_id == "group-unnamed"
+    active_substring = lookup.substring_search(
+        "SUBJ", display_language="fi", include_inactive=False
+    )
+    assert [result.group_id for result in active_substring] == [
+        f"group-{index:02d}" for index in range(12)
+    ]
+
+    # An empty query matches every represented course through its code, including an unnamed one.
+    every_course = lookup.substring_search("", display_language="fi")
+    assert len(every_course) == 15
+    assert {result.group_id for result in every_course} >= {
+        "group-unnamed",
+        "group-hidden",
+        "group-name",
+    }
 
     # Displayed name containment.
     by_name = lookup.substring_search("lineaari", display_language="fi")
-    assert [result.group_id for result in by_name] == ["group-hidden", "group-name"]
+    assert [result.group_id for result in by_name] == ["group-name", "group-hidden"]
+    assert [
+        result.group_id
+        for result in lookup.substring_search(
+            "lineaari", display_language="fi", include_inactive=False
+        )
+    ] == ["group-name"]
 
     # Code containment is case-insensitive.
     by_code = lookup.substring_search("name.1", display_language="fi")
@@ -207,7 +237,8 @@ def test_substring_search_matches_displayed_name_or_code_without_cap() -> None:
     assert lookup.substring_search("linear", display_language="fi") == ()
     assert [
         result.group_id for result in lookup.substring_search("linear", display_language="en")
-    ] == (["group-hidden"])
+    ] == ["group-hidden"]
+    assert lookup.substring_search("linear", display_language="en", include_inactive=False) == ()
 
 
 def test_course_resolver_matches_canonical_id_before_exact_code_and_fails_loudly() -> None:
@@ -289,10 +320,14 @@ def test_course_resolver_matches_canonical_id_before_exact_code_and_fails_loudly
         CourseResolver(duplicate_curriculum).resolve_courses(("dup.1",))
 
 
-def test_catalogue_command_selects_strict_module_candidates(
+def test_catalogue_command_selects_strict_or_fallback_module_candidates(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The catalogue keeps every strict-year module candidate and omits the ineligible groups."""
+    """The catalogue reports strict or fallback policy versions for each stored module group.
+
+    A group with no strict-year candidate keeps its fallback policy version instead of being
+    omitted.
+    """
     period_2026 = (CatalogueCurriculumPeriod(id="period-2026", academic_year_start=2026),)
     period_2027 = (CatalogueCurriculumPeriod(id="period-2027", academic_year_start=2027),)
 
@@ -361,25 +396,28 @@ def test_catalogue_command_selects_strict_module_candidates(
     report = catalogue_module.run_catalogue_command()
 
     assert [module.group_id for module in report.modules] == [
+        "module-absent",
         "module-ambiguous",
         "module-degree",
         "module-validity",
     ]
-    # The report lists every eligible candidate of one canonical group with its exact identity and
+    # The report lists every policy version of one canonical group with its exact identity and
     # name, so both versions appear.
+    # A module with no current-year version keeps its earliest later fallback version.
+    assert report.modules[0].candidates[0].source_version_id == "absent-v1"
+    assert report.modules[0].candidates[0].curriculum_periods == period_2027
     assert [
         (candidate.source_version_id, candidate.code, candidate.name_fi)
-        for candidate in report.modules[0].candidates
+        for candidate in report.modules[1].candidates
     ] == [
         ("ambiguous-v1", "AMB.1", "Yhteinen kuvaus"),
         ("ambiguous-v2", "AMB.2", "Yhteinen kuvaus"),
     ]
-    assert report.modules[0].candidates[0].curriculum_periods == period_2026
-    assert report.modules[0].candidates[0].validity_start is None
-    assert report.modules[1].candidates[0].module_type is ModuleType.DEGREE_PROGRAMME
-    assert report.modules[1].candidates[0].source_version_id == "degree-v1"
-    # A version tied only to another academic year is absent, while a membership-free version
-    # inside its own validity bounds is eligible.
-    assert [candidate.code for candidate in report.modules[2].candidates] == ["VAL.1"]
-    assert report.modules[2].candidates[0].validity_start == date(2020, 1, 1)
-    assert report.modules[2].candidates[0].curriculum_periods == ()
+    assert report.modules[1].candidates[0].curriculum_periods == period_2026
+    assert report.modules[1].candidates[0].validity_start is None
+    assert report.modules[2].candidates[0].module_type is ModuleType.DEGREE_PROGRAMME
+    assert report.modules[2].candidates[0].source_version_id == "degree-v1"
+    # A membership-free version inside its own validity bounds counts as a policy version.
+    assert [candidate.code for candidate in report.modules[3].candidates] == ["VAL.1"]
+    assert report.modules[3].candidates[0].validity_start == date(2020, 1, 1)
+    assert report.modules[3].candidates[0].curriculum_periods == ()

@@ -20,7 +20,7 @@ The **Command log** panel lists the commands the administration backend ran, new
 
 A successful read that the console issues automatically records no entry. A failed automatic read records one, and every explicit read, action and sign-in event records one. A sign-in, a failed sign-in and the creation of the lock appear in the same table as the commands.
 
-An entry holds no captured command output beyond the one failure line and no argument, target identity, dataset identity, file name or branch name. The log holds its most recent entries up to its configured limit.
+An entry holds no captured command output beyond the one failure line. It holds no argument, target identity, dataset identity, file name or branch name. The log holds its most recent entries up to its configured limit.
 
 ## Session logs
 
@@ -36,7 +36,16 @@ The source picker offers the two server streams and, for a translation or infere
 
 The line count starts at 200. Selecting **Apply** with any other value shows **Enter a positive whole line count.**
 
-The panel shows the last lines of the chosen log. A log that has not been read shows **No log has been read.** A log the stage never wrote shows **The log is unavailable.** An empty log shows **The log holds no lines.** Any other log shows its lines. Selecting another session or source clears the previous text. A worker log read reaches the worker only when **Read** is selected.
+The panel shows the last lines of the chosen log.
+
+| The log | What the panel shows |
+|---|---|
+| Has not been read | **No log has been read.** |
+| The stage never wrote it | **The log is unavailable.** |
+| Is empty | **The log holds no lines.** |
+| Holds lines | Its lines. |
+
+Selecting another session or source clears the previous text. A worker log read reaches the worker only when **Read** is selected.
 
 When no session is recorded, the panel shows **No session is recorded.** and lists no picker.
 
@@ -58,7 +67,11 @@ The **Usage** panel summarizes the requests the course-exploration site answered
 
 The panel accepts a positive whole number of hours. Selecting **Apply** with any other value shows **Enter a positive whole hour count.**
 
-The **Window** row shows the start and the end of the window in UTC. The window covers the current hour and the whole hours before it, up to the entered number of hours, and it ends at the end of the current hour. **Requests** gives the total number of requests. **Mean** gives the arithmetic mean duration, and **p95** and **p99** give the exact nearest-rank percentiles of the recorded durations, each to two decimals of a second. The p95 value is the smallest recorded duration at or below which at least 95 percent of the requests fall, and p99 is the same for 99 percent. These rows cover every recorded request in the window, and each route row covers that route alone.
+The **Window** row shows the start and the end of the window in UTC. The window covers the current hour and the whole hours before it, up to the entered number of hours, and it ends at the end of the current hour. **Requests** gives the total number of requests.
+
+**Mean** gives the arithmetic mean duration, and **p95** and **p99** give the exact nearest-rank percentiles of the recorded durations, each to two decimals of a second. The p95 value is the smallest recorded duration at or below which at least 95 percent of the requests fall, and p99 is the same for 99 percent.
+
+These rows cover every recorded request in the window, and each route row covers that route alone.
 
 | Column | Meaning |
 |---|---|

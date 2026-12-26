@@ -394,13 +394,6 @@ class CourseEmbeddingChunk(Base):
             "chunk_index",
             name="uq_course_embedding_chunks_version_field_language_index",
         ),
-        Index(
-            "ix_course_embedding_chunks_embedding_hnsw",
-            "embedding",
-            postgresql_using="hnsw",
-            postgresql_ops={"embedding": "vector_cosine_ops"},
-            postgresql_with={"m": 16, "ef_construction": 64},
-        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -442,7 +435,7 @@ class CourseEmbeddingChunk(Base):
 
 
 class CourseEmbeddingCentroid(Base):
-    """One represented course's hub-centred unit centroid for recommendation filtering.
+    """One represented course's hub-centered unit centroid for recommendation filtering.
 
     The centroid is one little-endian float64 array of the configured embedding dimension. The
     representative triple and embedding configuration identify the chunk set it came from.
@@ -481,39 +474,6 @@ class CourseEmbeddingCentroid(Base):
     )
 
 
-class CourseEmbeddingNeighbor(Base):
-    """One stored nearest descriptive-chunk hit of one query chunk.
-
-    The query and target identities reference the exact stored chunk rows, and the language and
-    embedding configuration stay on those rows rather than being copied here. The key
-    `(query_chunk_id, target_chunk_id)` holds one row per target of a query chunk, and a read orders
-    its rows by score and target chunk.
-    """
-
-    __tablename__ = "course_embedding_neighbors"
-    __table_args__ = (CheckConstraint("score >= -1 AND score <= 1", name="score_cosine_range"),)
-
-    query_chunk_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey(
-            "course_embedding_chunks.id",
-            name="fk_course_embedding_neighbors_query_chunk",
-            ondelete="CASCADE",
-        ),
-        primary_key=True,
-    )
-    target_chunk_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey(
-            "course_embedding_chunks.id",
-            name="fk_course_embedding_neighbors_target_chunk",
-            ondelete="CASCADE",
-        ),
-        primary_key=True,
-    )
-    score: Mapped[float] = mapped_column(Double)
-
-
 class CourseEmbeddingSearchGroup(Base):
     """One canonical representative group of the packed exact search relation.
 
@@ -538,7 +498,7 @@ class CourseEmbeddingSearchGroup(Base):
 
 
 class CourseEmbeddingSearchBlock(Base):
-    """One packed block of at most 128 centred float32 vectors and their group identities.
+    """One packed block of at most 128 centered float32 vectors and their group identities.
 
     ``groups`` and ``norms`` align by position with the vectors in ``vectors``, which stores the
     packed float32 payload with external storage.

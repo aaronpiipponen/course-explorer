@@ -1,14 +1,16 @@
 # Array storage and float precision
 
-This report measures the bytes that float32 and float64 array storage hold and whether the cheaper storage returns the same recommendation results.
+This log measures the bytes that float32 and float64 array storage hold and whether the cheaper storage returns the same recommendation results.
 
-**Evidence status:** Comparative. **Run dates:** 21 and 28 October 2026.
+**Development log.** Runs of 21 and 28 October 2026. The pools are fixed captured outputs on one pinned dataset.
+
+**Outcome:** not adopted. Float32 halves every buffer, but it moved relatedness by up to 2.2e-7 and overlap by up to 3.8e-7, and the float32 shared store changed every recommendation meter in the last bits.
 
 ## The question
 
-A recommendation read turns stored teaching-text [chunks](/docs/reference/glossary.md#capture-and-data-preparation) into arrays: a prepared basis and one matrix of candidate chunk vectors. The product reads each stored vector as a list of Python floats, which are float64. A client-side array can hold the same values at float32 and halve its buffer.
+A recommendation read turns stored teaching-text [chunks](/docs/reference/glossary.md#capture-and-data-preparation) into arrays: a prepared basis and one matrix of candidate chunk vectors. The measured product read each stored vector as a list of Python floats, which are float64. A client-side array can hold the same values at float32 and halve its buffer.
 
-The question is how many bytes each storage type costs and whether the cheaper one returns the same recommendation result. The answer has two parts. Halving the bytes is a property of the buffer. Returning the same result is a property of the whole scoring path, where storage precision and arithmetic precision are separate choices. This report measures both and keeps them apart.
+The question is how many bytes each storage type costs and whether the cheaper one returns the same recommendation result. The answer has two parts. Halving the bytes is a property of the buffer. Returning the same result is a property of the whole scoring path, where storage precision and arithmetic precision are separate choices. This log measures both and keeps them apart.
 
 ## Method and fixed pools
 
@@ -33,7 +35,7 @@ The fixed request used `basis="completed"`, `mode="all"`, `display_language="en"
 
 The arrays were loaded from a derived file, never from the multi-hundred-megabyte capture JSON. Array bytes are the NumPy buffer from `array.nbytes`. Resident growth is from `VmRSS`. The array case loaded the configured hub vectors for preparation shape and timing without an identity comparison, and its byte figures do not depend on hub values.
 
-The array measurements ran one process at a time under a 2,147,483,648-byte address-space limit, with 10.2 to 10.6 GB of available memory against a required 3.2 GB headroom, on Python 3.14.3 and NumPy 2.4.6 with one BLAS thread (`OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `BLIS_NUM_THREADS=1` and `VECLIB_MAXIMUM_THREADS=1`).
+The array measurements ran one process at a time under a 2,147,483,648-byte address-space limit. Available memory was 10.2 to 10.6 GB against a required 3.2 GB headroom. The environment was Python 3.14.3 and NumPy 2.4.6 with one BLAS thread (`OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `BLIS_NUM_THREADS=1` and `VECLIB_MAXIMUM_THREADS=1`).
 
 Each variant set one storage dtype for the client-side arrays and one math dtype for the scorer. The reported variants are float64 storage with float64 arithmetic, float32 storage with float64 arithmetic, and float64 storage with float32 arithmetic.
 
@@ -52,11 +54,11 @@ stored = np.asarray(pool.vectors[rows], dtype=storage_dtype)
 centred = np.array(stored, dtype=math_dtype, copy=True)
 ```
 
-The scorer read the stored rows at the storage dtype, then copied them at the math dtype before centring. The float32 variants held the client-side embedding arrays at float32. The stored pgvector representation and the database bytes were outside the case, so the byte saving is a client-memory result, not a database-storage result.
+The scorer read the stored rows at the storage dtype, then copied them at the math dtype before centering. The float32 variants held the client-side embedding arrays at float32. The stored pgvector representation and the database bytes were outside the case, so the byte saving is a client-memory result, not a database-storage result.
 
 ## Prepared array bytes
 
-The prepared basis holds the hub-centred unit rows of the descriptive basis chunks, the [course centroids](/docs/reference/glossary.md#discovery-and-the-structure-of-studies) and the trimmed basis vector. The candidate matrix holds one row per descriptive candidate chunk. The candidate matrix figures isolate the storage dtype, because the same rows were cast to float64 and float32. The prepared basis figures are the two builds, one at float64 and one at float32.
+The prepared basis holds the hub-centered unit rows of the descriptive basis chunks, the [course centroids](/docs/reference/glossary.md#discovery-and-the-structure-of-studies) and the trimmed basis vector. The candidate matrix holds one row per descriptive candidate chunk. The candidate matrix figures isolate the storage dtype, because the same rows were cast to float64 and float32. The prepared basis figures are the two builds, one at float64 and one at float32.
 
 | Basis | Prepared basis float64 | Prepared basis float32 | Candidate matrix float64 | Candidate matrix float32 | Float32 saving |
 |---:|---:|---:|---:|---:|---:|
@@ -94,13 +96,15 @@ All nine comparisons returned the same retained set and order, with zero rank ch
 
 Float32 storage alone moved relatedness by at most 2.2e-7 and overlap by at most 3.8e-7. Float32 arithmetic moved relatedness by 5.7e-6 to 8.5e-6 and overlap by 2.8e-5 to 3.3e-5. Float32 storage moved the meters less than float32 arithmetic. The byte table's saving comes from the float32 arrays, and the float32 arithmetic variant was measured for parity, not for bytes.
 
-At the 50-course basis the smallest absolute relatedness margin was 0.0307 percentage points and the smallest [near-duplicate](/docs/reference/glossary.md#discovery-and-the-structure-of-studies) margin was 0.135 percentage points. The float32 arithmetic overlap deltas lie from 2.8e-5 to 3.3e-5 percentage points. The observed deltas stayed below both margins, and no sampled candidate crossed a threshold, changed membership, changed order or changed a derived flag.
+At the 50-course basis the smallest absolute relatedness margin was 0.0307 percentage points and the smallest [near-duplicate](/docs/reference/glossary.md#discovery-and-the-structure-of-studies) margin was 0.135 percentage points. The float32 arithmetic overlap deltas lie from 2.8e-5 to 3.3e-5 percentage points. The observed deltas stayed below both margins. No sampled candidate crossed a threshold, changed membership, changed order or changed a derived flag.
 
 That is a sampled classification on the fixed pools, not a guarantee for every input. No bitwise equality is claimed. Float32 storage and arithmetic are behavior-altering evidence only, not a lossless default.
 
 ## The shared chunk store's float64 build
 
-On 28 October 2026 a separate experiment built a shared descriptive chunk store for the serving workers from the selected dataset of 11,086 courses and 58,962 chunks. Its first version stored float32 binary payloads and produced a maximum embedding difference of 1.46e-8 from the float64 values the product ORM parses from the stored vector text. The report calls the relatedness, score and overlap values of one result its recommendation meters. Every recommendation meter changed in the last bits. The float32 store exists as a diagnostic and is not used.
+On 28 October 2026 a separate experiment built a shared descriptive chunk store for the serving workers. It used the selected dataset of 11,086 courses and 58,962 chunks. Its first version stored binary payloads in float32. That version's values differed by at most 1.46e-8 from the float64 values the product ORM parses from the stored vector text.
+
+This log calls the relatedness, score and overlap values of one result its recommendation meters. Every recommendation meter changed in the last bits. The float32 store exists as a diagnostic and is not used.
 
 The store was rebuilt from the text values in float64, and the recommendation result returned to the parity of that stack. The rebuild, the store's size and its served parity are described in [Serving artifact build and shared stores](/docs/experiments/runtime-storage-and-serving/serving-artifact-build-and-shared-stores.md).
 
@@ -112,7 +116,9 @@ The interpretation is that the shared store's float64 build confirms the array f
 
 ### Float32 storage as a lossless default
 
-The hypothesis was that float32 storage could replace float64 without changing a result. It halved the bytes on every basis, but it did not reproduce the product bit for bit: the float32-storage variants moved relatedness by up to 2.2e-7 and overlap by up to 3.8e-7, and the float32 shared store changed every recommendation meter in the last bits. A last-bit change can flip a candidate at a threshold, so the hypothesis failed as a lossless claim. It is a sampled result on the fixed pools, not a measured failure on every input.
+The hypothesis was that float32 storage could replace float64 without changing a result. It halved the bytes on every basis, but it did not reproduce the product bit for bit. The float32-storage variants moved relatedness by up to 2.2e-7 and overlap by up to 3.8e-7. The float32 shared store changed every recommendation meter in the last bits.
+
+A last-bit change can flip a candidate at a threshold, so the hypothesis failed as a lossless claim. This is a sampled result on the fixed pools, not a measured failure on every input.
 
 ### Float32 arithmetic
 
@@ -126,14 +132,14 @@ The shared-store result is the observation that a float32 store changed meters i
 
 ## Limitations
 
-- The pools are fixed captured outputs on one pinned dataset. The report makes no full-catalogue, retrieval or semantic-quality claim.
+- The pools are fixed captured outputs on one pinned dataset. This log makes no full-catalogue, retrieval or semantic-quality claim.
 - Array bytes are buffer bytes from `array.nbytes`. Resident growth is process-wide and includes allocator state, and the two measures do not convert.
 - The float32 variants held the client-side arrays at float32. The stored pgvector representation and the database bytes were outside the case.
 - The parity result is a sampled classification on three fixed pools. No bitwise equality is claimed and no guarantee applies to other inputs.
 - The array case loaded the hub vectors for preparation shape and timing without an identity comparison. The byte figures do not depend on hub values.
 - The shared-store result ran on a separate protocol, and its 1.46e-8 embedding difference is not comparable to the array deltas.
 
-The limits shared by the whole category, including in-process measurement and values that do not add across reports, are on [Runtime, storage and serving experiments](/docs/experiments/runtime-storage-and-serving/README.md#the-boundaries-of-the-shared-method).
+The limits shared by the whole category, including in-process measurement and values that do not add across logs, are on [Runtime, storage and serving experiments](/docs/experiments/runtime-storage-and-serving/README.md#the-boundaries-of-the-shared-method).
 
 ## Baselines
 

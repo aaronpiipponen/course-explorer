@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" role="img"
      aria-labelledby="t d" font-family="system-ui, sans-serif">
   <title id="t">Chunk-pair and centroid coverage on the same chunks</title>
-  <desc id="d">Both coverage formulas start from hub-centred unit chunk vectors. Chunk-pair coverage
+  <desc id="d">Both coverage formulas start from hub-centered unit chunk vectors. Chunk-pair coverage
   compares every candidate chunk with every basis chunk and reports two different overlap meters.
   Centroid coverage takes the unit mean of each course's chunks, compares one dot product per basis
   course and reports one value for both meters. The near-duplicate cut at 90 percent and the shared
@@ -16,7 +16,7 @@
 
   <rect x="300" y="40" width="360" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
-  <text x="480" y="66" text-anchor="middle" font-size="16" fill="#ececf2">Hub-centred unit chunk vectors</text>
+  <text x="480" y="66" text-anchor="middle" font-size="16" fill="#ececf2">Hub-centered unit chunk vectors</text>
   <text x="480" y="88" text-anchor="middle" font-size="14" fill="#a3a4b8">content chunks and outcomes chunks</text>
 
   <text x="48" y="136" font-size="16" fill="#a3a4b8">Chunk-pair coverage</text>
@@ -40,7 +40,7 @@
   <rect x="532" y="152" width="380" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
   <text x="722" y="178" text-anchor="middle" font-size="16" fill="#ececf2">One centroid per course</text>
-  <text x="722" y="200" text-anchor="middle" font-size="14" fill="#a3a4b8">unit mean of hub-centred chunks</text>
+  <text x="722" y="200" text-anchor="middle" font-size="14" fill="#a3a4b8">unit mean of hub-centered chunks</text>
 
   <rect x="532" y="240" width="380" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>

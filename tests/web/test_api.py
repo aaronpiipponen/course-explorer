@@ -43,7 +43,11 @@ def test_course_summaries_route_preserves_resolution(
     monkeypatch.setattr(
         serving_cache,
         "_preloaded_projection",
-        build_lookup_projection(CurriculumRepository(factory, university=UNIVERSITIES["example"])),
+        build_lookup_projection(
+            CurriculumRepository(factory, university=UNIVERSITIES["example"]),
+            academic_year_start=2026,
+            display_fallback=UNIVERSITIES["example"].display_fallback,
+        ),
     )
     generation = "a" * 32
     monkeypatch.setenv(SERVING_GENERATION_ENV, generation)

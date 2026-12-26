@@ -22,6 +22,7 @@ import { ApiError } from "../../api/http";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import { useReducedMotion } from "../../shared/useReducedMotion";
 import { useWording } from "../../shared/useWording";
+import { PAGE_PATH } from "../../app/usePage";
 import { FeedbackField, type ChosenFile } from "./FeedbackField";
 import { derivedPublicationChoice } from "./publication";
 import "./feedback.css";
@@ -293,7 +294,7 @@ export function FeedbackPage({ returnToApp }: { returnToApp: () => void }) {
   const returnLink = (
     <a
       className="feedback-return"
-      href="/"
+      href={PAGE_PATH.app}
       onClick={(event) => {
         event.preventDefault();
         returnToApp();
@@ -315,10 +316,16 @@ export function FeedbackPage({ returnToApp }: { returnToApp: () => void }) {
       });
   }, [view, reducedMotion]);
 
+  // Every feedback view enters with the same one fade and rise on mount, including the loading view.
+  const entrance = {
+    initial: { opacity: 0, y: reducedMotion ? 0 : 8 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: reducedMotion ? 0 : 0.26, ease: VIEW_EASE },
+  };
   if (report === null) {
     return (
       <div className="feedback-page thin-scrollbar">
-        <main className="feedback-shell">
+        <motion.main className="feedback-shell" {...entrance}>
           {returnLink}
           <h1>{t("Feedback")}</h1>
           {loadFailed ? (
@@ -328,7 +335,7 @@ export function FeedbackPage({ returnToApp }: { returnToApp: () => void }) {
           ) : (
             <p className="feedback-loading">{t("Loading feedback form…")}</p>
           )}
-        </main>
+        </motion.main>
       </div>
     );
   }
@@ -461,9 +468,7 @@ export function FeedbackPage({ returnToApp }: { returnToApp: () => void }) {
           open={confirmationOpen}
           title={confirmationTitle}
           description={confirmationBody}
-          confirmLabel={
-            publication ? t("Submit and create issue") : t("Submit feedback")
-          }
+          confirmLabel={t("Submit")}
           onCancel={() => setConfirmationOpen(false)}
           onConfirm={() => {
             setConfirmationOpen(false);
@@ -477,18 +482,13 @@ export function FeedbackPage({ returnToApp }: { returnToApp: () => void }) {
 
   return (
     <div className="feedback-page thin-scrollbar" ref={page}>
-      <AnimatedHeight>
+      <AnimatedHeight animateKey={view}>
         <AnimatePresence mode="wait">
           <motion.main
             key={view}
             className="feedback-shell"
-            initial={{ opacity: 0, y: reducedMotion ? 0 : 8 }}
-            animate={{ opacity: 1, y: 0 }}
+            {...entrance}
             exit={{ opacity: 0 }}
-            transition={{
-              duration: reducedMotion ? 0 : 0.26,
-              ease: VIEW_EASE,
-            }}
           >
             {content}
           </motion.main>

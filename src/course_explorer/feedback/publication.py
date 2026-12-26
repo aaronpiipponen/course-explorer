@@ -67,13 +67,18 @@ def render_publication(
     definition: FeedbackDefinition,
     answers: Mapping[str, str | None],
     attachments: Sequence[tuple[str, str, Path]],
+    *,
+    package_version: str | None,
+    dataset_identity: str | None,
 ) -> RenderedIssue:
     """Render one issue from the current definition's mapping alone.
 
     The title carries the selected type's English label uppercased and the mapped title answer. The
     body carries each mapped body field in mapping order under its English label, with a select shown
     by its current English option label and text preserved as submitted. Null optional body answers
-    are omitted. Only the mapped attachment field contributes its existing local files.
+    are omitted. A body then ends with one ``Build`` section naming the package version and the
+    served dataset identity when the stored row carries them. Only the mapped attachment field
+    contributes its existing local files.
     """
     fields = {field.id: field for field in definition.fields}
     mapping = definition.githubIssue
@@ -106,6 +111,17 @@ def render_publication(
             raise PublicationInputError("a mapped body field is not a text or select field")
         sections.append(f"## {field.label.en}\n\n{rendered}")
     body = "\n\n".join(sections)
+
+    build_lines = [
+        f"{label}: {value}"
+        for label, value in (
+            ("Version", package_version),
+            ("Dataset", dataset_identity),
+        )
+        if value is not None
+    ]
+    if build_lines:
+        body = "\n\n".join((*sections, "## Build", "\n".join(build_lines)))
 
     attachment_field = fields[mapping.attachmentField]
     if not isinstance(attachment_field, AttachmentField):
@@ -175,6 +191,8 @@ def create_github_issue(
         root = Path(work_directory)
         config_directory = root / "config"
         config_directory.mkdir()
+        attachments_directory = root / "attachments"
+        attachments_directory.mkdir()
         argv = [
             "gh",
             "issue",
@@ -186,7 +204,7 @@ def create_github_issue(
             "--body-file",
             "-",
         ]
-        for path in _attachment_copies(root, attachments):
+        for path in _attachment_copies(attachments_directory, attachments):
             argv.extend(("--attach", str(path)))
         environment.update(
             {

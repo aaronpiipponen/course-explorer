@@ -2,25 +2,28 @@
  * Profile, whole-state and study-plan transfer inside the profile menu.
  *
  * The picker and the drop area share one read through the site's configured import formats. A
- * profile or whole-state file waits in its confirmation, and a plan file resolves its official
- * identities before the generic plan dialog asks for a profile name. The bottom row holds the help
- * drawer, the optional script copy and the export disclosure. The component also renders its
- * import area alone, with its own heading and the same export list, for the empty structure tab.
+ * whole-state file waits in its own confirmation, a plan file resolves its official identities
+ * before the generic plan dialog asks for a profile name, and a profile file waits in the profile
+ * import confirmation a plan link and a plan code also use. The profile menu groups the import
+ * area with its scan and script controls, and the share and export actions with the general
+ * profile help. The component also renders its import area alone, with its own heading and the
+ * same export list, for the empty structure tab.
  */
 import {
+  Fragment,
   useEffect,
   useRef,
   useState,
   type ChangeEvent,
   type DragEvent,
 } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
 import { AnimatePresence } from "framer-motion";
 import type { BrowserImport } from "../../state/types";
 import type { BrowserStore } from "../../state/store";
 import { useCurrentProfile } from "../../state/useCurrentProfile";
 import { useReadCache } from "../../app/useReadCache";
 import { useWebFeatures } from "../../app/useWebFeatures";
+import { PAGE_PATH } from "../../app/usePage";
 import {
   formatsForStudyPlan,
   readImportFile,
@@ -33,13 +36,18 @@ import {
   type ImportedPlan,
 } from "../imports/plan";
 import { ImportPlanDialog } from "../imports/ImportPlanDialog";
+import { Dialog } from "../../shared/Dialog";
 import { Disclosure } from "../../shared/Disclosure";
 import { ErrorNotice } from "../../shared/ErrorNotice";
 import { HelpLink, HelpTip, type HelpSection } from "../../shared/HelpTip";
 import { useAction } from "../../shared/useAction";
 import { useWording } from "../../shared/useWording";
-import { usePhoneTabsOnClose } from "../../shared/usePhoneTabsOnClose";
+import { uiText } from "../../shared/wording";
 import { downloadBrowserFile } from "./files";
+import { copyTextToClipboard } from "./copyText";
+import { ProfileImportDialog } from "./ProfileImportDialog";
+import { ShowCodeDialog } from "./ShowCodeDialog";
+import { usePlanLink } from "./usePlanLink";
 import { PROFILE_NOTICE_MS, ProfileNotice } from "./ProfileNotice";
 
 function asError(caught: unknown): Error {
@@ -59,22 +67,29 @@ export function ProfileTransfer({
   importOnly = false,
 }: {
   store: BrowserStore;
-  /** Render the empty Structure import area with its own heading, import-only help and the same export list. */
+  /** Render the empty Structure import area with its own heading and the same export list. */
   importOnly?: boolean;
 }) {
-  const { profiles } = useCurrentProfile();
+  const { profile, profiles } = useCurrentProfile();
   const { language, t } = useWording();
   const cache = useReadCache();
-  const { study_plan_script, study_plan_formats } = useWebFeatures();
+  const { instance_key, study_plan_script, study_plan_formats } =
+    useWebFeatures();
   const formats = formatsForStudyPlan(study_plan_formats);
   const script = scriptForStudyPlan(study_plan_script);
+  const pageFormat = formats.find((format) =>
+    format.suffixes.includes(".html"),
+  );
+  const otherFormats = formats.filter((format) => format !== pageFormat);
+  const planLink = usePlanLink(profile, !importOnly);
   const { runAction, error: exportError } = useAction();
   const [exportOpen, setExportOpen] = useState(false);
-  const [copyStatus, setCopyStatus] = useState(false);
+  const [showing, setShowing] = useState<string | null>(null);
+  const [copyStatus, setCopyStatus] = useState<"script" | "link" | null>(null);
   const [copyError, setCopyError] = useState<Error | null>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const copyOpener = useRef<HTMLElement | null>(null);
   const copyButton = useRef<HTMLButtonElement>(null);
+  const linkButton = useRef<HTMLButtonElement>(null);
   const [fileError, setFileError] = useState<Error | null>(null);
   const [confirmError, setConfirmError] = useState<Error | null>(null);
   // The profile panel and the empty Structure area can be mounted together, so each export list
@@ -85,9 +100,14 @@ export function ProfileTransfer({
   const [pendingImport, setPendingImport] = useState<
     BrowserImport | PendingPlan | null
   >(null);
+  const pendingProfile =
+    pendingImport !== null &&
+    "type" in pendingImport &&
+    pendingImport.type === "course-explorer/profile/4"
+      ? pendingImport.profile
+      : null;
   const [reading, setReading] = useState(false);
   const operation = useRef<AbortController | null>(null);
-  usePhoneTabsOnClose(pendingImport !== null);
   const importDisabled = reading || pendingImport !== null;
 
   // A pending notice timer and a running file read never outlive the panel.
@@ -109,9 +129,14 @@ export function ProfileTransfer({
     setReading(true);
     setFileError(null);
     try {
-      const result = await readImportFile(file, formats, controller.signal);
+      const result = await readImportFile(
+        file,
+        formats,
+        controller.signal,
+        instance_key,
+      );
       if (controller.signal.aborted) return;
-      if ("programmes" in result) {
+      if ("programmes" in result || "rows" in result) {
         const resolved = await resolveExtractedPlan(
           result,
           cache,
@@ -156,64 +181,61 @@ export function ProfileTransfer({
   };
 
   /**
-   * Copy the committed script through one path that works on a plain HTTP origin: select it in a
-   * temporary textarea and copy the selection during the click. The element sits inside the open
-   * panel, so the menu does not read its focus as a dismissal, and the element, the focus and the
-   * previous selection are restored before the status is reported. A successful copy restarts the
-   * notice lifetime.
+   * Report one copy result in the shared notice: a successful copy restarts the notice lifetime,
+   * and a refused one shows the failure of that copy beside the row.
    */
-  const copySnippet = () => {
-    if (!script) return;
-    copyOpener.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    const selection = document.getSelection();
-    const previous = selection
-      ? Array.from({ length: selection.rangeCount }, (_, index) =>
-          selection.getRangeAt(index),
-        )
-      : [];
-    const hold = document.createElement("textarea");
-    hold.className = "profile-snippet-hold";
-    hold.setAttribute("readonly", "");
-    hold.value = script.text;
-    (copyButton.current?.parentElement ?? document.body).append(hold);
-    hold.select();
-    let copied = false;
-    try {
-      copied = document.execCommand("copy");
-    } catch {
-      copied = false;
-    }
-    hold.remove();
-    selection?.removeAllRanges();
-    previous.forEach((range) => selection?.addRange(range));
-    copyOpener.current?.focus();
-    setCopyStatus(copied);
-    setCopyError(copied ? null : new Error("Could not copy import script"));
+  const reportCopy = (copied: boolean, status: "script" | "link") => {
+    setCopyStatus(copied ? status : null);
+    setCopyError(
+      copied
+        ? null
+        : new Error(
+            status === "script"
+              ? "Could not copy import script"
+              : "Could not copy link",
+          ),
+    );
     if (copyTimer.current !== null) clearTimeout(copyTimer.current);
     copyTimer.current = copied
-      ? setTimeout(() => setCopyStatus(false), PROFILE_NOTICE_MS)
+      ? setTimeout(() => setCopyStatus(null), PROFILE_NOTICE_MS)
       : null;
   };
 
+  /**
+   * Copy the committed script during the click, because the plain HTTP origin has no clipboard
+   * API.
+   */
+  const copySnippet = () => {
+    if (!script) return;
+    reportCopy(
+      copyTextToClipboard(
+        script.text,
+        copyButton.current?.parentElement ?? document.body,
+      ),
+      "script",
+    );
+  };
+
+  /** Copy the prepared plan link during the click, through the same selection path. */
+  const copyLink = () => {
+    if (planLink.link === null) return;
+    reportCopy(
+      copyTextToClipboard(
+        planLink.link,
+        linkButton.current?.parentElement ?? document.body,
+      ),
+      "link",
+    );
+  };
+
   const confirm = () => {
-    if (!pendingImport || "kind" in pendingImport) return;
+    if (!pendingState) return;
     try {
-      if (pendingImport.type === "course-explorer/state/3") {
-        store.restoreState(pendingImport.state);
-        window.location.reload();
-        return;
-      }
-      if (overwrite && existingProfileId !== null)
-        store.overwriteProfile(existingProfileId, pendingImport.profile.state);
-      else store.importProfile(pendingImport.profile);
+      store.restoreState(pendingState.state);
+      window.location.reload();
     } catch (caught) {
       setConfirmError(asError(caught));
-      return;
     }
-    cancel();
   };
 
   const importPlan = (name: string, existingProfileId: string | null) => {
@@ -221,7 +243,12 @@ export function ProfileTransfer({
     try {
       const target = prepareImportedProfile(pendingImport.plan, name, language);
       if (existingProfileId !== null)
-        store.overwriteProfile(existingProfileId, target.state);
+        store.overwriteProfile(
+          existingProfileId,
+          target.state,
+          (messageLanguage) =>
+            uiText(messageLanguage, "Import into {name}", { name }),
+        );
       else store.importProfile(target);
     } catch (caught) {
       setConfirmError(asError(caught));
@@ -232,101 +259,99 @@ export function ProfileTransfer({
 
   const pendingPlan =
     pendingImport !== null && "kind" in pendingImport ? pendingImport : null;
-  const pendingProfile =
-    pendingImport !== null &&
-    "type" in pendingImport &&
-    pendingImport.type === "course-explorer/profile/3"
-      ? pendingImport.profile
-      : null;
   const pendingState =
     pendingImport !== null &&
     "type" in pendingImport &&
-    pendingImport.type === "course-explorer/state/3"
+    pendingImport.type === "course-explorer/state/4"
       ? pendingImport
       : null;
-  const pendingName = pendingProfile ? pendingProfile.name.trim() : "";
-  const existingProfileId = pendingName
-    ? (Object.entries(profiles).find(
-        ([, profile]) => profile.name === pendingName,
-      )?.[0] ?? null)
-    : null;
-  const overwrite = existingProfileId !== null && pendingProfile !== null;
 
-  const importSection: HelpSection = {
-    heading: t("Import"),
-    items: [
-      {
-        term: (
-          <HelpLink href="/docs#guide-profiles/importing-a-file">
-            {t("Import")}
+  const help: readonly HelpSection[] = [
+    {
+      heading: (
+        <HelpLink href="/docs/guide-profiles#the-profile-control">
+          {t("Profiles")}
+        </HelpLink>
+      ),
+      body: t(
+        "A profile holds your language, selected and completed courses, and tab settings in this browser. New profile creates an empty profile, and Save a copy makes a copy of the open profile. Switching profiles leaves the open tab in place. Export a file to move your plan to another browser or device.",
+      ),
+    },
+    {
+      heading: (
+        <HelpLink href="/docs/guide-profiles#importing-a-file">
+          {t("Import")}
+        </HelpLink>
+      ),
+      body: (
+        <>
+          {pageFormat
+            ? t(pageFormat.help)
+            : t(
+                "Choose or drop one file. A profile file creates a separate profile after confirmation, or overwrites the profile that already has its name. All saved data replaces every profile in this browser after confirmation. A plan file asks for a profile name, then places its choices and completions when Structure of studies loads its programmes. Cancel leaves saved data unchanged.",
+              )}
+          <br />
+          <br />
+          {t("Import documentation")}:{" "}
+          {pageFormat && (
+            <>
+              <HelpLink href={pageFormat.guide}>{t(pageFormat.label)}</HelpLink>
+              {" · "}
+            </>
+          )}
+          <HelpLink href="/docs/guide-profiles#importing-a-file">
+            {t("JSON profile export / All saved data")}
           </HelpLink>
-        ),
-        text: t(
-          "Choose or drop one file. A profile file creates a separate profile after confirmation, or overwrites the profile that already has its name. All saved data replaces every profile in this browser after confirmation. A plan file asks for a profile name, then places its choices and completions when Structure of studies loads its programmes. Cancel leaves saved data unchanged.",
-        ),
-      },
-    ],
-  };
-  const formatSections: HelpSection[] = formats.map((format) => ({
-    heading: t(format.label),
-    items: [
-      {
-        term: <HelpLink href={format.guide}>{t(format.label)}</HelpLink>,
-        text: t(format.help),
-      },
-    ],
-  }));
-  const scriptSection: HelpSection | null = script
-    ? {
-        heading: t(script.label),
-        items: [
-          {
-            term: <HelpLink href={script.guide}>{t(script.label)}</HelpLink>,
-            text: t(script.help),
-          },
-        ],
-      }
-    : null;
-  const importHelp: readonly HelpSection[] = [
-    importSection,
-    ...formatSections,
-    ...(scriptSection ? [scriptSection] : []),
+          {otherFormats.map((format) => (
+            <Fragment key={format.guide}>
+              {" · "}
+              <HelpLink href={format.guide}>{t(format.label)}</HelpLink>
+            </Fragment>
+          ))}
+        </>
+      ),
+    },
+    {
+      heading: (
+        <HelpLink href="/docs/guide-profiles#exporting-a-profile-or-the-saved-data">
+          {t("Export")}
+        </HelpLink>
+      ),
+      body: t(
+        "Open Export and select a profile to download it as a .json file. All saved data downloads every profile and setting together. Exporting changes no profile.",
+      ),
+    },
+    {
+      heading: (
+        <HelpLink href="/docs/guide-profiles#moving-a-profile-as-a-link">
+          {t("Copy link")}
+        </HelpLink>
+      ),
+      body: t(
+        "Copy link copies a link that holds the open profile. Opening it in another browser asks before it imports. The plan sits in the part of the address after #, which the browser never sends to this site, and anyone who has the link can read it.",
+      ),
+    },
+    {
+      heading: (
+        <HelpLink href="/docs/guide-profiles#moving-a-profile-with-a-flashing-code">
+          {t("Show code")}
+        </HelpLink>
+      ),
+      body: t(
+        "Show code shows the open profile as a code that repeats until the other device has read every piece. Anyone who can see the code can read the plan.",
+      ),
+    },
+    {
+      heading: (
+        <HelpLink href="/docs/guide-profiles#moving-a-profile-with-a-flashing-code">
+          {t("Scan code")}
+        </HelpLink>
+      ),
+      body: t(
+        "Scan code opens the scanner, which reads the pieces through the camera and asks before it imports. The camera frames stay in this browser and never reach this site.",
+      ),
+    },
   ];
-  const help: readonly HelpSection[] = importOnly
-    ? importHelp
-    : [
-        {
-          heading: t("Profiles"),
-          items: [
-            {
-              term: (
-                <HelpLink href="/docs#guide-profiles/the-profile-control">
-                  {t("Profiles")}
-                </HelpLink>
-              ),
-              text: t(
-                "A profile holds your language, selected and completed courses, and tab settings in this browser. A new profile starts as a copy of the open profile. Switching profiles leaves the open tab in place. Export a file to move your plan to another browser or device.",
-              ),
-            },
-          ],
-        },
-        {
-          heading: t("Export"),
-          items: [
-            {
-              term: (
-                <HelpLink href="/docs#guide-profiles/exporting-a-profile-or-the-saved-data">
-                  {t("Export")}
-                </HelpLink>
-              ),
-              text: t(
-                "Open Export and select a profile to download it as a .json file. All saved data downloads every profile and setting together. Exporting changes no profile.",
-              ),
-            },
-          ],
-        },
-        ...importHelp,
-      ];
   const fileLabels = [
     t("a JSON profile export"),
     ...formats.map((format) => t(format.label)),
@@ -341,95 +366,131 @@ export function ProfileTransfer({
     ...new Set([".json", ...formats.flatMap((f) => f.suffixes)]),
   ].join(",");
 
-  return (
-    <div className="profile-transfer">
-      {importOnly && (
-        <h3 className="profile-transfer-heading">{t("Import")}</h3>
-      )}
-      <label
-        className="profile-drop"
-        onDrop={drop}
-        onDragOver={(event) => event.preventDefault()}
-      >
-        <span className="profile-drop-text">
-          <span className="profile-choose">{t("Choose file")}</span>{" "}
-          <span className="profile-drop-note">
-            {t("or drop {files}", { files })}
-          </span>
+  const dropArea = (
+    <label
+      className="profile-drop"
+      onDrop={drop}
+      onDragOver={(event) => event.preventDefault()}
+    >
+      <span className="profile-drop-text">
+        <span className="profile-choose">{t("Choose file")}</span>{" "}
+        <span className="profile-drop-note">
+          {t("or drop {files}", { files })}
         </span>
-        <input
-          className="profile-file"
-          type="file"
-          accept={accept}
-          aria-label={t("Import")}
-          disabled={importDisabled}
-          onChange={pick}
-        />
-      </label>
+      </span>
+      <input
+        className="profile-file"
+        type="file"
+        accept={accept}
+        aria-label={t("Import")}
+        disabled={importDisabled}
+        onChange={pick}
+      />
+    </label>
+  );
+  const importErrors = (
+    <>
       {exportError && <ErrorNotice error={exportError} language={language} />}
       {fileError && <ErrorNotice error={fileError} language={language} />}
+      {planLink.error && (
+        <ErrorNotice error={planLink.error} language={language} />
+      )}
+    </>
+  );
+  const importHeading = (
+    <h3 className="profile-transfer-heading">{t("Import")}</h3>
+  );
+  const copyScriptButton = script ? (
+    <button
+      className="profile-transfer-toggle"
+      type="button"
+      ref={copyButton}
+      onClick={copySnippet}
+    >
+      {t("Copy import script")}
+    </button>
+  ) : null;
+  const exportButton = (
+    <button
+      className="profile-transfer-toggle"
+      type="button"
+      aria-expanded={exportOpen}
+      aria-controls={exportListId}
+      onClick={() => setExportOpen((open) => !open)}
+    >
+      {t("Export")}
+    </button>
+  );
+  return (
+    <div className="profile-transfer">
       {importOnly ? (
-        <div className="profile-transfer-actions profile-transfer-actions-import">
-          {script && (
-            <button
-              className="profile-transfer-toggle"
-              type="button"
-              ref={copyButton}
-              onClick={copySnippet}
-            >
-              {t("Copy import script")}
-            </button>
-          )}
-          <button
-            className="profile-transfer-toggle"
-            type="button"
-            aria-expanded={exportOpen}
-            aria-controls={exportListId}
-            onClick={() => setExportOpen((open) => !open)}
-          >
-            {t("Export")}
-          </button>
-          <HelpTip
-            title={t("Import")}
-            explain="Explain import"
-            sections={help}
-          />
-        </div>
+        <>
+          {importHeading}
+          {dropArea}
+          {importErrors}
+          <div className="profile-transfer-actions profile-transfer-actions-import">
+            {copyScriptButton}
+            {exportButton}
+          </div>
+        </>
       ) : (
-        <div className="profile-transfer-actions">
-          <HelpTip
-            title={t("Profiles")}
-            explain="Explain profiles and import"
-            sections={help}
-          />
-          <div className="profile-transfer-controls">
-            {script && (
+        <>
+          <section className="profile-transfer-group">
+            {importHeading}
+            {dropArea}
+            {importErrors}
+            <div className="profile-transfer-group-actions">
               <button
                 className="profile-transfer-toggle"
                 type="button"
-                ref={copyButton}
-                onClick={copySnippet}
+                onClick={() => window.location.assign(PAGE_PATH.scan)}
               >
-                {t("Copy import script")}
+                {t("Scan code")}
               </button>
-            )}
-            <button
-              className="profile-transfer-toggle"
-              type="button"
-              aria-expanded={exportOpen}
-              aria-controls={exportListId}
-              onClick={() => setExportOpen((open) => !open)}
-            >
-              {t("Export")}
-            </button>
-          </div>
-        </div>
+              {copyScriptButton}
+            </div>
+          </section>
+          <section className="profile-transfer-group">
+            <h3 className="profile-transfer-heading">
+              {t("Share and export")}
+            </h3>
+            <div className="profile-transfer-group-actions profile-transfer-share-row">
+              <button
+                className="profile-transfer-toggle"
+                type="button"
+                ref={linkButton}
+                disabled={planLink.link === null}
+                onClick={copyLink}
+              >
+                {t("Copy link")}
+              </button>
+              <button
+                className="profile-transfer-toggle"
+                type="button"
+                disabled={planLink.payload === null}
+                onClick={() => setShowing(planLink.payload)}
+              >
+                {t("Show code")}
+              </button>
+              {exportButton}
+              <HelpTip
+                title={t("Profiles")}
+                explain="Explain profiles"
+                sections={help}
+              />
+            </div>
+          </section>
+        </>
       )}
       <AnimatePresence initial={false}>
         {copyStatus && (
           <ProfileNotice key="profile-copy-status">
             <p className="error-notice profile-copy-notice" role="status">
-              {t("Import script copied")}
+              {copyStatus === "script"
+                ? t("Import script copied")
+                : t(
+                    "Link copied. It holds your whole plan, and anyone who has the link can read it.",
+                  )}
             </p>
           </ProfileNotice>
         )}
@@ -446,7 +507,9 @@ export function ProfileTransfer({
               key={id}
               type="button"
               onClick={() =>
-                runAction(() => downloadBrowserFile(store.exportProfile(id)))
+                runAction(() =>
+                  downloadBrowserFile(store.exportProfile(id, instance_key)),
+                )
               }
             >
               {profile.name}
@@ -456,101 +519,43 @@ export function ProfileTransfer({
             className="profile-export-item"
             type="button"
             onClick={() =>
-              runAction(() => downloadBrowserFile(store.exportState()))
+              runAction(() =>
+                downloadBrowserFile(store.exportState(instance_key)),
+              )
             }
           >
             {t("All saved data")}
           </button>
         </div>
       </Disclosure>
-      <Dialog.Root
-        open={pendingProfile !== null || pendingState !== null}
-        onOpenChange={(open) => {
-          if (open) return;
-          cancel();
-        }}
+      <Dialog
+        open={pendingState !== null}
+        title={t("Replace all saved data?")}
+        description={t(
+          "This replaces every profile in this browser with the imported saved data.",
+        )}
+        dismissLabel={t("Cancel")}
+        actions={[{ label: t("Replace"), value: "replace", tone: "primary" }]}
+        onDismiss={cancel}
+        onChoose={confirm}
       >
-        <Dialog.Portal>
-          <Dialog.Overlay className="dialog-scrim" />
-          <Dialog.Content
-            className="dialog-panel dialog-panel-compact"
-            aria-describedby={undefined}
-          >
-            {pendingProfile ? (
-              <>
-                <Dialog.Title>
-                  {t("Import profile “{name}”?", {
-                    name: pendingProfile.name,
-                  })}
-                </Dialog.Title>
-                <p>
-                  {overwrite
-                    ? t(
-                        "This replaces the saved data of the profile “{name}” and makes it current.",
-                        { name: pendingProfile.name },
-                      )
-                    : t(
-                        "This creates a new profile named “{name}” and makes it current.",
-                        { name: pendingProfile.name },
-                      )}
-                </p>
-              </>
-            ) : (
-              <>
-                <Dialog.Title>{t("Replace all saved data?")}</Dialog.Title>
-                <p>
-                  {t(
-                    "This replaces every profile in this browser with the imported saved data.",
-                  )}
-                </p>
-              </>
-            )}
-            <AnimatePresence initial={false}>
-              {overwrite && (
-                <ProfileNotice key="profile-existing-name">
-                  <ErrorNotice
-                    error={new Error("A profile with that name already exists")}
-                    language={language}
-                  />
-                </ProfileNotice>
-              )}
-              {confirmError && (
-                <ProfileNotice key="profile-confirm-error">
-                  <ErrorNotice error={confirmError} language={language} />
-                </ProfileNotice>
-              )}
-            </AnimatePresence>
-            <div className="dialog-foot">
-              <Dialog.Close asChild>
-                <button className="dialog-cancel" type="button">
-                  {t("Cancel")}
-                </button>
-              </Dialog.Close>
-              <button
-                className="dialog-confirm"
-                type="button"
-                onClick={confirm}
-              >
-                {overwrite
-                  ? t("Overwrite")
-                  : pendingProfile
-                    ? t("Import")
-                    : t("Replace")}
-              </button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
-      {pendingPlan && (
-        <ImportPlanDialog
-          plan={pendingPlan.plan}
-          issues={pendingPlan.issues}
-          profiles={profiles}
-          confirmError={confirmError}
-          onImport={importPlan}
-          onCancel={cancel}
-        />
-      )}
+        <AnimatePresence initial={false}>
+          {confirmError && (
+            <ProfileNotice key="profile-confirm-error">
+              <ErrorNotice error={confirmError} language={language} />
+            </ProfileNotice>
+          )}
+        </AnimatePresence>
+      </Dialog>
+      <ProfileImportDialog profile={pendingProfile} onClose={cancel} />
+      <ShowCodeDialog payload={showing} onClose={() => setShowing(null)} />
+      <ImportPlanDialog
+        request={pendingPlan}
+        profiles={profiles}
+        confirmError={confirmError}
+        onImport={importPlan}
+        onCancel={cancel}
+      />
     </div>
   );
 }

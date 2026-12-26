@@ -2,7 +2,7 @@
 
 This support module owns the inference settings plus execution/run-spec builders the evidence tests
 share, the empty completion result with its descriptor and fact builders, the final inferred-store
-row-count helper, and the labelled fixture digest every inference fixture module reuses. It builds
+row-count helper, and the labeled fixture digest every inference fixture module reuses. It builds
 its values from the composed mapping.
 """
 
@@ -37,7 +37,7 @@ from tests.support import settings_factory
 
 
 def fixture_sha256(seed: str) -> str:
-    """Return one deterministic lowercase 64-character digest for a labelled fixture value."""
+    """Return one deterministic lowercase 64-character digest for a labeled fixture value."""
     return hashlib.sha256(seed.encode("utf-8")).hexdigest()
 
 

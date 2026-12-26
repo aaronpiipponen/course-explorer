@@ -95,6 +95,7 @@ def _prepare_prerequisite_command(
     completed_node_keys: Collection[str] = (),
     excluded_node_keys: Collection[str] = (),
     max_drawing_elements: int | None = None,
+    max_compiled_pieces: int | None = None,
     include_display: bool = True,
     database_settings: DatabaseSettings | None = None,
     projection: LookupProjection | None = None,
@@ -105,6 +106,8 @@ def _prepare_prerequisite_command(
     The native fact loader reads the request's course and module facts through this process's
     database fact handle. A supplied projection answers the caller-input resolution without a
     database read. A supplied session factory carries the serving engine and is never disposed here.
+    PrerequisiteCompileLimitError propagates when the compiled calculation needs more pieces
+    than ``max_compiled_pieces``.
     """
     normalized_basis = PrerequisiteCalculationBasis(basis)
     normalized_completed_node_keys = _validate_node_keys(completed_node_keys, label="completed")
@@ -159,6 +162,7 @@ def _prepare_prerequisite_command(
             completed_node_keys=normalized_completed_node_keys,
             excluded_node_keys=normalized_excluded_node_keys,
             max_drawing_elements=max_drawing_elements,
+            max_compiled_pieces=max_compiled_pieces,
             include_display=include_display,
         )
     return _PrerequisiteCommandContext(
@@ -229,6 +233,7 @@ def run_prerequisite_command(
     completed_node_keys: Collection[str] = (),
     excluded_node_keys: Collection[str] = (),
     max_drawing_elements: int | None = None,
+    max_compiled_pieces: int | None = None,
     database_settings: DatabaseSettings | None = None,
     projection: LookupProjection | None = None,
     session_factory: sessionmaker[Session] | None = None,
@@ -246,6 +251,7 @@ def run_prerequisite_command(
         completed_node_keys=completed_node_keys,
         excluded_node_keys=excluded_node_keys,
         max_drawing_elements=max_drawing_elements,
+        max_compiled_pieces=max_compiled_pieces,
         database_settings=database_settings,
         projection=projection,
         session_factory=session_factory,

@@ -122,6 +122,7 @@ export async function readCachedStudyStructures(
     returned[root.module.group_id] = {
       academic_year_start: response.academic_year_start,
       root,
+      member_group_ids: response.member_group_ids[root.module.group_id],
     };
   }
   for (const [rootGroupId, report] of Object.entries(returned)) {

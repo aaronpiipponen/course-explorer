@@ -19,11 +19,20 @@ from course_explorer.search.projection import (
 
 
 class CourseResolver:
-    """Resolve canonical ids and exact official codes to represented records."""
+    """Resolve canonical ids and exact official codes to represented records.
+
+    Construction needs a curriculum read or a lookup projection, and raises ``ValueError`` when
+    both are absent.
+    """
 
     def __init__(
-        self, curriculum: CurriculumRead, *, projection: LookupProjection | None = None
+        self,
+        curriculum: CurriculumRead | None,
+        *,
+        projection: LookupProjection | None = None,
     ) -> None:
+        if curriculum is None and projection is None:
+            raise ValueError("course resolution requires a curriculum read or a lookup projection")
         self._curriculum = curriculum
         self._projection = projection
 

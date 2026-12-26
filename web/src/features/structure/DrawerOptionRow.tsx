@@ -1,9 +1,10 @@
 /**
- * Official choice option row whose main button selects the option and, for a course, completes it.
+ * Official choice option row whose main button selects the option, with a separate optional control
+ * that toggles a course's completion.
  */
 import type { StructureEntry } from "./model";
 import type { DisplayLanguage } from "../../state/types";
-import { courseCredits, courseName } from "../../shared/course/presentation";
+import { creditsText, courseName } from "../../shared/course/presentation";
 import { moduleName } from "./presentation";
 import { uiText } from "../../shared/wording";
 
@@ -15,7 +16,7 @@ function cells(
     return [
       entry.course.code,
       courseName(entry.course, language),
-      courseCredits(entry.course, language),
+      creditsText(entry.course, language),
     ];
   if (entry.node.module)
     return [

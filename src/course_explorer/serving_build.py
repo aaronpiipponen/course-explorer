@@ -1,13 +1,16 @@
 """Build, switch and prune the serving artifact family of one dataset.
 
-One build writes the catalogue artifact and the study fragments into one build directory created
-for this build and switches the family's ``current`` symlink. A site that serves the embedding
-features also writes the authoritative hub files and the shared centroid and chunk stores into the
-family's ``embedding-<configuration hash>`` directory, replaces the centroid, neighbour and packed
-search tables in one transaction, and fails before that transaction when any current chunk vector is
-missing or stale. The existence of that directory is the record that the configuration has been
-built, so a site with the embedding features off writes the catalogue artifact and the study
-fragments alone, replaces no table and leaves every embedding directory untouched. It resolves the
+One build writes the catalogue, filter-options and plan-key artifacts and the study fragments into one build directory created
+for this build and switches the family's ``current`` symlink. Every module version that holds a year
+is projected at its own year, and the build fails with the named bound error when one version's
+member set exceeds ``WEB_REQUEST_MAX_COURSE_ITEMS``. A site that serves the embedding
+features also writes the authoritative hub files and, after the study fragments are built, the
+shared centroid, module version vector and chunk stores into the family's
+``embedding-<configuration hash>`` directory, replaces the centroid and packed search tables in
+one transaction, and fails before that transaction when any current chunk vector is missing or
+stale. The existence of that directory is the record that the configuration has been
+built, so a site with the embedding features off writes the catalogue, filter-options and plan-key
+artifacts and the study fragments alone, replaces no table and leaves every embedding directory untouched. It resolves the
 selected dataset or the configured raw database and the database settings the build reads, and the
 entry point resolves the embedding mode and passes the configured embedding settings in for the
 build and the prune alike. A pre-commit failure restores the previous target and embedding
@@ -36,12 +39,11 @@ from course_explorer.config import (
     load_database_settings,
     load_instance_settings,
     load_raw_database_settings,
-    load_search_settings,
+    load_web_settings,
 )
 from course_explorer.curriculum_repository import CurriculumRepository
 from course_explorer.datasets import DatasetDatabaseName, read_dataset_receipt
 from course_explorer.db.session import database_context, session_scope
-from course_explorer.embeddings import neighbors
 from course_explorer.embeddings.centroid_repository import CourseCentroidRepository
 from course_explorer.embeddings.centroids import compute_course_centroids
 from course_explorer.embeddings.generation import embedding_configuration_sha256
@@ -50,19 +52,24 @@ from course_explorer.embeddings.hub_files import (
     read_current_chunk_vectors,
     write_hub_file,
 )
+from course_explorer.embeddings.module_vectors import compute_module_vectors
 from course_explorer.embeddings.search_blocks import CourseEmbeddingSearchRepository
 from course_explorer.embeddings.shared_store import (
     CENTROIDS_FILE,
     CHUNKS_FILE,
+    MODULE_VECTORS_FILE,
     SharedServingStore,
 )
+from course_explorer.plan_keys import build_plan_keys
 from course_explorer.search.lookup_commands import run_catalogue_command
 from course_explorer.search.projection import build_lookup_projection
 from course_explorer.serving_artifacts import (
     CATALOGUE_FILE,
+    CATALOGUE_FILTERS_FILE,
     HUB_CATALOGUE_FILE,
     HUB_OUTCOMES_FILE,
     HUB_PAIR_FILE,
+    PLAN_KEYS_FILE,
     ServingHubPair,
     configured_embedding_directory,
     embedding_directory,
@@ -73,9 +80,6 @@ from course_explorer.serving_artifacts import (
 from course_explorer.study_structure.fragments import FILE_NAME as STUDY_FRAGMENT_FILE
 from course_explorer.study_structure.fragments import StudyFragmentStore
 from course_explorer.study_structure.service import StudyStructureService
-
-BUILD_COMMAND = "scripts/admin.py serving-artifacts"
-_BUILD_GUIDANCE = f"run `{BUILD_COMMAND}` to build the serving artifacts"
 
 # The builder names one family by a 24-hex key, one build by its UTC creation stamp and one
 # embedding directory by its 64-hex configuration identity. Only these owned names, their staging
@@ -96,7 +100,11 @@ class ServingArtifactsReport(BaseModel):
     pair lists. A build with the embedding features off writes no embedding file or table, so every
     embedding path and count is ``None`` and ``embeddings_enabled`` is false. An embeddings-on build
     of an empty dataset writes both hub files as empty arrays and no derived row, so its embedding
-    paths are present and its embedding counts are zero.
+    paths are present and its embedding counts are zero. ``module_vector_count`` counts the projected
+    module versions with a vector and ``module_without_vector_count`` the projected module versions
+    without one, because no member course has a centroid. ``study_fragment_versions`` counts the
+    version entries that hold a projected root and ``study_fragment_largest_member_set`` the longest
+    member list among them.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -108,6 +116,8 @@ class ServingArtifactsReport(BaseModel):
     study_fragment_projectable: int
     study_fragment_unavailable: int
     study_fragment_selection_required: int
+    study_fragment_versions: int
+    study_fragment_largest_member_set: int
     study_fragment_bytes: int
     study_fragment_build_wall_seconds: float
     study_fragment_build_core_seconds: float
@@ -116,12 +126,14 @@ class ServingArtifactsReport(BaseModel):
     hub_pair_path: str | None = None
     shared_centroid_path: str | None = None
     shared_chunk_path: str | None = None
+    shared_module_vector_path: str | None = None
     search_group_count: int | None = None
     search_block_count: int | None = None
     chunk_count: int | None = None
     outcomes_chunk_count: int | None = None
     centroid_count: int | None = None
-    neighbor_count: int | None = None
+    module_vector_count: int | None = None
+    module_without_vector_count: int | None = None
 
 
 class ServingArtifactsPruneReport(BaseModel):
@@ -314,11 +326,11 @@ def build_serving_artifacts(
 
     ``embedding`` is the resolved embedding configuration on a site that serves the embedding
     features and ``None`` on a site with them off, so the entry point decides the mode once and this
-    build reads no switch. The catalogue artifact and the study fragments are written in one build
-    directory created for this build. The study-fragment and shared stores open before the
+    build reads no switch. The catalogue, filter-options and plan-key artifacts and the study fragments
+    are written in one build directory created for this build. The study-fragment and shared stores open before the
     transaction. The table replacement, the embedding directory replacement and ``current`` switch
-    commit as one unit. A site with the embedding features off writes the catalogue artifact and the
-    study fragments alone, reads no stored vector, replaces no embedding table and leaves every
+    commit as one unit. A site with the embedding features off writes the catalogue, filter-options and
+    plan-key artifacts and the study fragments alone, reads no stored vector, replaces no embedding table and leaves every
     embedding directory as it is. A site with them on writes every embedding artifact into the
     family's embedding staging directory and fails before any table change when a current chunk
     vector is missing or stale, naming the chunk. Before that commit, a failure restores the
@@ -374,42 +386,60 @@ def build_serving_artifacts(
                     outcomes_hub=hubs.outcomes,
                 )
                 write_hub_pair(embedding_staging, hubs.catalogue, hubs.outcomes)
+
+            fragment_report, member_sets = StudyFragmentStore.build(
+                lambda year: StudyStructureService(
+                    CurriculumRepository(factory, university=university),
+                    academic_year_start=year,
+                    current_academic_year_start=key.academic_year_start,
+                ),
+                CurriculumRepository(factory, university=university).list_module_lookup(),
+                dataset_key=key.key,
+                academic_year_start=key.academic_year_start,
+                path=build_root / STUDY_FRAGMENT_FILE,
+            )
+            max_members = load_web_settings().web_request_max_course_items
+            if fragment_report.largest_member_set > max_members:
+                raise ValueError(
+                    "the largest module member set has "
+                    f"{fragment_report.largest_member_set} courses, above "
+                    f"WEB_REQUEST_MAX_COURSE_ITEMS ({max_members}); raise the bound"
+                )
+            if embedding is not None:
+                module_vectors = compute_module_vectors(member_sets, centroids)
                 SharedServingStore.build(
                     embedding_staging,
                     dataset_key=key.key,
                     academic_year_start=key.academic_year_start,
                     centroids=centroids,
+                    module_vectors=module_vectors,
                     chunks=current_chunks.stored,
                 )
-
-            fragment_service = StudyStructureService(
+            catalogue_projection = build_lookup_projection(
                 CurriculumRepository(factory, university=university),
                 academic_year_start=key.academic_year_start,
-            )
-            fragment_report = StudyFragmentStore.build(
-                fragment_service,
-                CurriculumRepository(factory, university=university).list_module_group_ids(),
-                dataset_key=key.key,
-                academic_year_start=key.academic_year_start,
-                path=build_root / STUDY_FRAGMENT_FILE,
-            )
-            catalogue_projection = build_lookup_projection(
-                CurriculumRepository(factory, university=university)
+                display_fallback=university.display_fallback,
             )
             catalogue_report = run_catalogue_command(
                 database_settings=settings,
                 academic_year_start=key.academic_year_start,
                 projection=catalogue_projection,
                 session_factory=factory,
+                all_versions=True,
             )
             (build_root / CATALOGUE_FILE).write_bytes(build_catalogue_artifact(catalogue_report))
+            filters = {"filter_options": catalogue_report.filter_options.model_dump(mode="json")}
+            (build_root / CATALOGUE_FILTERS_FILE).write_bytes(
+                json.dumps(filters, ensure_ascii=False, separators=(",", ":")).encode()
+            )
+            (build_root / PLAN_KEYS_FILE).write_bytes(build_plan_keys(catalogue_report))
             # Open the fragment store so a malformed build fails before the transaction.
             StudyFragmentStore.open(
                 build_root / STUDY_FRAGMENT_FILE,
                 dataset_key=key.key,
                 academic_year_start=key.academic_year_start,
             )
-            # The ten mode-independent report fields are built once, and the branch for a site
+            # The twelve mode-independent report fields are built once, and the branch for a site
             # that serves the embedding features adds the embedding artifact paths and counts.
             report_fields: dict[str, object] = {
                 "embeddings_enabled": embedding is not None,
@@ -419,6 +449,8 @@ def build_serving_artifacts(
                 "study_fragment_projectable": fragment_report.projectable,
                 "study_fragment_unavailable": fragment_report.unavailable,
                 "study_fragment_selection_required": fragment_report.selection_required,
+                "study_fragment_versions": fragment_report.versions,
+                "study_fragment_largest_member_set": fragment_report.largest_member_set,
                 "study_fragment_bytes": fragment_report.bytes,
                 "study_fragment_build_wall_seconds": fragment_report.build_wall_seconds,
                 "study_fragment_build_core_seconds": fragment_report.build_core_seconds,
@@ -427,18 +459,10 @@ def build_serving_artifacts(
                 if embedding is None:
                     report = ServingArtifactsReport(**report_fields)
                 else:
-                    search_settings = load_search_settings()
                     CourseCentroidRepository(factory).replace_all_in(
                         session,
                         centroids,
                         embedding_configuration_hash=configuration_hash,
-                    )
-                    neighbor_count = neighbors.replace_all(
-                        session,
-                        embedding_configuration_hash=configuration_hash,
-                        rows_per_chunk=search_settings.search_neighbor_table_rows_per_chunk,
-                        hnsw_iterative_scan=search_settings.search_hnsw_iterative_scan,
-                        hnsw_max_scan_tuples=search_settings.search_hnsw_max_scan_tuples,
                     )
                     search_group_count, search_block_count = CourseEmbeddingSearchRepository(
                         session
@@ -461,12 +485,18 @@ def build_serving_artifacts(
                             embedding_root / CENTROIDS_FILE, repository
                         ),
                         shared_chunk_path=_report_path(embedding_root / CHUNKS_FILE, repository),
+                        shared_module_vector_path=_report_path(
+                            embedding_root / MODULE_VECTORS_FILE, repository
+                        ),
                         search_group_count=search_group_count,
                         search_block_count=search_block_count,
                         chunk_count=hubs.chunk_count,
                         outcomes_chunk_count=hubs.outcomes_chunk_count,
                         centroid_count=len(centroids),
-                        neighbor_count=neighbor_count,
+                        module_vector_count=len(module_vectors.version_ids),
+                        module_without_vector_count=(
+                            len(member_sets.version_ids) - len(module_vectors.version_ids)
+                        ),
                     )
                 publish_current(family, build_root)
             # The inner scope commits exactly when it returns. Mark that before the outer database

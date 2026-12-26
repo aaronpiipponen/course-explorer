@@ -9,7 +9,7 @@
   padding: 14px 16px;
   border: 1px solid rgb(255 255 255 / 18%);
   border-radius: 12px;
-  background: #0a0a0f;
+  background: var(--color-panel);
 }
 .import-notice h2 {
   margin: 0;
@@ -24,6 +24,10 @@
   list-style: none;
 }
 .import-notice li {
+  display: grid;
+  gap: 2px;
+}
+.import-omitted li {
   display: grid;
   gap: 2px;
 }

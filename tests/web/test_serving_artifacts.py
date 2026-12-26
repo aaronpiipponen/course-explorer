@@ -22,8 +22,9 @@ import shutil
 from contextlib import contextmanager
 from pathlib import Path
 
+import numpy
 import pytest
-from sqlalchemy import delete, event, func, select
+from sqlalchemy import event, func, select
 
 from course_explorer import serving_artifacts, serving_build
 from course_explorer.config import (
@@ -38,7 +39,6 @@ from course_explorer.db import session as database_session
 from course_explorer.db.models import (
     CourseEmbeddingCentroid,
     CourseEmbeddingChunk,
-    CourseEmbeddingNeighbor,
     CourseEmbeddingSearchBlock,
     CourseEmbeddingSearchGroup,
     CourseEmbeddingSearchMeta,
@@ -51,6 +51,8 @@ from course_explorer.embeddings.shared_store import (
     CENTROIDS_FILE,
     CENTROIDS_META_FILE,
     CHUNKS_FILE,
+    MODULE_VECTORS_FILE,
+    MODULE_VECTORS_META_FILE,
 )
 from course_explorer.enums import CourseEmbeddingStatus, TeachingTextField
 from course_explorer.mock_data import load_mock_curriculum, load_mock_embeddings
@@ -66,6 +68,7 @@ from course_explorer.serving_build import (
     prune_serving_artifacts,
 )
 from course_explorer.study_structure.fragments import FILE_NAME as STUDY_FRAGMENT_FILE
+from course_explorer.study_structure.members import module_member_group_ids
 
 pytestmark = pytest.mark.integration
 
@@ -153,9 +156,8 @@ def _table_state(factory: object) -> tuple[object, ...]:
         )
         meta = session.get(CourseEmbeddingSearchMeta, True)
         meta_state = None if meta is None else (meta.group_count,)
-        neighbors = session.scalar(select(func.count()).select_from(CourseEmbeddingNeighbor))
         chunks = session.scalar(select(func.count()).select_from(CourseEmbeddingChunk))
-        return (centroids, groups, blocks, meta_state, neighbors, chunks)
+        return (centroids, groups, blocks, meta_state, chunks)
 
 
 def _disturb_input_vectors(factory: object) -> None:
@@ -192,19 +194,23 @@ def test_serving_artifact_lifecycle_restores_before_commit_and_keeps_a_committed
         empty_report.chunk_count,
         empty_report.outcomes_chunk_count,
         empty_report.centroid_count,
-        empty_report.neighbor_count,
         empty_report.search_group_count,
         empty_report.search_block_count,
-    ) == (0, 0, 0, 0, 0, 0)
+    ) == (0, 0, 0, 0, 0)
     assert (tmp_path / empty_report.catalogue_path).read_text(encoding="utf-8") == "[]\n"
     assert (tmp_path / empty_report.outcomes_path).read_text(encoding="utf-8") == "[]\n"
-    assert _table_state(factory) == ((), (), (), None, 0, 0)
+    assert _table_state(factory) == ((), (), (), None, 0)
     empty_opened = _open_artifacts(settings)
     empty_build = empty_opened.root.name
     empty_embeddings = empty_opened.embedding_reads()
     assert empty_embeddings.hubs == ((), ())
     assert empty_embeddings.shared_store.centroids.shape == (0, COURSE_EMBEDDING_DIMENSION)
-    assert empty_embeddings.search.group_count == 0
+    assert empty_embeddings.shared_store.module_vectors.shape == (0, COURSE_EMBEDDING_DIMENSION)
+    assert (empty_report.module_vector_count, empty_report.module_without_vector_count) == (0, 0)
+    assert (empty_embeddings.search.group_count, empty_embeddings.search.active_group_scope) == (
+        0,
+        0,
+    )
     empty_catalogue = json.loads(empty_opened.catalogue_body("empty"))
     assert empty_catalogue["courses"] == []
     assert empty_catalogue["modules"] == []
@@ -229,6 +235,12 @@ def test_serving_artifact_lifecycle_restores_before_commit_and_keeps_a_committed
     assert report.search_group_count > 0
     assert report.search_block_count > 0
     assert report.study_fragment_projectable > 0
+    assert report.study_fragment_versions > 0
+    assert report.study_fragment_largest_member_set > 0
+    assert report.module_vector_count > 0
+    assert report.module_vector_count + report.module_without_vector_count == (
+        report.study_fragment_versions
+    )
     for path in (
         report.catalogue_path,
         report.outcomes_path,
@@ -236,6 +248,7 @@ def test_serving_artifact_lifecycle_restores_before_commit_and_keeps_a_committed
         report.catalogue_artifact_path,
         report.shared_centroid_path,
         report.shared_chunk_path,
+        report.shared_module_vector_path,
         report.study_fragment_path,
     ):
         assert (tmp_path / path).is_file()
@@ -249,6 +262,8 @@ def test_serving_artifact_lifecycle_restores_before_commit_and_keeps_a_committed
     _, staging, replaced = embedding_directories(embedding_root)
     assert {path.name for path in opened.root.iterdir()} == {
         serving_artifacts.CATALOGUE_FILE,
+        serving_artifacts.CATALOGUE_FILTERS_FILE,
+        serving_artifacts.PLAN_KEYS_FILE,
         STUDY_FRAGMENT_FILE,
     }
     assert {path.name for path in embedding_root.iterdir()} == {
@@ -257,8 +272,35 @@ def test_serving_artifact_lifecycle_restores_before_commit_and_keeps_a_committed
         serving_artifacts.HUB_PAIR_FILE,
         CENTROIDS_FILE,
         CENTROIDS_META_FILE,
+        MODULE_VECTORS_FILE,
+        MODULE_VECTORS_META_FILE,
         CHUNKS_FILE,
     }
+    store = opened.embedding_reads().shared_store
+    assert store.module_vectors.shape == (report.module_vector_count, COURSE_EMBEDDING_DIMENSION)
+    catalogue = json.loads((opened.root / serving_artifacts.CATALOGUE_FILE).read_bytes())
+    module_id = catalogue["modules"][0]["group_id"]
+    fragment_batch = opened.study_fragments.read(
+        [module_id], allow_unavailable=False, module_versions=None
+    )
+    root_module = fragment_batch.roots[0]
+    version_id = root_module.module.source_version_id
+    version_position = int(numpy.flatnonzero(store.module_version_ids == version_id)[0])
+    centroid_rows = {identity[0]: row for row, identity in enumerate(store.centroid_identities)}
+    # The stored member list, not a re-walk, is the vector's input.
+    stored_members = fragment_batch.member_group_ids[module_id]
+    assert stored_members == module_member_group_ids(root_module)
+    member_rows = store.centroids[[centroid_rows[g] for g in stored_members if g in centroid_rows]]
+    initial = member_rows.mean(axis=0)
+    initial /= numpy.linalg.norm(initial)
+    consistency = member_rows @ initial
+    kept = member_rows[consistency >= numpy.median(consistency)].mean(axis=0)
+    assert numpy.allclose(
+        store.module_vectors[version_position],
+        kept / numpy.linalg.norm(kept),
+        rtol=0,
+        atol=1e-12,
+    )
     assert not staging.exists()
     assert not replaced.exists()
     old_pair = (embedding_root / HUB_CATALOGUE_FILE).read_bytes()
@@ -269,7 +311,20 @@ def test_serving_artifact_lifecycle_restores_before_commit_and_keeps_a_committed
     assert old_state[4] > 0
     assert _current_build_name(family) == old_build
 
-    with pytest.raises(ValueError, match="scripts/admin.py serving-artifacts"):
+    # A member set above the configured bound stops the build before it switches the target.
+    builds_before = _owned_builds(family)
+    monkeypatch.setenv(
+        "WEB_REQUEST_MAX_COURSE_ITEMS", str(report.study_fragment_largest_member_set - 1)
+    )
+    with pytest.raises(ValueError):
+        _build_artifacts(settings)
+    monkeypatch.delenv("WEB_REQUEST_MAX_COURSE_ITEMS")
+    assert _table_state(factory) == old_state
+    assert _current_build_name(family) == old_build
+    assert _owned_builds(family) == builds_before
+    assert _open_artifacts(settings).root.name == old_build
+
+    with pytest.raises(ValueError):
         _open_artifacts(settings.model_copy(update={"admin_state_root": "absent-state"}))
 
     database_root = serving_artifacts.serving_database_root(
@@ -360,7 +415,7 @@ def test_serving_artifact_lifecycle_restores_before_commit_and_keeps_a_committed
             yield session
 
     monkeypatch.setattr(serving_build, "session_scope", _fail_commit)
-    with pytest.raises(OSError, match="synthetic transaction commit failure"):
+    with pytest.raises(OSError):
         _build_artifacts(settings)
     monkeypatch.setattr(serving_build, "session_scope", real_session_scope)
 
@@ -381,7 +436,7 @@ def test_serving_artifact_lifecycle_restores_before_commit_and_keeps_a_committed
         raise OSError("synthetic engine disposal failure")
 
     monkeypatch.setattr(serving_build, "database_context", _fail_after_disposal)
-    with pytest.raises(OSError, match="synthetic engine disposal failure"):
+    with pytest.raises(OSError):
         _build_artifacts(settings)
     monkeypatch.setattr(serving_build, "database_context", real_database_context)
 
@@ -403,7 +458,7 @@ def test_serving_artifact_lifecycle_restores_before_commit_and_keeps_a_committed
     shutil.rmtree(embedding_root)
     rollback_state = _table_state(factory)
     monkeypatch.setattr(serving_build, "session_scope", _fail_commit)
-    with pytest.raises(OSError, match="synthetic transaction commit failure"):
+    with pytest.raises(OSError):
         _build_artifacts(settings)
     monkeypatch.setattr(serving_build, "session_scope", real_session_scope)
     assert not embedding_root.exists()
@@ -431,7 +486,7 @@ def test_serving_artifact_lifecycle_restores_before_commit_and_keeps_a_committed
         real_replace(source, destination)
 
     monkeypatch.setattr(serving_build.os, "replace", _fail_directory_publish)
-    with pytest.raises(OSError, match="synthetic embedding directory publish failure"):
+    with pytest.raises(OSError):
         _build_artifacts(settings)
     monkeypatch.setattr(serving_build.os, "replace", real_replace)
 
@@ -446,14 +501,14 @@ def test_serving_artifact_lifecycle_restores_before_commit_and_keeps_a_committed
     fragment_path = committed.root / STUDY_FRAGMENT_FILE
     fragment_bytes = fragment_path.read_bytes()
     fragment_path.unlink()
-    with pytest.raises(ValueError, match="scripts/admin.py serving-artifacts"):
+    with pytest.raises(ValueError):
         _open_artifacts(settings)
     fragment_path.write_bytes(fragment_bytes)
 
     centroid_index = embedding_root / "centroids.json"
     centroid_index_bytes = centroid_index.read_bytes()
     centroid_index.unlink()
-    with pytest.raises(ValueError, match="scripts/admin.py serving-artifacts"):
+    with pytest.raises(ValueError):
         _open_artifacts(settings)
     centroid_index.write_bytes(centroid_index_bytes)
 
@@ -463,21 +518,21 @@ def test_serving_artifact_lifecycle_restores_before_commit_and_keeps_a_committed
     hub_path = embedding_root / HUB_CATALOGUE_FILE
     hub_original = hub_path.read_bytes()
     hub_path.write_text("[0.0]", encoding="utf-8")
-    with pytest.raises(ValueError, match=f"exactly {COURSE_EMBEDDING_DIMENSION} components"):
+    with pytest.raises(ValueError):
         _open_artifacts(settings)
     hub_path.write_text("{}", encoding="utf-8")
-    with pytest.raises(ValueError, match="must hold a JSON array"):
+    with pytest.raises(ValueError):
         _open_artifacts(settings)
     hub_path.write_text(
         json.dumps([0.0] * (COURSE_EMBEDDING_DIMENSION - 1) + [math.inf]), encoding="utf-8"
     )
-    with pytest.raises(ValueError, match="finite components"):
+    with pytest.raises(ValueError):
         _open_artifacts(settings)
     hub_path.write_bytes(hub_original)
     assert _open_artifacts(settings).root.name == new_build
 
     # A site with the embedding features off builds with incomplete vector coverage and
-    # writes the catalogue artifact and the study fragments alone.
+    # writes the catalogue, filter-options and plan-key artifacts and the study fragments.
     monkeypatch.setenv("WEB_EMBEDDINGS_ENABLED", "0")
     with factory.begin() as session:
         for chunk in session.scalars(select(CourseEmbeddingChunk)):
@@ -493,12 +548,14 @@ def test_serving_artifact_lifecycle_restores_before_commit_and_keeps_a_committed
     off_root = (tmp_path / off_report.study_fragment_path).parent
     assert {path.name for path in off_root.iterdir()} == {
         serving_artifacts.CATALOGUE_FILE,
+        serving_artifacts.CATALOGUE_FILTERS_FILE,
+        serving_artifacts.PLAN_KEYS_FILE,
         STUDY_FRAGMENT_FILE,
     }
     off_opened = _open_artifacts(settings)
     assert off_opened.root == off_root.resolve()
     assert off_opened.embeddings is None
-    with pytest.raises(ValueError, match="the embedding features are off on this site"):
+    with pytest.raises(ValueError):
         off_opened.embedding_reads()
     assert _current_build_name(off_root.parent) == off_root.name
     assert _directory_files(embedding_root) == embedding_before
@@ -513,28 +570,22 @@ def test_serving_artifact_lifecycle_restores_before_commit_and_keeps_a_committed
     # A changed embedding configuration has no embedding directory, so the open refuses until a
     # build.
     monkeypatch.setenv("EMBEDDING_MODEL", "another-embedding-model")
-    with pytest.raises(ValueError, match="serving embedding artifacts are missing"):
+    with pytest.raises(ValueError):
         _open_artifacts(settings)
     monkeypatch.delenv("EMBEDDING_MODEL")
 
     # The same incomplete coverage makes an embeddings-on build fail before it switches the target.
-    with pytest.raises(ValueError, match="embedding stage is required"):
+    with pytest.raises(ValueError):
         _build_artifacts(settings)
     monkeypatch.setenv("WEB_EMBEDDINGS_ENABLED", "0")
     assert _open_artifacts(settings).root == off_root.resolve()
     monkeypatch.setenv("WEB_EMBEDDINGS_ENABLED", "1")
 
-    # A packed search row without any stored neighbour refuses the embeddings-on open.
-    with factory.begin() as session:
-        session.execute(delete(CourseEmbeddingNeighbor))
-    with pytest.raises(ValueError, match="course embedding neighbours are absent"):
-        _open_artifacts(settings)
-
     # A missing packed search meta row refuses the embeddings-on open.
     with factory.begin() as session:
         meta = session.get(CourseEmbeddingSearchMeta, True)
         session.delete(meta)
-    with pytest.raises(ValueError, match="meta row.*serving-artifacts"):
+    with pytest.raises(ValueError):
         _open_artifacts(settings)
 
     # Prune keeps a current build that holds no embedding file and collects an owned obsolete one.

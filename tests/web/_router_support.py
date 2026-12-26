@@ -27,8 +27,6 @@ def recommendation_body(count: int, *, active_only: bool = True) -> dict[str, ob
         "basis": "completed",
         "completed_courses": [f"c{index}" for index in range(count)],
         "display_language": "en",
-        "include_inferred": False,
-        "mode": "all",
         "selected_courses": [],
     }
 

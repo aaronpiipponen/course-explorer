@@ -181,12 +181,17 @@ def test_web_router_waits_for_all_workers(
 ) -> None:
     """Run the real supervisor, router and four forked workers and replace a killed worker.
 
-    The site has the embedding features off, so its build holds the catalogue and the study
-    fragments alone. The supervisor starts and answers a request with no hub pair, shared store or
-    packed search row present.
+    The site has the embedding features off, so its build holds the catalogue, filter-options and
+    plan-key files and the study fragments without an embedding directory. The supervisor starts
+    and answers a request with no hub pair, shared store or packed search row present.
     """
     from course_explorer.config import load_database_settings
-    from course_explorer.serving_artifacts import serving_artifact_root, serving_key
+    from course_explorer.serving_artifacts import (
+        CATALOGUE_FILTERS_FILE,
+        PLAN_KEYS_FILE,
+        serving_artifact_root,
+        serving_key,
+    )
     from course_explorer.study_structure.fragments import StudyFragmentStore
 
     repository = Path(__file__).resolve().parents[2]
@@ -210,7 +215,14 @@ def test_web_router_waits_for_all_workers(
     build = family / "test-build"
     build.mkdir()
     (build / "catalogue.json").write_bytes(b'{"courses":[],"modules":[]}')
-    StudyFragmentStore.build(
+    (build / CATALOGUE_FILTERS_FILE).write_bytes(
+        b'{"filter_options":{"academic_year_start":2026,'
+        b'"course_academic_years":[],"module_academic_years":[],"course_credits_min":null,'
+        b'"course_credits_max":null,"module_credits_min":null,"module_credits_max":null,'
+        b'"credit_filter_step":"0.5","module_types":[]}}'
+    )
+    (build / PLAN_KEYS_FILE).write_bytes(b"")
+    _ = StudyFragmentStore.build(
         object(),
         (),
         dataset_key=key.key,

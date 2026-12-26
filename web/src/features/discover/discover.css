@@ -44,7 +44,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 6px;
 }
 .discover-basis {
   padding: 12px 0 6px;
@@ -52,16 +52,24 @@
 .discover-basis-summary {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
+  align-items: baseline;
+  gap: 6px;
 }
-.discover-basis-summary .eyebrow b {
-  color: #b07be8;
-}
-.discover-chips {
+.discover-basis-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  gap: 14px;
+  margin-right: 8px;
+}
+.discover-basis-type {
+  color: #b07be8;
+}
+@media (min-width: 681px) {
+  .discover-basis-meta > .eyebrow:first-child,
+  .discover-controls > .eyebrow {
+    margin-left: 2px;
+  }
 }
 .discover-chip {
   max-width: min(420px, 78vw);
@@ -92,13 +100,6 @@ button.discover-chip {
   background: rgb(90 30 156 / 35%);
   color: #fff;
 }
-.discover-basis.empty {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 14px;
-}
-.discover-basis.empty p,
 .discover-basis-status,
 .discover-total {
   margin: 0;
@@ -116,7 +117,7 @@ button.discover-chip {
 }
 .discover-basis-list {
   display: flex;
-  max-height: min(50vh, 420px);
+  max-height: min(70vh, 600px);
   flex-direction: column;
   gap: 6px;
   overflow-y: auto;
@@ -127,9 +128,9 @@ button.discover-chip {
   overscroll-behavior: contain;
 }
 /* The scrollbar's visible thumb sits five pixels inside its track, so the right padding
-   gives up that inset to match the left gap. */
+   gives up that inset to match the gap on the thumb's left. */
 .discover-basis-list[data-scrollable="true"] {
-  padding-right: 3px;
+  padding-right: 0;
 }
 /* The list border and padding sit between the frame and the row cards. */
 .discover-basis .root-picker-top .compare-eyebrow,
@@ -139,14 +140,158 @@ button.discover-chip {
 .discover-basis-list .course-list-row {
   flex: none;
   min-width: 0;
+  --course-list-row-bg: var(--color-panel);
   border: 1px solid rgb(255 255 255 / 12%);
   border-radius: 10px;
-  background: #0a0a0f;
 }
-.discover-basis-list .course-list-row.open {
+.discover-basis-list .course-list-row.open,
+.custom-basis-row .course-list-row.open {
   border-color: #b07be8;
   background: rgb(176 123 232 / 12%);
   box-shadow: inset 2px 0 0 #b07be8;
+}
+.custom-basis-editor {
+  margin-top: 8px;
+}
+.custom-basis-search {
+  position: relative;
+  z-index: 7;
+}
+.custom-basis-list {
+  position: relative;
+  display: flex;
+  max-height: min(70vh, 600px);
+  flex-direction: column;
+  gap: 0;
+  overflow-y: auto;
+  margin-top: 10px;
+  padding: 8px 8px 2px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  overscroll-behavior: contain;
+}
+.custom-basis-list[data-scrollable="true"] {
+  padding-right: 0;
+}
+.custom-basis-rows {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  transition: opacity var(--phone-rise-duration) ease;
+}
+.custom-basis-search.active .custom-basis-list {
+  overflow: hidden;
+}
+.custom-basis-search.active .custom-basis-rows {
+  opacity: 0;
+  pointer-events: none;
+}
+/* The frame keeps its border and size while the results panel fills its interior with no
+   panel border, background or shadow and keeps the shared fade and lift. */
+.custom-basis-list .course-lookup-popover {
+  position: absolute;
+  inset: 8px 8px 2px;
+  z-index: 1;
+  display: flex;
+  min-height: 0;
+  max-height: none;
+  flex-direction: column;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.custom-basis-search .course-lookup-popover:not(.open) {
+  transition:
+    opacity var(--phone-rise-duration) ease,
+    transform 0.32s var(--phone-rise-ease),
+    visibility 0s linear 0.32s;
+}
+.custom-basis-list .course-lookup-popover .course-lookup-list {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.custom-basis-list .course-lookup-popover .course-lookup-skeletons {
+  margin-top: 0;
+}
+.custom-basis-list .course-lookup-popover .animated-height {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.custom-basis-list .course-lookup-popover .animated-height > div {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+/* The expanded list picker owns a fixed desktop height, so its list or search fills the rest of
+   the card instead of stopping at a content-sized maximum. */
+.expanded-list-picker > .discover-total,
+.expanded-list-picker > .error-notice {
+  flex: none;
+}
+.expanded-list-picker > .discover-basis-list {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+}
+.expanded-list-picker > .custom-basis-editor {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.expanded-list-picker .custom-basis-search {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.expanded-list-picker .custom-basis-search > .course-lookup-controls,
+.expanded-list-picker .custom-basis-search > .discover-basis-status,
+.expanded-list-picker .custom-basis-search > .error-notice {
+  flex: none;
+}
+.expanded-list-picker .custom-basis-editor.has-error .custom-basis-search {
+  display: block;
+  flex: none;
+}
+.expanded-list-picker .custom-basis-list {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+.custom-basis-row-motion {
+  flex: none;
+  overflow: hidden;
+}
+.custom-basis-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding-bottom: 6px;
+}
+.custom-basis-row .course-list-row {
+  min-width: 0;
+  flex: 1;
+  --course-list-row-bg: var(--color-panel);
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 10px;
+}
+.custom-basis-remove {
+  width: 34px;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 10px;
 }
 .discover-loading {
   margin-top: 20px;
@@ -165,7 +310,12 @@ button.discover-chip {
 .discover-skeleton {
   height: 42px;
   border-top: 1px solid rgb(255 255 255 / 12%);
-  background: linear-gradient(90deg, #0a0a0f 25%, #17131f 50%, #0a0a0f 75%);
+  background: linear-gradient(
+    90deg,
+    var(--color-panel) 25%,
+    #17131f 50%,
+    var(--color-panel) 75%
+  );
   background-size: 200% 100%;
   animation: discover-shimmer 1.1s infinite;
 }
@@ -179,6 +329,29 @@ button.discover-chip {
 }
 .discover-results {
   margin-top: 28px;
+}
+/* The loading line is announced without taking a row of its own. */
+.discover-status-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The old report lowers while the replacement is prepared, then the replacement rises back. */
+.discover-results-stage {
+  transition:
+    opacity var(--phone-rise-duration) var(--phone-rise-ease),
+    transform var(--phone-rise-duration) var(--phone-rise-ease);
+}
+.discover-results-stage[data-static="true"] {
+  transition: none;
+}
+.discover-results-stage[data-leaving="true"] {
+  opacity: 0.45;
+  transform: translateY(16px);
+  transition-duration: var(--discover-leave);
 }
 .discover-tier-row {
   display: flex;
@@ -251,7 +424,7 @@ button.discover-chip {
   margin: 0;
   border: 0;
   border-radius: 12px;
-  background: #0a0a0f;
+  background: var(--color-panel);
   box-shadow: none;
 }
 .discover-result-list > .course-card-shell.course-row:hover {
@@ -268,10 +441,53 @@ button.discover-chip {
   box-shadow: inset 2px 0 0 #b07be8;
 }
 @media (min-width: 1200px) {
+  /* One height for every Discovery row, so the meters and the card share one center line. */
+  .discover-result-row,
+  .discover-result-row.next-course,
+  .discover-result-row.no-coverage {
+    height: 56px;
+    min-height: 56px;
+    padding-block: 6px;
+  }
   .discover-result-row > .course-card {
     align-self: center;
     grid-template-columns: 34px 100px minmax(0, 1fr) 240px 80px 0;
     padding: 0 8px;
+  }
+  /* Recommended courses keep one fixed column set. The card facts take their content width. Code
+     and title share the leftover. Next-course rows keep their own grid above. */
+  .discover-result-row:not(.next-course) > .course-card {
+    grid-template-columns: 34px 100px minmax(200px, 1fr) 56px 60px 78px;
+    grid-template-areas: "compare code name credit activity state";
+  }
+  .discover-result-row:not(.next-course) > .course-card .course-meta-cell {
+    display: contents;
+  }
+  .discover-result-row:not(.next-course) > .course-card .course-source-cell {
+    display: none;
+  }
+  /* A recommended module has no comparison, match or state cell, so its code starts first and the
+     title takes the width those cells would have held. */
+  .discover-result-row:not(.next-course) > .course-card.discover-module-card {
+    grid-template-columns: 100px minmax(200px, 1fr) 70px 80px;
+    grid-template-areas: "code name credit kind";
+  }
+  .discover-result-row:not(.next-course)
+    > .course-card.discover-module-card
+    .course-credit {
+    width: auto;
+    white-space: nowrap;
+  }
+  .discover-result-row:not(.next-course)
+    > .course-card.discover-module-card
+    .course-comparison,
+  .discover-result-row:not(.next-course)
+    > .course-card.discover-module-card
+    .course-state-cell,
+  .discover-result-row:not(.next-course)
+    > .course-card.discover-module-card
+    .course-source-cell {
+    display: none;
   }
 }
 .discover-result-meters {
@@ -370,7 +586,7 @@ button.discover-chip {
     justify-content: space-between;
     gap: 8px;
     border-bottom: 1px solid rgb(255 255 255 / 14%);
-    background: #0a0a0f;
+    background: var(--color-panel);
   }
   .discover-phone-head .discover-tabs {
     flex: 1;
@@ -379,9 +595,12 @@ button.discover-chip {
     border: 0;
   }
   .discover-phone-head .discover-tab {
-    min-height: 40px;
-    padding: 0 10px;
-    font-size: 13px;
+    min-width: 0;
+    min-height: 44px;
+    flex: 1 1 0;
+    padding: 2px 4px;
+    font-size: 12px;
+    line-height: 1.2;
   }
   .discover-settings-trigger {
     width: 40px;
@@ -396,13 +615,14 @@ button.discover-chip {
     align-items: stretch;
     margin: 0;
   }
-  .phone-sheet .discover-controls > .activity-switch {
+  .phone-sheet .discover-controls > .filter-select {
     grid-column: 1 / -1;
-    width: 100%;
   }
-  .phone-sheet .discover-controls > .activity-switch > button {
-    flex: 1;
-    justify-content: center;
+  .phone-sheet .discover-controls > .phone-option {
+    grid-column: 1 / -1;
+  }
+  .phone-sheet .discover-controls .filter-select-label {
+    text-align: center;
   }
   .phone-sheet .discover-controls .help-tip {
     grid-column: 2;
@@ -449,5 +669,10 @@ button.discover-chip {
     min-height: 0;
     max-height: none;
     overflow-y: auto;
+  }
+  .custom-basis-list .course-lookup-filters {
+    flex: none;
+    margin-top: 0;
+    padding-bottom: 8px;
   }
 }

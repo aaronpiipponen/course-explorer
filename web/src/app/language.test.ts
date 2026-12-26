@@ -94,6 +94,7 @@ describe("shell language", () => {
                 university_names: UNIVERSITY,
                 source_attribution: SOURCE,
                 assumed_course_credits: "5",
+                instance_key: "test-site",
                 study_plan_script: null,
                 study_plan_formats: [],
               },

@@ -12,7 +12,6 @@ import {
 } from "./model";
 import {
   emptyEdits,
-  UNPLACED_KEY,
   type StructureChoices,
   type StructureEdits,
 } from "./state";
@@ -244,24 +243,6 @@ export function moveScope(
     coursePlacements: placements(edits.coursePlacements),
     modulePlacements: placements(edits.modulePlacements),
   };
-}
-
-/**
- * Return the official homes the clearing of a replaced scope reads.
- *
- * The clearing drops the records of the replaced node key and of the identities that node key
- * names, while the subtree that moves out of it keeps every record of an identity it names: its
- * removals, its places inside itself and its places outside. An identity the moved subtree does
- * not name keeps the homes the replaced scope holds, so a record of the replaced programme's own
- * content clears with it.
- */
-export function replacedScopeHomes(homes: Homes, movedKey: string): Homes {
-  return new Map(
-    [...homes].map(([id, keys]) => [
-      id,
-      keys.some((key) => insideScope(movedKey, key)) ? [] : keys,
-    ]),
-  );
 }
 
 /**
@@ -609,12 +590,10 @@ export function holderPulls(
 }
 
 /**
- * Return edits with the listed courses' placement records kept as the supplied edits hold them.
+ * Return edits with each pulled module's placement record kept as the previous edits hold it.
  *
- * A scope clear drops the placement record of a course whose official home is inside the cleared
- * scope, which is what returns that course to the scope. A kept course keeps the record it holds,
- * so the node that renders it outside the scope renders it in the same place, and a course with no
- * record keeps none.
+ * A shared module keeps the supplied edits' record. A non-shared module the previous edits placed
+ * keeps that record, and one without a held record moves to its supplied container.
  */
 export function keepModulePlacements(
   edits: StructureEdits,
@@ -679,6 +658,8 @@ export function placeModuleWithCourses(
   moduleMoves: readonly PulledModule[];
   programmeIds: readonly string[];
   destinationKey: string;
+  /** The courses a keep-completion reset leaves loose in Unplaced studies. */
+  looseCourseIds: readonly string[];
 } {
   const next = placeModule(
     edits,
@@ -725,6 +706,7 @@ export function placeModuleWithCourses(
     edits: resetEdits?.edits ?? pulled.edits,
     programmeIds: [...pulled.programmeIds, ...(resetEdits?.programmeIds ?? [])],
     destinationKey: destination.node.key,
+    looseCourseIds: resetEdits?.looseCourseIds ?? [],
   };
 }
 
@@ -801,8 +783,8 @@ export function restoreScopeContents(
  *
  * The reset clears the records of the destination scope exactly as the drawer's reset does, and a
  * kept returned course keeps its place through `keepCoursePlacements`. A kept-completion reset
- * places every course the reset drops out of the tree in Unplaced studies, so no identity leaves
- * the selection with the reset, while a destructive reset leaves nothing there.
+ * records a null place for every course the reset drops out of the tree and returns those ids as
+ * loose, so they stay selected in Unplaced studies, while a destructive reset leaves nothing there.
  */
 export function resetMoved(
   root: StructureNode,
@@ -811,7 +793,11 @@ export function resetMoved(
   destination: StructureNode,
   mode: "keep" | "all",
   pull: boolean,
-): { edits: StructureEdits; programmeIds: readonly string[] } {
+): {
+  edits: StructureEdits;
+  programmeIds: readonly string[];
+  looseCourseIds: string[];
+} {
   const { edits: scoped, pulls } = restoreScopeContents(
     root,
     edits,
@@ -820,44 +806,45 @@ export function resetMoved(
     pull,
   );
   const programmeIds = pull ? pulls.programmeIds : [];
-  if (mode === "all") return { edits: scoped, programmeIds };
+  if (mode === "all")
+    return { edits: scoped, programmeIds, looseCourseIds: [] };
   const before = indexResolved(
     resolveStructure(root, edits, content),
   ).byKey.get(destination.key);
   if (!before) throw new Error("Structure target is unavailable");
   const after = indexResolved(resolveStructure(root, scoped, content));
-  const coursePlacements = { ...scoped.coursePlacements };
+  const homes = officialHomes(root, scoped, content);
+  let loose = scoped;
+  const looseCourseIds: string[] = [];
   for (const course of before.subtree) {
     const id = course.group_id;
     if (after.courseAt.get(id) !== undefined) continue;
-    coursePlacements[id] = UNPLACED_KEY;
+    loose = placeCourse(loose, homes, id, null);
+    looseCourseIds.push(id);
   }
-  return { edits: { ...scoped, coursePlacements }, programmeIds };
+  return { edits: loose, programmeIds, looseCourseIds };
 }
 
 /**
  * Return the records that give a removed holder's courses the ordinary removal outcome.
  *
- * A completed course is placed in Unplaced studies and an uncompleted course leaves the tree, so no
- * stale place keeps either of them out of a node that a later addition gives them.
+ * Every listed course gets a null place, so no stale place keeps it in a node that a later addition
+ * gives it. A completed course stays selected through the completion, and so stays loose.
  */
 export function removalPlacements(
   courseIds: readonly string[],
-  completedCourseIds: readonly string[],
 ): Record<string, string | null> {
-  const completed = new Set(completedCourseIds);
-  return Object.fromEntries(
-    courseIds.map((id) => [id, completed.has(id) ? UNPLACED_KEY : null]),
-  );
+  return Object.fromEntries(courseIds.map((id) => [id, null]));
 }
 
 /**
  * Return the records that keep a cleared scope's courses out of holders the action does not touch.
  *
  * A course the cleared scope renders follows the ordinary removal outcome of the action
- * instead of falling back into a node the action leaves alone: a completed course is placed in
- * Unplaced studies, an uncompleted course is removed from the tree. How the scope held the course
- * makes no difference, so a restored official place without a record of its own counts as well.
+ * instead of falling back into a node the action leaves alone: its place is recorded as null, so
+ * a completed course stays selected and loose while an uncompleted course leaves the tree. How the
+ * scope held the course makes no difference, so a restored official place without a record of its
+ * own counts as well.
  */
 export function clearedScopePlacements(
   affected: ResolvedNode,
@@ -865,7 +852,6 @@ export function clearedScopePlacements(
   afterEdits: StructureEdits,
   content: PlacedContent,
   touched: (key: string) => boolean,
-  completedCourseIds: readonly string[],
 ): Record<string, string | null> {
   const placed = indexResolved(
     resolveStructure(afterTree, afterEdits, content),
@@ -877,7 +863,7 @@ export function clearedScopePlacements(
     if (!node || touched(node.node.key)) continue;
     ids.push(id);
   }
-  return removalPlacements(ids, completedCourseIds);
+  return removalPlacements(ids);
 }
 
 /**

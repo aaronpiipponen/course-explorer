@@ -32,6 +32,14 @@ class NextCourseMode(StrEnum):
     AT_LEAST_ONE = "at_least_one"
 
 
+class DiscoveryBasis(StrEnum):
+    """Which caller-owned course list satisfies prerequisites in one discovery request."""
+
+    COMPLETED = "completed"
+    SELECTED = "selected"
+    CUSTOM = "custom"
+
+
 class _NextCourseModel(BaseModel):
     """Frozen, closed base for the next-course result contract."""
 

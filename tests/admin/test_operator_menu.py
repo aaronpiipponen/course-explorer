@@ -66,11 +66,11 @@ class _ScriptedRead:
         ("working-migration", ["1", "5", "2", "0", "0"], "main"),
         ("copy-to-working", ["1", "2", "a" * 32, "1", "0", "0"], "main"),
         ("worker-setup-main", ["1", "3", "0", "0"], "main"),
-        ("worker-setup-nonmain-default", ["1", "3", "", "0", "0"], "prerequisite-inference"),
+        ("worker-setup-nonmain-default", ["1", "3", "", "0", "0"], "test-branch"),
         (
             "worker-setup-explicit-branch",
             ["1", "3", "other-origin-branch", "0", "0"],
-            "prerequisite-inference",
+            "test-branch",
         ),
         ("dispose-nothing", ["5", "6", "disp-target", "1", "0", "0"], "main"),
         ("dispose-done", ["5", "6", "disp-target", "2", "0", "0"], "main"),
@@ -702,7 +702,7 @@ def test_operator_menu_routes_explicit_choices_and_uses_server_setup_branch(
     if scenario.startswith("worker-setup"):
         expected_branch = {
             "worker-setup-main": "main",
-            "worker-setup-nonmain-default": "prerequisite-inference",
+            "worker-setup-nonmain-default": "test-branch",
             "worker-setup-explicit-branch": "other-origin-branch",
         }[scenario]
         assert setup_calls == [{"kind": "worker", "branch": expected_branch}]
@@ -991,7 +991,7 @@ def test_operator_menu_failure_and_eof_preserve_running_work(
 
             def run(self, argv, *, cwd=None):
                 return subprocess.CompletedProcess(
-                    list(argv), 0, stdout=b"prerequisite-inference\n", stderr=b""
+                    list(argv), 0, stdout=b"test-branch\n", stderr=b""
                 )
 
         monkeypatch.setattr(commands.mechanics, "SubprocessRunner", _BranchRunner)
@@ -1119,7 +1119,7 @@ def test_operator_menu_failure_and_eof_preserve_running_work(
         assert "JSON value: " not in reader.prompts
         assert not any(line.startswith("Save configuration ") for line in writes)
     elif scenario == "configuration-cancel":
-        # Cancelling at the file prompt writes nothing and asks for no key.
+        # Canceling at the file prompt writes nothing and asks for no key.
         reader = _ScriptedRead(["1", "8", "0", "0", "0"])
         assert commands.run_operator_menu(read=reader, write=writes.append) == 0
         assert "Configuration key (0 to cancel): " not in reader.prompts
@@ -1233,7 +1233,7 @@ def test_operator_menu_failure_and_eof_preserve_running_work(
         ]
     elif scenario == "password-cancel":
         # The password entry offers the setup choice, and a cancel stores nothing.
-        reader = _ScriptedRead(["1", "9", "0", "0", "0"])
+        reader = _ScriptedRead(["1", "10", "0", "0", "0"])
         assert commands.run_operator_menu(read=reader, write=writes.append) == 0
     elif scenario == "password-interrupt":
         # An interrupt at the username prompt returns 130 and stores nothing.

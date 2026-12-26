@@ -546,11 +546,8 @@ export function evaluateNodeStates(
       });
       continue;
     }
-    const automatic =
-      node.kind !== "ignored" && node.kind !== "internal_requirement";
     const bindings = bindingsByNode.get(node.node_id) ?? [];
     const completedByCourses =
-      automatic &&
       bindings.length > 0 &&
       bindings.every(
         (binding) =>
@@ -560,7 +557,6 @@ export function evaluateNodeStates(
           ) === "satisfied",
       );
     const satisfiedByBasis =
-      automatic &&
       bindings.length > 0 &&
       bindings.every(
         (binding) =>

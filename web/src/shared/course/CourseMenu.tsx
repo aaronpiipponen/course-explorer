@@ -1,29 +1,40 @@
 /** One accessible shared course-action menu and its replacement, move and completion dialogs. */
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import type { CourseSummary } from "../../api/types";
 import { addToComparison } from "../../features/compare/actions";
 import { ComparisonReplaceDialog } from "../../features/compare/ComparisonReplaceDialog";
+import { useDiscoverFromBasis } from "../../features/discover/useDiscoverFromBasis";
 import { openComparison, openPrerequisites } from "../../app/actions";
 import { CompletedCourseDeselectDialog } from "../../features/structure/CompletedCourseDeselectDialog";
-import { revealUnplacedStudies } from "../../features/structure/reveal";
 import { useWebFeatures } from "../../app/useWebFeatures";
 import {
+  addCoursesToFreeChoice,
   placeCourseInUnplaced,
   removeCourseFromSelection,
 } from "../../state/course-actions";
 import { useProfileSelector } from "../../state/useProfileSelector";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { ErrorNotice } from "../ErrorNotice";
-import type { NoticeLink } from "../noticeContext";
 import { useAction } from "../useAction";
 import { useNotice } from "../useNotice";
+import { useUndo } from "../useUndo";
 import { uiText } from "../wording";
 import { useWording } from "../useWording";
-import { courseCredits, courseName } from "./presentation";
+import { useMediaQuery } from "../useMediaQuery";
+import { PHONE_CONTENT_QUERY } from "../viewport";
+import { COURSE_MENU_GAP, placeCourseMenu } from "./placeCourseMenu";
+import { creditsText, courseName } from "./presentation";
+import { unplacedLink, unplacedRemovalLink } from "./unplacedLinks";
 import { useCourseCompletion } from "./useCourseCompletion";
 
-/** Render one course action menu and its replacement, move and completion dialogs. */
+/** Render one course action menu, its three Discover actions and its replacement, move and completion dialogs. */
 export function CourseMenu({
   course,
   children,
@@ -50,30 +61,42 @@ export function CourseMenu({
   const { value: selected } = useProfileSelector((state) =>
     state.selectedCourseIds.includes(course.group_id),
   );
-  const { value: placed } = useProfileSelector((state) =>
-    state.structure.placedCourseIds.includes(course.group_id),
+  const { value: holdersKnown } = useProfileSelector(
+    (state) => state.structure.courseHolders !== null,
   );
   const { value: holder } = useProfileSelector(
     (state) => state.structure.courseHolders?.[course.group_id] ?? null,
   );
+  // A course with no holder is loose in Unplaced studies, or not placed at all.
+  const placed = holder !== null;
   const { runAction, error } = useAction();
   const { language, t } = useWording();
   const notice = useNotice();
-  const unplacedLink: NoticeLink = {
-    label: (displayLanguage) =>
-      uiText(displayLanguage, "Unplaced studies (notice)"),
-    run: revealUnplacedStudies,
-  };
-  const unplacedRemovalLink: NoticeLink = {
-    label: (displayLanguage) =>
-      uiText(displayLanguage, "Unplaced studies (removal notice)"),
-    run: revealUnplacedStudies,
+  const undo = useUndo();
+  const openDiscover = (
+    list: "recommended" | "recommended_modules" | "next",
+  ) => {
+    runAction(() =>
+      discover.open({
+        courseIds: [course.group_id],
+        list,
+        label: () => course.code,
+      }),
+    );
+    onOpenChange(false);
   };
   const [replaceOpen, setReplaceOpen] = useState(false);
   const [deselect, setDeselect] = useState<"unplaced" | "holder" | null>(null);
   const [moveConfirm, setMoveConfirm] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const discover = useDiscoverFromBasis(() =>
+    triggerRef.current?.focus({ preventScroll: true }),
+  );
   const pointerClosed = useRef(false);
+  const phone = useMediaQuery(PHONE_CONTENT_QUERY);
+  const placeMenu = useCallback((menu: HTMLDivElement | null) => {
+    if (menu) return placeCourseMenu(menu, () => triggerRef.current);
+  }, []);
   const completion = useCourseCompletion(
     course,
     () => triggerRef.current?.focus(),
@@ -118,34 +141,51 @@ export function CourseMenu({
       onOpenChange(false);
       if (result === "added") announceComparisonAdded();
     });
-  const addToUnplaced = () =>
-    runAction(() => {
-      placeCourseInUnplaced(store, course.group_id);
-      onOpenChange(false);
-      notice.show(
-        (displayLanguage) =>
-          uiText(displayLanguage, "Added {code} to Unplaced studies", {
-            code: course.code,
-          }),
-        undefined,
-        { link: unplacedLink },
-      );
+  const holderLabel = holder
+    ? ((language === "fi"
+        ? (holder.name_fi ?? holder.name_en)
+        : (holder.name_en ?? holder.name_fi)) ?? holder.group_id)
+    : null;
+  const removedFromHolderText = (displayLanguage: typeof language) =>
+    uiText(displayLanguage, "Removed {code} from {name}", {
+      code: course.code,
+      name: holderLabel ?? "",
     });
+  const movedFromHolderText = (displayLanguage: typeof language) =>
+    uiText(displayLanguage, "Moved {code} from {name} to Unplaced studies", {
+      code: course.code,
+      name: holderLabel ?? "",
+    });
+  const announceRemoveFromHolder = () => undo.show(removedFromHolderText);
+  const announceMovedFromHolder = () =>
+    undo.show(movedFromHolderText, { link: unplacedLink });
+  const addToUnplaced = () => {
+    const text = (displayLanguage: typeof language) =>
+      uiText(displayLanguage, "Added {code} to Unplaced studies", {
+        code: course.code,
+      });
+    runAction(() => {
+      store.recordStep(text, () =>
+        addCoursesToFreeChoice(store, [course.group_id]),
+      );
+      onOpenChange(false);
+      undo.show(text, { link: unplacedLink });
+    });
+  };
   const moveToUnplaced = () => {
+    const text = (displayLanguage: typeof language) =>
+      uiText(displayLanguage, "Moved {code} to Unplaced studies", {
+        code: course.code,
+      });
     // The menu closes before the card moves, so the open menu never repositions around a
     // disappearing trigger.
     onOpenChange(false);
     requestAnimationFrame(() =>
       runAction(() => {
-        placeCourseInUnplaced(store, course.group_id);
-        notice.show(
-          (displayLanguage) =>
-            uiText(displayLanguage, "Moved {code} to Unplaced studies", {
-              code: course.code,
-            }),
-          undefined,
-          { link: unplacedLink },
+        store.recordStep(text, () =>
+          placeCourseInUnplaced(store, course.group_id),
         );
+        undo.show(text, { link: unplacedLink });
       }),
     );
   };
@@ -155,18 +195,17 @@ export function CourseMenu({
       setDeselect("unplaced");
       return;
     }
+    const text = (displayLanguage: typeof language) =>
+      uiText(displayLanguage, "Removed {code} from Unplaced studies", {
+        code: course.code,
+      });
     onOpenChange(false);
     requestAnimationFrame(() =>
       runAction(() => {
-        removeCourseFromSelection(store, course.group_id, false);
-        notice.show(
-          (displayLanguage) =>
-            uiText(displayLanguage, "Removed {code} from Unplaced studies", {
-              code: course.code,
-            }),
-          undefined,
-          { link: unplacedRemovalLink },
+        store.recordStep(text, () =>
+          removeCourseFromSelection(store, course.group_id, false),
         );
+        undo.show(text, { link: unplacedRemovalLink });
       }),
     );
   };
@@ -179,37 +218,11 @@ export function CourseMenu({
     onOpenChange(false);
     requestAnimationFrame(() =>
       runAction(() => {
-        placeCourseInUnplaced(store, course.group_id);
+        store.recordStep(movedFromHolderText, () =>
+          placeCourseInUnplaced(store, course.group_id),
+        );
         announceMovedFromHolder();
       }),
-    );
-  };
-  const holderLabel = holder
-    ? ((language === "fi"
-        ? (holder.name_fi ?? holder.name_en)
-        : (holder.name_en ?? holder.name_fi)) ?? holder.group_id)
-    : null;
-  const announceRemoveFromHolder = () => {
-    notice.show((displayLanguage) =>
-      uiText(displayLanguage, "Removed {code} from {name}", {
-        code: course.code,
-        name: holderLabel ?? "",
-      }),
-    );
-  };
-  const announceMovedFromHolder = () => {
-    notice.show(
-      (displayLanguage) =>
-        uiText(
-          displayLanguage,
-          "Moved {code} from {name} to Unplaced studies",
-          {
-            code: course.code,
-            name: holderLabel ?? "",
-          },
-        ),
-      undefined,
-      { link: unplacedLink },
     );
   };
   const chooseMove = () => {
@@ -232,11 +245,13 @@ export function CourseMenu({
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content
+            ref={phone ? undefined : placeMenu}
             className="course-menu"
             side="bottom"
             align="center"
-            sideOffset={3}
+            sideOffset={COURSE_MENU_GAP}
             updatePositionStrategy="always"
+            hideWhenDetached
             onPointerDownOutside={() => {
               pointerClosed.current = true;
             }}
@@ -263,7 +278,7 @@ export function CourseMenu({
               <span className="course-menu-facts">
                 <span className="course-menu-code">{course.code}</span>
                 <span className="course-credit">
-                  {courseCredits(course, language)}
+                  {creditsText(course, language)}
                 </span>
                 <span
                   className={`course-activity ${course.is_active ? "active" : "inactive"}`}
@@ -304,9 +319,35 @@ export function CourseMenu({
                 <span aria-hidden="true">→</span>
               </DropdownMenu.Item>
             )}
+            {(embeddings_enabled || prerequisites_enabled) && (
+              <DropdownMenu.Separator />
+            )}
+            {embeddings_enabled && (
+              <DropdownMenu.Item onSelect={() => openDiscover("recommended")}>
+                {t("Similar courses")}
+                <span aria-hidden="true">→</span>
+              </DropdownMenu.Item>
+            )}
+            {embeddings_enabled && (
+              <DropdownMenu.Item
+                onSelect={() => openDiscover("recommended_modules")}
+              >
+                {t("Similar modules")}
+                <span aria-hidden="true">→</span>
+              </DropdownMenu.Item>
+            )}
+            {prerequisites_enabled && (
+              <DropdownMenu.Item onSelect={() => openDiscover("next")}>
+                {t("What this opens")}
+                <span aria-hidden="true">→</span>
+              </DropdownMenu.Item>
+            )}
             <DropdownMenu.Separator />
-            {!selected ? (
-              <DropdownMenu.Item onSelect={addToUnplaced}>
+            {!selected || !holdersKnown ? (
+              <DropdownMenu.Item
+                disabled={selected && !holdersKnown}
+                onSelect={addToUnplaced}
+              >
                 {t("Add to Unplaced studies")}
                 <span aria-hidden="true">{t("structure")}</span>
               </DropdownMenu.Item>
@@ -374,29 +415,31 @@ export function CourseMenu({
         onCancel={() => setDeselect(null)}
         onKeepLoose={() => {
           runAction(() => {
-            placeCourseInUnplaced(store, course.group_id);
+            store.recordStep(movedFromHolderText, () =>
+              placeCourseInUnplaced(store, course.group_id),
+            );
             announceMovedFromHolder();
           });
           setDeselect(null);
         }}
         onRemove={() => {
           const target = deselect;
-          runAction(() => {
-            removeCourseFromSelection(store, course.group_id, true);
-            if (target === "unplaced") {
-              notice.show(
-                (displayLanguage) =>
+          const text =
+            target === "unplaced"
+              ? (displayLanguage: typeof language) =>
                   uiText(
                     displayLanguage,
                     "Removed {code} from Unplaced studies",
                     { code: course.code },
-                  ),
-                undefined,
-                { link: unplacedRemovalLink },
-              );
-            } else {
-              announceRemoveFromHolder();
-            }
+                  )
+              : removedFromHolderText;
+          runAction(() => {
+            store.recordStep(text, () =>
+              removeCourseFromSelection(store, course.group_id, true),
+            );
+            if (target === "unplaced")
+              undo.show(text, { link: unplacedRemovalLink });
+            else announceRemoveFromHolder();
           });
           setDeselect(null);
         }}
@@ -417,6 +460,7 @@ export function CourseMenu({
         }}
         returnFocus={() => triggerRef.current?.focus()}
       />
+      {discover.dialog}
     </>
   );
 }

@@ -1,137 +1,220 @@
 # Profiles and language
 
-A profile is one named set of the app state, and the profile control and the language control manage the profiles of this browser.
+Keep each study plan as a separate profile in your browser, and choose when to copy, export, share, or move a plan.
+
+## When to use a copy, export, a link, or a code
+
+A profile lives in this browser only, and no profile is stored on the server.
+
+A link, a code, or an export file carries the plan itself, so anyone who has it can read the whole plan.
+
+| What you want to do | Use | What happens |
+|---|---|---|
+| Move to another device | **Copy link**, or **Show code** with **Scan code** | The link or code carries the plan itself. |
+| Keep a backup | **Export** | Downloads one file with one profile, or with all saved data from this browser. |
+| Share with a study adviser or friend | **Copy link**, **Show code**, or **Export** | The whole plan travels with the link, the code, or the file. |
+| Try an alternative plan | **Save a copy** | Creates a second profile in this browser that starts from the open profile. |
+
+## The profile control
+
+On desktop the control in the top bar carries the name of the open profile. Selecting it opens **Profiles**.
+
+On a phone the control is the row at the top of the **More** sheet that names the open profile, and its panel opens inside that sheet. A profile name on a phone shows at most two lines. [Using the app on a phone](/docs/guides/phone.md) describes the **More** sheet.
+
+The panel holds the profile list, **New profile**, the **Save a copy** form, the **Import** group with its file area and **Scan code**, and **Copy import script** when the site offers a script.
+
+The **Share and export** group holds **Copy link**, **Show code**, **Export**, and the **?** help control.
+
+Every tab of the same browser opens the same saved state. A change made in one open tab appears in the other open tabs, and a profile switch reaches them as well.
+
+Each row shows the profile name and its counts, written as selected first and completed second, such as "4 selected · 2 completed". The open profile is marked.
+
+![The Profiles panel open, with two profiles and their selected and completed counts, a rename control and a delete control on each row, above the New profile control and the Save a copy form, the Import group with its drop area, Scan code and Copy import script, and the Share and export group with Copy link, Show code, Export and a question-mark help control.](/docs/screenshots/profile-controls.png)
 
 ## What a profile holds
 
-A profile holds the language, the [shared course sets](/docs/guides/README.md#shared-course-state), and the state of each tab. The open tab belongs to the browser tab instead, so a profile never moves the tab you are looking at.
+A profile holds the language, the [shared course state](/docs/guides/README.md#shared-course-state), and the state of each tab. The open tab belongs to the browser tab instead, so a profile switch leaves the tab you are looking at in place.
 
 | Part | What the profile holds |
 |---|---|
 | App language | Finnish or English. |
 | Selected courses | Every course in the selection. |
 | Completed courses | Every course marked completed. |
-| Search | The query and the **Active only** setting. |
-| Compare | The two comparison slots. |
-| Prerequisites | The open course, the search field, the **Recommended**, **Inferred** and **Active only** settings, the [route basis](/docs/guides/prerequisites.md#graph-options), the excluded courses, and the completed and excluded marks on module and requirement nodes. |
-| Discover | The chosen list, the mode, the basis, and the **Active only** setting. |
-| Structure of studies | The ordered [programmes](/docs/guides/structure-of-studies.md#adding-a-programme), the choices, the places of the courses and modules, the order of the course cards, and a study plan that the tab has not placed. |
+| Search | The query, the **Active only** setting, the filter list, and the showing **Courses** or **Modules and programmes** side. |
+| Compare | The two comparison slots, the picker's filter text, and its **Active only** setting. |
+| Prerequisites | The open course, the search field, the **Recommended**, **Inferred**, and **Active only** settings, the route basis, the excluded courses, and the completed and excluded marks on module boxes. |
+| Discover | The chosen list, the mode, the basis, the custom basis list, the **Active only** setting, the **Selected** filter, and the module **Type**. |
+| Structure of studies | The ordered [programmes](/docs/guides/structure-of-studies.md#adding-a-programme), the choices, the places of the courses and modules, the order of the course cards, the exact module versions, and a study plan that the tab has not placed. |
 
-A browser with no saved state starts with one profile named My plan. Each profile holds its own copy, so the courses and the settings of one profile do not appear in another.
+A browser with no saved state starts with one profile named My plan. Each profile holds its own copy, so the courses and settings of one profile do not appear in another.
 
-A site that serves fewer tabs and features hides their controls. The saved **Compare** slots, the saved **Inferred** setting and the saved **Discover** list are values of the profile, so a site that serves the feature again finds them there. The open tab is not one of them: it belongs to the browser tab, so another tab keeps its own and a reload of one tab restores it. A profile saves the same values on every site.
+The profiles belong to this browser, so another browser or another device does not have them.
 
-The profiles belong to this browser. They are held in the local storage of the browser, so another browser or another device does not have them.
+If a site runs without some features, their controls are hidden and the saved values stay in the profile. The open tab is not one of them. Another browser tab keeps its own, and a reload of one tab restores it.
 
-## The profile control
+## Creating, switching, renaming, and deleting
 
-On desktop the control in the top bar carries the name of the open profile, and on a phone it is the first row of the **More** sheet at the bottom of the window. On a phone the profile rows and controls are large enough to tap, and a profile name wraps in full. Opening **My plan** hides the language, **GitHub**, **Feedback** and **Docs** row and footer and grows the sheet upward with the profile panel, leaving no empty space below it. Select it to open **Profiles**, which lists every profile of this browser. The panel holds the profile list, the **New profile** form, the **Import** area, and a bottom row with a **?** help control, **Copy import script** when the site configures a script, and **Export**. [Using the app on a phone](/docs/guides/phone.md) describes the **More** sheet that holds the control.
+Select **New profile** under the profile list to create an empty profile with no courses, no programmes, and the default settings. It becomes the open one, and its app language is the one in use when it is created. A second empty profile takes the next free number, such as **New profile 2**.
 
-Every tab of the same browser opens the same saved state, so a change made in one open tab appears in the other open tabs, and a profile switch reaches them as well.
-
-Each row shows the profile name and its counts, written as selected first and completed second, such as "4 selected · 2 completed". The open profile is marked.
-
-![The Profiles panel open, with two profiles and their selected and completed counts, a rename control and a delete control on each row, above the form that creates a profile, the import area and the bottom row with a question-mark help control, Copy import script and Export.](/docs/screenshots/profile-controls.png)
-
-## Creating a profile
-
-1. Under **New profile**, type a name in the field that reads **Name**.
-2. Select **Save**.
-
-The profile that is created becomes the open one and starts as a copy of the profile that was open, so its courses and its settings carry over. **Save** is available once the field holds a name.
+To copy the open profile, type a name in the field that reads **Name** under **Save a copy**, then select **Save**. The copy becomes the open one and carries over the courses and settings of the profile that was open. **Save** is available once the field holds a name.
 
 > [!TIP]
-> A second profile starts as a copy of the open one and then changes on its own, so two profiles can hold two different plans of the same degree.
+> A copy starts from the open profile and then changes on its own, so two profiles can hold two different plans of the same degree.
 
-## Switching, renaming and deleting
+Select a profile row to switch to that profile. The app opens it with its own language, courses, and settings, and the tab you are looking at stays where it is.
 
-Select a profile row to switch to that profile. The app opens it with its own language, courses and settings, and the tab you are looking at stays where it is.
+The pencil control on a row renames that profile, and it is labeled with the profile name. The **Rename profile** dialog opens a field that carries the name. Change the name and select **Save**.
 
-The pencil control on a row renames that profile, and it is labelled with the profile name. The **Rename profile** dialog opens a field that carries the name. Change the name and select **Save**.
+The trash control on a row deletes that profile, and it is labeled with the profile name. The confirmation reads **Delete profile “My plan”?**, with the name of the profile in place of My plan, and it offers **Cancel** and **Delete**.
 
-The trash control on a row deletes that profile, and it is labelled with the profile name. The confirmation reads **Delete profile “My plan”?**, with the name of the profile in place of My plan, and it offers **Cancel** and **Delete**. Deleting the profile that is open makes the first of the profiles left in the list the open one, and the confirmation states this. The delete control appears on each row only while two or more profiles are stored.
+Deleting the profile that is open makes the first of the profiles left in the list the open one. The confirmation states this. The delete control appears on each row only while two or more profiles are stored.
 
 > [!WARNING]
-> A deleted profile and everything that it holds leave this browser together. The courses and the settings of another profile are not affected.
+> A deleted profile and everything that it holds leave this browser together. Other profiles are not affected.
 
-## Profile names
+A profile name is trimmed of the spaces around it before it is stored.
 
-The name of a profile is trimmed of the spaces around it before it is stored.
+An empty name is refused with **Profile name cannot be empty**. Under **Save a copy**, the **Save** button is not available while the field is empty.
 
-An empty name is refused, and the message is **Profile name cannot be empty**. The **Save** button of the profile form is not available while the field is empty.
+A name that another profile already holds is refused with **A profile with that name already exists**. Names are compared as written, so two names that differ only in capitalization are two different names. A refusal shows the message for five seconds.
 
-A name that another profile already holds is refused, and the message is **A profile with that name already exists**. The names are compared as written, so two names that differ only in capitalisation are two different names. Creating or renaming a profile shows the message in a red box that grows into its place and shrinks away again, and it closes on its own after five seconds. With reduced motion set in the operating system the box appears and disappears at once.
+These actions end the tab's undo history:
+
+- a profile switch
+- a creation
+- an import that makes another profile the open one
+- deleting the open profile
+
+A rename and the deletion of another profile leave the open profile as it was, so the history stays. None of these operations is undone. [Undoing a change](/docs/guides/README.md#undoing-a-change) states what is undone.
 
 ## Exporting a profile or the saved data
 
 1. Select the profile control to open **Profiles**.
-2. Select **Export**. A list opens under the bottom row of the panel.
+2. Select **Export**. A list opens below the **Share and export** group of the panel.
 3. Select a profile to download it as one file, or select **All saved data** to download every profile with every setting of this browser.
 
-![The Profiles panel with the Export list open under its bottom row, the heading Select which file to export above My plan, Alternative plan and All saved data.](/docs/screenshots/profile-export-menu.png)
+![The Profiles panel with the Export list open below the Share and export group, which holds Copy link, Show code, Export and the help control, and the heading Select which file to export above My plan, Alternative plan and All saved data.](/docs/screenshots/profile-export-menu.png)
 
-Exporting a profile leaves the profiles as they are, and it does not open the exported profile. The list is open for several downloads in a row.
+Exporting leaves the profiles as they are, and it does not open the exported profile. The list stays open for several downloads in a row.
 
-The **?** control at the left of the bottom row opens a drawer that explains profiles and export, the import area, each study-plan format the site configures, and the configured import script.
+Restore a profile file through the **Import** area as [Importing a file](#importing-a-file) describes.
 
-A profile downloads as `course-explorer-profile-<profile name>.json`. Every character that a file name cannot hold becomes `_`, and the spaces, the letters outside the plain Latin alphabet and the other characters of the name are kept. The whole saved data downloads as `course-explorer-saved-data.json`.
+## Moving a profile as a link
+
+1. Select the profile control to open **Profiles**.
+2. Select **Copy link**. The panel reports **Link copied. It holds your whole plan, and anyone who has the link can read it.** for five seconds.
+
+The link carries the plan itself, and it is never stored on the server. If the browser refuses the copy, the panel reads **Could not copy link**.
+
+Export the profile as a file or use **Show code** instead.
+
+![The Profiles panel with the link-copied notice in a green box below the Share and export group.](/docs/screenshots/profile-copy-link.png)
+
+Opening the link asks the dialog **Import profile “My plan”?**, with the name of the profile in place of My plan, and **Cancel** and **Import**. **Import** creates the profile and opens it.
+
+When a saved profile already holds the imported name, the dialog shows **A profile with that name already exists** and offers **Overwrite** instead. Nothing is written before the confirmation.
+
+> [!WARNING]
+> Anyone who has the link can read the plan it carries. Send it only to a place you trust.
+
+The link belongs to the site that made it. A damaged link, a link of another format version, or a link whose courses and modules this site lacks opens **The plan link could not be opened** with the reason and one **Close** button. It changes nothing.
+
+## Moving a profile with a flashing code
+
+A desktop screen and a phone that holds a camera move one profile without a link and without a file.
+
+1. Select the profile control to open **Profiles**.
+2. Select **Show code**. The dialog **Show code** opens with a code that repeats.
+
+The dialog shows the open profile as a loop of small codes. Its caption names the number of pieces, such as **Pieces: 5, repeating**.
+
+The code repeats in order until the other device has read every piece. Anyone who can see the code can read the plan.
+
+![The Show code dialog, with the repeating code above its caption and a Close button at the lower left.](/docs/screenshots/profile-show-code.png)
+
+To receive the profile:
+
+1. On the other device, open **Profiles** and select **Scan code**.
+2. Allow the camera when the browser asks.
+3. Point the camera at the code. The pieces are read in any order, and a bar names the pieces held so far, such as **3 of 5**.
+
+![The scanner page with the camera view, its hint and the progress of the pieces held.](/docs/screenshots/scan-code.png)
+
+When every piece is held, the page shows **Import profile “My plan”?**. **Import** creates and opens the profile and returns the page to the app. When a saved profile already holds the name, the dialog offers **Overwrite** instead.
+
+**Cancel** closes the confirmation, and the page keeps scanning from an empty collection, so a second attempt needs no reload.
+
+The scanner shows three refusals:
+
+- Without camera permission the page reads **Camera access was not allowed**.
+- With no camera device, or one that cannot be opened, it reads **The camera is not available here**.
+- A series whose courses and modules this site's catalogue does not hold opens **The plan link could not be opened** with the reason and one **Close** button, and nothing is written.
+
+The camera frames stay in the browser, and no frame, piece, or plan reaches the site.
 
 ## Importing a file
 
 1. Select the profile control to open **Profiles**.
 2. Select **Choose file** in the **Import** area and pick one file, or drop one file onto the area.
 
-The control reads **Choose file** and a drop note that names the JSON profile export and the study-plan formats the site configures. A Sisu site reads **or drop a JSON profile export, Sisu saved page, Sisu plan PDF or Sisu capture**, a Peppi site reads **or drop a JSON profile export, Peppi saved page or Peppi capture**, and a site that configures no format reads **or drop a JSON profile export**.
+The import accepts:
 
-The import accepts a profile, the whole saved data, and exactly the site's configured study-plan formats. A file's `.html` or `.htm` suffix or media type selects a configured saved page, `application/pdf` or a `.pdf` suffix selects a configured plan PDF, and a capture file is selected by its declared type. A file that none of the configured formats recognises is refused with **This file is not one of this site's import formats. Use a file type listed in the import area.** and changes nothing. The **?** help drawer of the bottom row explains the kinds and carries links to the profile import guide and to the Sisu or Peppi guide the site configures. While the **Structure of studies** tab holds no programme, its **Import** area below **Add programme** shows **Choose file** and the same drop note, and accepts the same files through the same confirmations. That area also carries **Copy import script** when the site configures a script, **Export** with the same export list as the profile menu, and a **?** help drawer for the import, each configured format and the configured script.
+- a profile export
+- the whole saved data
+- the study-plan formats the site offers, such as a saved Sisu or Peppi page, a Sisu plan PDF, or a Sisu or Peppi capture
 
-A file that holds a profile opens the dialog **Import profile “My plan”?**, with the name of the imported profile in place of My plan. Select **Import** to create a profile from the file and open it, or **Cancel**, Escape or a click outside the dialog to leave the profiles as they are. The created profile carries the name and everything the file holds, and it is a separate profile from the one that is open. When a saved profile already holds the imported name, the dialog states that the import replaces that profile's saved data and makes it current, and its action reads **Overwrite**.
+A file that none of the formats recognizes is refused with **This file is not one of this site's import formats. Use a file type listed in the import area.** and changes nothing.
+
+The **Import** area below **Add programme** in an empty **Structure of studies** takes the same files through the same confirmations and adds **Copy import script** and **Export**.
+
+A file that holds a profile opens **Import profile “My plan”?**, with the name of the imported profile in place of My plan.
+
+Select **Import** to create a separate profile from the file and open it, or **Cancel**, Escape, or a tap outside the dialog to leave the profiles as they are.
+
+When a saved profile already holds the imported name, the dialog states that the import replaces that profile's saved data and offers **Overwrite** instead.
+
+Until the app reads the imported structure, the menu of a course in your plan shows **Add to Unplaced studies** disabled.
 
 ![The Import profile “Alternative plan”? dialog, stating that a profile with that name is created and made current, above Cancel and Import.](/docs/screenshots/profile-import-confirm.png)
 
-**Overwrite** replaces the saved data of the profile that holds the imported name and makes it current, while the profile keeps its name and identity. The dialog also shows the red notice **A profile with that name already exists** above its buttons. A profile file whose name carries spaces at either end is refused with a message before anything is written.
+**Overwrite** replaces the saved data of the profile that holds the imported name, while the profile keeps its name. The dialog also shows the red notice **A profile with that name already exists** above its buttons.
 
-A file that holds the whole saved data opens the dialog **Replace all saved data?**, which states that the imported saved data takes the place of every profile in this browser. Select **Replace** to replace the saved data and reload the app, or **Cancel** to leave the saved data as it is.
+An overwrite can be undone while the imported profile stays open, its language included. Creating, renaming, and deleting a profile are not undone, and neither is a whole saved-data replacement.
 
-A study-plan file opens the dialog **Import study plan**. [Importing a study plan](/docs/guides/importing-a-study-plan.md) describes the dialog, the outcomes it names and the modules that wait for a version choice.
+A file that holds the whole saved data opens **Replace all saved data?**, which states that the imported saved data takes the place of every profile in this browser. Select **Replace** to replace the saved data and reload the app, or **Cancel** to leave the saved data as it is.
 
-[Importing a Sisu plan](/docs/guides/sisu-import.md) covers the Sisu saved page, plan PDF, capture and script. [Importing a Peppi plan](/docs/guides/peppi-import.md) covers the Peppi saved page, capture and script.
-
-A file of another kind, or a file whose content is not valid, is refused with a message and changes nothing.
+A study-plan file opens **Import study plan**. [Importing a study plan](/docs/guides/importing-a-study-plan.md) describes the dialog and its outcomes, and [Importing a Sisu plan](/docs/guides/sisu-import.md) and [Importing a Peppi plan](/docs/guides/peppi-import.md) cover the Sisu and Peppi files.
 
 ## Copying an import script
 
-**Copy import script** in the bottom row of the profile panel appears only when the site configures a script. It copies that script to the clipboard, and the panel reports **Import script copied** in a green box that closes on its own after five seconds, the same lifetime as a **Save** or **Rename profile** failure message. A copy that the browser refuses reports **Could not copy import script**. The Sisu script and its steps are in [Importing a Sisu plan](/docs/guides/sisu-import.md#the-script), and the Peppi script and its steps are in [Importing a Peppi plan](/docs/guides/peppi-import.md#the-script).
+**Copy import script** in the **Import** group of the profile panel appears only when the site offers a script. It copies that script to the clipboard, and the panel reports **Import script copied**.
+
+When the browser refuses the copy, the panel reports **Could not copy import script**. The script can be selected and copied from the Sisu or Peppi page instead.
+
+The Sisu script and its steps are in [Importing a Sisu plan](/docs/guides/sisu-import.md#the-script). The Peppi script and its steps are in [Importing a Peppi plan](/docs/guides/peppi-import.md#the-script).
 
 ## The language control
 
-On desktop the **FI** and **EN** control in the top bar sets the app language of the open profile, and on a phone the same control shares one row of the **More** sheet with the **GitHub**, **Feedback** and **Docs** buttons. The pressed side is the language in use, and the control reports it.
-
-![The profile panel in Finnish, headed profiilit, listing My plan with four selected and two completed courses and Alternative plan with two selected and one completed, above the form Uusi profiili with its Nimi field and Tallenna button, the file import area reading Valitse tiedosto tai pudota profiilin JSON-vientitiedosto, Sisusta tallennettu sivu, Sisun opintosuunnitelman PDF tai Sisun kaappaustiedosto, and the bottom row with the help control, Kopioi tuontiskripti and Vie.](/docs/screenshots/profile-language.png)
+On desktop the **FI** and **EN** control in the top bar sets the app language of the open profile. On a phone the same control shares one row of the **More** sheet with **GitHub**, **Feedback**, and **Docs**. The pressed side is the language in use.
 
 The language belongs to the profile, so switching profile switches the language with the rest of that profile.
 
-The app language changes:
-
-- every interface word of the app, including the labels of the tabs and the controls
-- the name of a course or a module, where the catalogue holds a name in that language
+The app language changes every interface word of the app, including the labels of the tabs and controls, and the name of a course or a module where the catalogue holds a name in that language.
 
 Where the catalogue holds no name in the chosen language, the app shows the name in the other language, and then the course or the module code.
 
+![The profile panel in Finnish, with the profile list, the New profile control, the Save a copy form, the Import group and the Share and export group.](/docs/screenshots/profile-language.png)
+
 ## When the saved profiles cannot be read
 
-The app reads the stored state when it starts. If the stored value cannot be read, the app shows a notice in place of the interface, and the stored value is left as it is. That screen is in English, because no profile language can be read there. A stored value of another shape reads as unreadable, and the app keeps it in place until it is reset with **Reset saved data**. A file of another type or shape is refused in the **Import** area, and it changes no saved data.
+If the stored value cannot be read when the app starts, the app shows a notice in place of the interface and leaves the stored value as it is.
 
-The notice names what could not be read: stored state that is not a valid envelope, a version of the stored state that the app does not support, a state that names no open profile, a profile that is not valid, or the saved state of one tab that is not valid.
-
-Under the notice are two controls.
+That screen is in English, because no profile language can be read there. The notice names what could not be read.
 
 ![The recovery screen shown when the saved profiles cannot be read, with the notice Saved browser state is invalid above the Export saved data and Reset saved data controls.](/docs/screenshots/storage-recovery.png)
 
-**Export saved data** downloads the stored text exactly as it is as `course-explorer-saved-data.json`. The file can be repaired by hand and put back through the **Import** area.
+**Export saved data** downloads the stored text as it is as `course-explorer-saved-data.json`. The file can be repaired by hand and put back through the **Import** area.
 
-**Reset saved data** asks for a confirmation titled **Reset saved data** that states that every profile saved in this browser is deleted and the app then starts with a profile named My plan. Select **Reset** to delete every profile and start again, or **Cancel** to leave the saved data as it is. Every profile is deleted, and the app starts with one profile named My plan.
+**Reset saved data** opens the confirmation **Reset saved data**, which states that every profile saved in this browser is deleted and the app then starts with a profile named My plan. **Reset** deletes every profile and starts again, and **Cancel** leaves the saved data as it is.
 
 Clearing the stored data for this site starts the browser fresh on the next load, with one profile named My plan.
-
-The saved shape of a profile and the store that writes it are described in [Browser app](/docs/frontend/browser-app.md#saved-state-and-transient-reports).

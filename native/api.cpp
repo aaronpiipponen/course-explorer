@@ -95,9 +95,11 @@ int course_prerequisite_evaluate(const void *pointer, const char *basis_blob,
  * ``excluded_keys`` are packed key arrays, each with ``count`` keys and ``count + 1`` offsets.
  * Every flag argument is nonzero for true, and ``direct_only`` also includes the recommended
  * prerequisites. ``projection`` 0 builds the full structure and 1 the discovery summary, and
- * ``project`` adds the drawing records of a full structure. The caller owns the returned bundle and
- * releases it with course_prerequisite_free_bundle. A null return leaves any failure text in
- * course_prerequisite_last_error.
+ * ``project`` adds the drawing records of a full structure. A negative compile limit means no
+ * limit. ``compile_refused`` is set to zero before the work and to one when the compile needs more
+ * pieces than ``max_compiled_pieces``. That refusal returns null. The caller owns the returned bundle
+ * and releases it with course_prerequisite_free_bundle. A null return leaves any other failure
+ * text in course_prerequisite_last_error.
  */
 void *course_prerequisite_compile_bundle(
     int handle, const char *target_blob, const int64_t *target_offsets, int target_count,
@@ -105,8 +107,10 @@ void *course_prerequisite_compile_bundle(
     int include_recommended, int include_inferred, int direct_only, const char *excluded_blob,
     const int64_t *excluded_offsets, int excluded_count, const char *completed_blob,
     const int64_t *completed_offsets, int completed_count, const char *excluded_keys_blob,
-    const int64_t *excluded_keys_offsets, int excluded_keys_count, int projection, int project)
+    const int64_t *excluded_keys_offsets, int excluded_keys_count, int projection, int project,
+    int32_t max_compiled_pieces, int32_t *compile_refused)
 {
+    *compile_refused = 0;
     std::vector<std::string> targets = tce::keys(target_blob, target_offsets, target_count);
     std::vector<std::string> chosen = tce::keys(chosen_blob, chosen_offsets, chosen_count);
     std::vector<std::string> excluded = tce::keys(excluded_blob, excluded_offsets, excluded_count);
@@ -116,10 +120,12 @@ void *course_prerequisite_compile_bundle(
         tce::keys(excluded_keys_blob, excluded_keys_offsets, excluded_keys_count);
     const tce::Bundle *bundle = tce::load_database_facts(handle, targets, chosen);
     if (bundle == nullptr) return nullptr;
+    bool refused = false;
     std::unique_ptr<tce::Compiled> compiled(static_cast<tce::Compiled *>(tce::compile_bundle(
         *bundle, targets, chosen, active_only != 0, include_recommended != 0,
         include_inferred != 0, direct_only != 0, excluded, completed, excluded_keys, projection,
-        project != 0)));
+        project != 0, max_compiled_pieces, &refused)));
+    *compile_refused = refused ? 1 : 0;
     if (!compiled) return nullptr;
     return tce::write_structure_bundle(std::move(compiled));
 }

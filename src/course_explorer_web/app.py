@@ -25,9 +25,12 @@ from course_explorer_web.routes import (
     course_summaries,
     features,
     feedback,
+    module_search,
     next_courses,
     prerequisites,
+    prerequisites_covered,
     recommendations,
+    recommended_modules,
     search,
     study_structure,
 )
@@ -42,11 +45,14 @@ def create_app(*, frontend_directory: Path | None = None) -> FastAPI:
     )
     for route in (
         search.router,
+        module_search.router,
         catalogue.router,
         comparison.router,
         prerequisites.router,
+        prerequisites_covered.router,
         next_courses.router,
         recommendations.router,
+        recommended_modules.router,
         study_structure.router,
         course_summaries.router,
         features.router,

@@ -181,6 +181,10 @@ void build_view(const Compilation &compilation, StructureView &view)
         entry.code = summary.code.c_str();
         entry.name_fi = summary.name_fi.c_str();
         entry.name_en = summary.name_en.c_str();
+        entry.target_credits_min =
+            summary.target_min < 0 ? nullptr : summary.target_min_text.c_str();
+        entry.target_credits_max =
+            summary.target_max < 0 ? nullptr : summary.target_max_text.c_str();
         entry.has_code = summary.has_code ? 1 : 0;
         entry.has_name_fi = summary.has_name_fi ? 1 : 0;
         entry.has_name_en = summary.has_name_en ? 1 : 0;
@@ -269,12 +273,7 @@ void build_view(const Compilation &compilation, StructureView &view)
         entry.owner_group_id = node.owner_group_id.c_str();
         entry.course_group_id = node.course_group_id.c_str();
         entry.module_group_id = node.module_group_id.c_str();
-        entry.require_min = node.require_min;
-        entry.require_max = node.require_max;
-        entry.credits_min = node.credits_min.c_str();
-        entry.credits_max = node.credits_max.c_str();
-        entry.count_min = node.count_min;
-        entry.count_max = node.count_max;
+        entry.fallback_year = node.fallback_year;
         entry.referenced_group_id = node.referenced_group_id.c_str();
         entry.reason = node.reason.c_str();
         entry.detail = node.detail.c_str();

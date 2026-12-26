@@ -26,9 +26,6 @@ std::string digest_payload(const std::string &canonical);
 /* Return the digest of the JSON array that holds the given strings in order. */
 std::string digest_strings(std::initializer_list<std::string> values);
 
-/* Append a bound as a JSON string, or null when the value is negative. */
-void append_canonical_bound(std::string &out, int32_t value);
-
 /* Return key ``index`` of a packed blob, which spans offsets[index] to offsets[index + 1]. */
 std::string_view decode_key(const char *blob, const int64_t *offsets, int index);
 
@@ -46,14 +43,16 @@ Bundle *load_database_facts(int handle, const std::vector<std::string> &targets,
                             const std::vector<std::string> &chosen);
 
 /* Compile one loaded bundle into a new structure bundle. ``projection`` 0 builds the full structure
- * and 1 the discovery summary, and ``project`` adds the drawing records of a full structure. A null
- * return leaves any failure text in the shared error state. */
+ * and 1 the discovery summary, and ``project`` adds the drawing records of a full structure. A
+ * negative compile limit means no limit. ``compile_refused`` is set when the compile needs more
+ * pieces than ``max_compiled_pieces`` and the call returns null. A null return leaves any other failure
+ * text in the shared error state. */
 void *compile_bundle(
     const Bundle &bundle, const std::vector<std::string> &targets,
     const std::vector<std::string> &chosen, bool active_only, bool include_recommended,
     bool include_inferred, bool direct_only, const std::vector<std::string> &excluded,
     const std::vector<std::string> &completed, const std::vector<std::string> &excluded_keys,
-    int projection, bool project);
+    int projection, bool project, int32_t max_compiled_pieces, bool *compile_refused);
 
 /* Derive the drawing nodes, edges and bindings of one compiled structure, returning false with the
  * error text set. */

@@ -3,19 +3,18 @@
  *
  * The description names the replacement with the operation that applies it, states the place that
  * already displays the replacement when one does, lists the courses it pulls out of the nodes they
- * are in, and states the outcome for the replaced programme: its customisation is discarded and
+ * are in, and states the outcome for the replaced programme: its customization is discarded and
  * its uncompleted courses leave the structure, while its completed courses are kept when it holds
  * one. A replacement that pulls a course asks through **Keep** and **Pull** beside **Cancel**,
  * so one answer replaces the programme without moving those courses and the other moves them in.
  */
 import { useState } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
+import { Dialog, type DialogAction } from "../../shared/Dialog";
 import { ErrorNotice } from "../../shared/ErrorNotice";
 import type { DisplayLanguage } from "../../state/types";
 import type { PulledCourse, PulledModule } from "./edits";
 import { useWording } from "../../shared/useWording";
 import { PulledItemList } from "./CourseMoveConfirmDialog";
-import { usePhoneTabsOnClose } from "../../shared/usePhoneTabsOnClose";
 
 type Target = {
   operation: "replace";
@@ -61,7 +60,6 @@ export function ProgrammeConfirmDialog({
   returnFocus(): void;
 }) {
   const { language, t } = useWording();
-  usePhoneTabsOnClose(operation !== null);
   // The close animation keeps showing the names the confirmation opened with.
   const [retained, setRetained] = useState<Target | null>(null);
   const current: Target | null =
@@ -80,96 +78,59 @@ export function ProgrammeConfirmDialog({
   const shown = current ?? retained;
   const placement = shown?.moduleFrom?.(language) ?? null;
   const pulls = moves.length + moduleMoves.length;
+  const actions: DialogAction<"keep" | "pull">[] =
+    pulls > 0
+      ? [
+          { label: t("Keep"), value: "keep" },
+          { label: t("Pull"), value: "pull", tone: "primary" },
+        ]
+      : [{ label: t("Replace"), value: "pull", tone: "primary" }];
   return (
-    <Dialog.Root
+    <Dialog
       open={operation !== null}
-      onOpenChange={(value) => {
-        if (!value) onCancel();
-      }}
-    >
-      <Dialog.Portal>
-        <Dialog.Overlay className="dialog-scrim" />
-        <Dialog.Content
-          className="dialog-panel dialog-panel-compact"
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            returnFocus();
-          }}
-        >
-          {shown && (
-            <>
-              <Dialog.Title>
-                {t("Replace programme “{name}”?", { name: shown.name })}
-              </Dialog.Title>
-              <Dialog.Description>
-                <span>
-                  {t("This replaces this programme with “{name}”.", {
-                    name: shown.replacementName,
-                  })}{" "}
-                </span>
-                {placement !== null && (
-                  <span>
-                    {t(
-                      "{name} is already in {place} and moves here with its contents.",
-                      { name: shown.replacementName, place: placement },
-                    )}{" "}
-                  </span>
-                )}
-                {pulls > 0 && (
-                  <span>
-                    {t("Move them here, or keep them where they are now.")}
-                  </span>
-                )}
-                {pulls > 0 && (
-                  <PulledItemList moves={moves} moduleMoves={moduleMoves} />
-                )}
+      title={
+        shown ? t("Replace programme “{name}”?", { name: shown.name }) : ""
+      }
+      description={
+        shown ? (
+          <>
+            <span>
+              {t("This replaces this programme with “{name}”.", {
+                name: shown.replacementName,
+              })}{" "}
+            </span>
+            {placement !== null && (
+              <span>
                 {t(
-                  shown.hasCompletedCourses
-                    ? "This discards the replaced programme's customisation, removes its uncompleted courses and keeps its completed courses."
-                    : "This discards the replaced programme's customisation and removes its uncompleted courses.",
-                )}
-              </Dialog.Description>
-            </>
-          )}
-          {error && <ErrorNotice error={error} language={language} />}
-          <div className="dialog-foot dialog-foot-wrap">
-            <Dialog.Close asChild>
-              <button className="dialog-cancel" type="button" disabled={busy}>
-                {t("Cancel")}
-              </button>
-            </Dialog.Close>
-            {pulls > 0 ? (
-              <>
-                <button
-                  className="dialog-cancel"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onConfirm(false)}
-                >
-                  {t("Keep")}
-                </button>
-                <button
-                  className="dialog-confirm"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onConfirm(true)}
-                >
-                  {t("Pull")}
-                </button>
-              </>
-            ) : (
-              <button
-                className="dialog-confirm"
-                type="button"
-                disabled={busy}
-                onClick={() => onConfirm(true)}
-              >
-                {t("Replace")}
-              </button>
+                  "{name} is already in {place} and moves here with its contents.",
+                  { name: shown.replacementName, place: placement },
+                )}{" "}
+              </span>
             )}
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+            {pulls > 0 && (
+              <span>
+                {t("Move them here, or keep them where they are now.")}
+              </span>
+            )}
+            {pulls > 0 && (
+              <PulledItemList moves={moves} moduleMoves={moduleMoves} />
+            )}
+            {t(
+              shown.hasCompletedCourses
+                ? "This discards the replaced programme's customization, removes its uncompleted courses and keeps its completed courses."
+                : "This discards the replaced programme's customization and removes its uncompleted courses.",
+            )}
+          </>
+        ) : undefined
+      }
+      dismissLabel={t("Cancel")}
+      busy={busy}
+      actions={actions}
+      onDismiss={onCancel}
+      onChoose={(value) => onConfirm(value === "pull")}
+      returnFocus={returnFocus}
+    >
+      {error && <ErrorNotice error={error} language={language} />}
+    </Dialog>
   );
 }

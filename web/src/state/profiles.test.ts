@@ -14,6 +14,8 @@ const markB = `s:root:d:${"b".repeat(24)}`;
 const orphan = `s:root:d:${"c".repeat(24)}`;
 const legacyMark = "module:legacy";
 
+const SITE = "test-site";
+
 describe("browser profiles", () => {
   beforeEach(() => localStorage.clear());
 
@@ -119,6 +121,40 @@ describe("browser profiles", () => {
     expect(store.getSnapshot().currentProfileId).toBe("default");
   });
 
+  it("creating an empty profile keeps the open language and the rest of the initial state", () => {
+    const store = createBrowserStore(localStorage);
+    store.updateCurrent((state) => ({
+      ...state,
+      language: "fi",
+      selectedCourseIds: ["canonical-a"],
+      completedCourseIds: ["canonical-a"],
+    }));
+    store.createEmptyProfile("Uusi profiili");
+    const first = store.getSnapshot();
+    const firstId = first.currentProfileId;
+    expect(first.profiles[firstId].name).toBe("Uusi profiili");
+    expect(first.profiles[firstId].state).toEqual({
+      ...initialProfileState(),
+      language: "fi",
+    });
+    expect(first.profiles.default.state.language).toBe("fi");
+    expect(first.profiles.default.state.selectedCourseIds).toEqual([
+      "canonical-a",
+    ]);
+    store.updateCurrent((state) => ({ ...state, language: "en" }));
+    store.createEmptyProfile("Uusi profiili");
+    const second = store.getSnapshot();
+    expect(second.profiles[second.currentProfileId].name).toBe(
+      "Uusi profiili 2",
+    );
+    expect(second.profiles[second.currentProfileId].state).toEqual({
+      ...initialProfileState(),
+      language: "en",
+    });
+    expect(Object.keys(second.profiles)).toHaveLength(3);
+    expect(createBrowserStore(localStorage).getSnapshot()).toEqual(second);
+  });
+
   it("deleting the current profile selects the first profile in order", () => {
     const store = createBrowserStore(localStorage);
     store.saveAsProfile("Other");
@@ -219,15 +255,22 @@ describe("browser profiles", () => {
     const exportedId = store.getSnapshot().currentProfileId;
     const exported = store.getSnapshot().profiles[exportedId];
     const parsed = parseBrowserImport(
-      JSON.stringify(store.exportProfile(exportedId)),
+      JSON.stringify(store.exportProfile(exportedId, SITE)),
+      SITE,
     );
-    if (parsed.type !== "course-explorer/profile/3")
+    if (parsed.type !== "course-explorer/profile/4")
       throw new Error("Expected a profile file");
     store.resetSavedData();
     store.importProfile(parsed.profile);
     const importedId = store.getSnapshot().currentProfileId;
     expect(importedId).not.toBe(exportedId);
-    expect(store.getSnapshot().profiles[importedId]).toEqual(exported);
+    expect(store.getSnapshot().profiles[importedId]).toEqual({
+      ...exported,
+      state: {
+        ...exported.state,
+        structure: { ...exported.state.structure, courseHolders: null },
+      },
+    });
     expect(
       store.getSnapshot().profiles[importedId].state.structure
         .programmeGroupIds,
@@ -273,7 +316,9 @@ describe("browser profiles", () => {
         choices: { "p:root-a/2": ["choice-a"] },
         coursePlacements: { "canonical-a": "p:root-a" },
         modulePlacements: { "module-a": null },
-        placedCourseIds: ["canonical-a"],
+        courseHolders: {
+          "canonical-a": { group_id: "root-a", name_fi: null, name_en: null },
+        },
         courseOrder: ["canonical-b", "canonical-a"],
       },
     }));
@@ -284,18 +329,36 @@ describe("browser profiles", () => {
       discover: { ...state.discover, mode: "at_least_one" },
     }));
     const before = structuredClone(store.getSnapshot());
-    const parsed = parseBrowserImport(JSON.stringify(store.exportState()));
-    if (parsed.type !== "course-explorer/state/3")
+    const parsed = parseBrowserImport(
+      JSON.stringify(store.exportState(SITE)),
+      SITE,
+    );
+    if (parsed.type !== "course-explorer/state/4")
       throw new Error("Expected a state file");
     store.resetSavedData();
     expect(store.getSnapshot().currentProfileId).toBe("default");
     store.restoreState(parsed.state);
-    expect(store.getSnapshot()).toEqual(before);
+    const restored = {
+      ...before,
+      profiles: Object.fromEntries(
+        Object.entries(before.profiles).map(([id, profile]) => [
+          id,
+          {
+            ...profile,
+            state: {
+              ...profile.state,
+              structure: { ...profile.state.structure, courseHolders: null },
+            },
+          },
+        ]),
+      ),
+    };
+    expect(store.getSnapshot()).toEqual(restored);
     expect(
       store.getSnapshot().profiles[secondId].state.structure.courseOrder,
     ).toEqual(["canonical-b", "canonical-a"]);
     expect(store.getSnapshot().currentProfileId).toBe(secondId);
-    expect(createBrowserStore(localStorage).getSnapshot()).toEqual(before);
+    expect(createBrowserStore(localStorage).getSnapshot()).toEqual(restored);
   });
 
   it.each(["load", "refresh", "profile import", "state import"] as const)(
@@ -321,15 +384,17 @@ describe("browser profiles", () => {
           programmeGroupIds: ["root-a", "root-b"],
           choices: { "p:root-a/2": ["choice-a"] },
           coursePlacements: { "canonical-a": "p:root-a" },
-          placedCourseIds: ["canonical-a"],
+          courseHolders: {
+            "canonical-a": { group_id: "root-a", name_fi: null, name_en: null },
+          },
           courseOrder: [],
         },
         search: { ...state.search, query: "kept" },
       }));
       store.saveAsProfile("Second");
       const expected = structuredClone(store.getSnapshot());
-      const exportedProfile = store.exportProfile("default");
-      const exportedState = store.exportState();
+      const exportedProfile = store.exportProfile("default", SITE);
+      const exportedState = store.exportState(SITE);
       const injectMarks = (target: {
         prerequisites: {
           completedNodeKeys: string[];
@@ -389,8 +454,8 @@ describe("browser profiles", () => {
             };
           },
         );
-        const parsed = parseBrowserImport(JSON.stringify(cloned));
-        if (parsed.type !== "course-explorer/profile/3")
+        const parsed = parseBrowserImport(JSON.stringify(cloned), SITE);
+        if (parsed.type !== "course-explorer/profile/4")
           throw new Error("Expected a profile file");
         createBrowserStore(localStorage).importProfile(parsed.profile);
       } else {
@@ -408,8 +473,9 @@ describe("browser profiles", () => {
           );
         const parsed = parseBrowserImport(
           JSON.stringify({ ...exportedState, data: JSON.stringify(envelope) }),
+          SITE,
         );
-        if (parsed.type !== "course-explorer/state/3")
+        if (parsed.type !== "course-explorer/state/4")
           throw new Error("Expected a state file");
         createBrowserStore(localStorage).restoreState(parsed.state);
       }
@@ -430,8 +496,15 @@ describe("browser profiles", () => {
       expect(state.prerequisites.excludedCourseIds).toEqual(["canonical-b"]);
       expect(state.prerequisites.rootCourseId).toBe("root-a");
       expect(state.prerequisites.basis).toBe("selected");
+      const unknownHolders =
+        boundary === "profile import" || boundary === "state import";
       expect(state.structure).toEqual(
-        expected.profiles.default.state.structure,
+        unknownHolders
+          ? {
+              ...expected.profiles.default.state.structure,
+              courseHolders: null,
+            }
+          : expected.profiles.default.state.structure,
       );
       expect(state.search.query).toBe("kept");
     },

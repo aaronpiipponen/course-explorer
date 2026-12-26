@@ -456,14 +456,9 @@ def course_nodes(display):
 
 def connector_nodes(display):
     """Return every drawn connector node."""
-    return tuple(node for node in display.nodes if node.kind not in ("course", "module", "ignored"))
+    return tuple(node for node in display.nodes if node.kind not in ("course", "module"))
 
 
 def module_nodes(display):
     """Return every drawn module node."""
     return tuple(node for node in display.nodes if node.kind == "module")
-
-
-def ignored_nodes(display):
-    """Return every drawn ignored annotation."""
-    return tuple(node for node in display.nodes if node.kind == "ignored")

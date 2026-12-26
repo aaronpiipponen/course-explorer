@@ -2,9 +2,10 @@
 
 A reservation is one small strict record in the machine shared directory. It names the instance
 and operation that hold the protected work, and the next reservation attempt reads it to refuse and
-name the holder. A checkout reservation covers one instance's preparation stages, its Working
-dataset operations and an app rebuild, a server reservation covers ingestion and embedding on this
-server, and a worker reservation covers translation and inference on the worker.
+name the holder. A checkout reservation covers one checkout's preparation stages, its Working
+dataset operations and an app rebuild, and its file name carries the checkout key beside the
+instance key. A server reservation covers ingestion and embedding on this server, and a worker
+reservation covers translation and inference on the worker.
 
 The file is the reservation itself, not an audit record. No timestamp, process identity, boot
 identity, lease or history is stored, and nothing expires a reservation.
@@ -12,6 +13,7 @@ identity, lease or history is stored, and nothing expires a reservation.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import sys
 from collections.abc import Iterator, Sequence
@@ -24,6 +26,7 @@ from pydantic import BaseModel, ConfigDict
 from course_explorer.administration import administrative_json, load_private_model
 from course_explorer.config import load_instance_settings, load_shared_storage_settings
 from course_explorer.instance import UNIVERSITIES
+from course_explorer_admin import compose
 
 type LockName = Literal["checkout", "server", "worker"]
 
@@ -41,10 +44,21 @@ class Reservation(BaseModel):
     session_id: str | None = None
 
 
+def checkout_key(instance_key: str) -> str:
+    """Return one checkout-scoped key from the instance key and the Docker host's checkout path.
+
+    The key hashes the Docker host's resolved checkout path, so a host process and the checkout's
+    containers share it.
+    """
+    root = compose.host_checkout_root().resolve()
+    digest = hashlib.sha256(str(root).encode("utf-8")).hexdigest()[:12]
+    return f"{instance_key}-{digest}"
+
+
 def reservation_path(shared_root: Path, name: LockName, *, instance_key: str) -> Path:
     """Return one reservation's path under the machine shared directory."""
     if name == "checkout":
-        return shared_root / "locks" / f"checkout-{instance_key}.lock"
+        return shared_root / "locks" / f"checkout-{checkout_key(instance_key)}.lock"
     if name == "server":
         return shared_root / "locks" / "server.lock"
     return shared_root / "locks" / "worker.lock"

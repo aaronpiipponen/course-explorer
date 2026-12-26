@@ -7,6 +7,7 @@ inputs from validation errors, so an edited definition fails without echoing its
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 from pathlib import Path
@@ -22,6 +23,8 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+
+from course_explorer.file_memo import FileMemo
 
 _FIELD_ID = re.compile(r"[a-z][a-z0-9_]*")
 _SUPPORTED_MIME_TYPES = frozenset({"image/png", "image/jpeg"})
@@ -165,10 +168,25 @@ class FeedbackDefinition(_DefinitionModel):
         return self
 
 
-def load_feedback_definition(root: Path) -> FeedbackDefinition:
-    """Read and validate the definition beneath ``root``, without caching it."""
-    payload = (root / "config/feedback-form.json").read_text(encoding="utf-8")
+def _read_definition(path: Path) -> FeedbackDefinition:
+    """Read and validate one feedback definition file from disk."""
+    payload = path.read_text(encoding="utf-8")
     return FeedbackDefinition.model_validate(json.loads(payload))
+
+
+@functools.cache
+def _definition_memo(path: Path) -> FileMemo[FeedbackDefinition]:
+    """Return the one file memo of one feedback definition file path."""
+    return FileMemo(path, lambda: _read_definition(path))
+
+
+def load_feedback_definition(root: Path) -> FeedbackDefinition:
+    """Read and validate the definition beneath ``root``, reading an edited file again.
+
+    The file is read again when its identity changes, and the frozen models let callers share one
+    parsed definition.
+    """
+    return _definition_memo(root / "config/feedback-form.json").read()
 
 
 __all__ = [

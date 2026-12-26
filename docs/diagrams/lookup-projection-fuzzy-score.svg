@@ -2,10 +2,10 @@
      aria-labelledby="t d" font-family="system-ui, sans-serif">
   <title id="t">Lookup projection and fuzzy score path</title>
   <desc id="d">The supervisor builds one lookup projection and the four worker processes inherit it
-  without a per-worker rebuild. Inside a worker, RapidFuzz whole-title WRatio similarity fills a score array
-  and the native token coverage raises the entries it can lift. The scores are then cut and sorted
-  into the fuzzy results. Exact code and substring matching compare the same projection rows in
-  Python.</desc>
+  without a per-worker rebuild. Inside a worker, whole-name Jaro-Winkler similarity and native token
+  coverage are computed separately, and the stronger score decides membership while the weaker score
+  adds a tie-break share to the combined score. The scores are then cut and sorted into the fuzzy
+  results. Exact code and substring matching compare the same projection rows in Python.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
             markerWidth="8" markerHeight="8" orient="auto-start-reverse">
@@ -32,41 +32,41 @@
 
   <text x="48" y="188" font-size="16" fill="#a3a4b8">Fuzzy score, inside a worker</text>
 
-  <rect x="48" y="204" width="160" height="64" rx="8"
+  <rect x="48" y="252" width="160" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
-  <text x="128" y="230" text-anchor="middle" font-size="16" fill="#ececf2">Query</text>
-  <text x="128" y="252" text-anchor="middle" font-size="14" fill="#a3a4b8">normalized</text>
+  <text x="128" y="278" text-anchor="middle" font-size="16" fill="#ececf2">Query</text>
+  <text x="128" y="300" text-anchor="middle" font-size="14" fill="#a3a4b8">normalized</text>
 
-  <rect x="240" y="204" width="180" height="64" rx="8"
+  <rect x="260" y="204" width="220" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
-  <text x="330" y="230" text-anchor="middle" font-size="16" fill="#ececf2">WRatio</text>
-  <text x="330" y="252" text-anchor="middle" font-size="14" fill="#a3a4b8">whole-title score</text>
+  <text x="370" y="230" text-anchor="middle" font-size="16" fill="#ececf2">Jaro-Winkler</text>
+  <text x="370" y="252" text-anchor="middle" font-size="14" fill="#a3a4b8">whole-name similarity</text>
 
-  <rect x="480" y="204" width="220" height="64" rx="8"
-        fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
-  <text x="590" y="230" text-anchor="middle" font-size="16" fill="#ececf2">Score array</text>
-  <text x="590" y="252" text-anchor="middle" font-size="14" fill="#a3a4b8">0 to 100 per name</text>
-
-  <rect x="732" y="204" width="180" height="64" rx="8"
-        fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
-  <text x="822" y="230" text-anchor="middle" font-size="16" fill="#ececf2">Cut and sort</text>
-  <text x="822" y="252" text-anchor="middle" font-size="14" fill="#a3a4b8">active first</text>
-
-  <rect x="480" y="300" width="220" height="64" rx="8"
+  <rect x="260" y="300" width="220" height="64" rx="8"
         fill="#2e3045" stroke="#a98ae0" stroke-width="1.5"/>
-  <text x="590" y="326" text-anchor="middle" font-size="16" fill="#ececf2">Token coverage</text>
-  <text x="590" y="348" text-anchor="middle" font-size="14" fill="#a3a4b8">native lookup library</text>
+  <text x="370" y="326" text-anchor="middle" font-size="16" fill="#ececf2">Token coverage</text>
+  <text x="370" y="348" text-anchor="middle" font-size="14" fill="#a3a4b8">native lookup library</text>
 
-  <line x1="208" y1="236" x2="232" y2="236" stroke="#a3a4b8"
+  <rect x="532" y="252" width="168" height="64" rx="8"
+        fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="616" y="278" text-anchor="middle" font-size="16" fill="#ececf2">Combine scores</text>
+  <text x="616" y="300" text-anchor="middle" font-size="14" fill="#a3a4b8">tie-break 0.1</text>
+
+  <rect x="752" y="252" width="160" height="64" rx="8"
+        fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="832" y="278" text-anchor="middle" font-size="16" fill="#ececf2">Cut and sort</text>
+  <text x="832" y="300" text-anchor="middle" font-size="14" fill="#a3a4b8">active first</text>
+
+  <polyline points="208,268 224,268 224,236 260,236" fill="none" stroke="#a3a4b8"
+            stroke-width="1.5" marker-end="url(#arrow)"/>
+  <polyline points="208,300 244,300 244,332 260,332" fill="none" stroke="#a3a4b8"
+            stroke-width="1.5" marker-end="url(#arrow)"/>
+  <polyline points="480,236 496,236 496,268 532,268" fill="none" stroke="#a3a4b8"
+            stroke-width="1.5" marker-end="url(#arrow)"/>
+  <polyline points="480,332 516,332 516,300 532,300" fill="none" stroke="#a3a4b8"
+            stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="700" y1="284" x2="752" y2="284" stroke="#a3a4b8"
         stroke-width="1.5" marker-end="url(#arrow)"/>
-  <line x1="420" y1="236" x2="472" y2="236" stroke="#a3a4b8"
-        stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="430" y="228" font-size="14" fill="#a3a4b8">fills</text>
-  <line x1="700" y1="236" x2="724" y2="236" stroke="#a3a4b8"
-        stroke-width="1.5" marker-end="url(#arrow)"/>
-  <line x1="590" y1="300" x2="590" y2="276" stroke="#a3a4b8"
-        stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="602" y="292" font-size="14" fill="#a3a4b8">raises</text>
 
   <text x="48" y="396" font-size="14" fill="#a3a4b8">Exact code and substring compare the same projection rows in Python.</text>
 </svg>

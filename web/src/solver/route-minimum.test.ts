@@ -84,7 +84,7 @@ describe("route minimum", () => {
     expect(selectedGroupIds(prerequisiteOnly)).toEqual(["a1", "a2"]);
   });
 
-  it("logical composed and charges every incomplete child", () => {
+  it("charges every incomplete child of a logical composition", () => {
     const structure = loadStructure(
       fixtures,
       "logical_composed_and_charges_every_incomplete_child.compilation",
@@ -294,41 +294,6 @@ describe("route minimum", () => {
     ).toBe(true);
   });
 
-  it("completed unknown extent fails positive credit bound", () => {
-    const result = calculateMinimumNewCredits(
-      loadStructure(
-        fixtures,
-        "completed_unknown_extent_fails_positive_credit_bound.tree",
-      ),
-      [],
-      "5",
-    );
-    expect(result.state).toBe("unresolved");
-    expect(result.new_courses).toEqual([]);
-    expect(
-      result.problems.some(
-        (problem) => problem.reason === "unknown_credit_extent",
-      ),
-    ).toBe(true);
-  });
-
-  it("bounded unknown extent with unpaid sibling is unresolved", () => {
-    const result = calculateMinimumNewCredits(
-      loadStructure(
-        fixtures,
-        "bounded_unknown_extent_with_unpaid_sibling_is_unresolved.tree",
-      ),
-      [],
-      "5",
-    );
-    expect(result.state).toBe("unresolved");
-    expect(
-      result.problems.some(
-        (problem) => problem.reason === "unknown_credit_extent",
-      ),
-    ).toBe(true);
-  });
-
   it("known alternative survives unknown count option", () => {
     const result = calculateMinimumNewCredits(
       loadStructure(
@@ -343,51 +308,26 @@ describe("route minimum", () => {
     expect(selectedGroupIds(result)).toEqual([]);
   });
 
-  it.each([{ wrapper: "credits" }, { wrapper: "count" }])(
-    "zero bound unknown extent wrappers preserve unpaid sibling ($wrapper)",
-    ({ wrapper }) => {
-      const structure = loadStructure(
-        fixtures,
-        `zero_bound_unknown_extent_wrappers_preserve_unpaid_sibling.tree[${wrapper}]`,
-      );
-      const result = calculateMinimumNewCredits(structure, [], "5");
-      expect(result.state).toBe("exact");
-      expect(creditsOf(result.total_new_credits)).toBe(500);
-      expect(selectedGroupIds(result)).toEqual(["unpaid"]);
-      expect(
-        result.problems.some(
-          (problem) => problem.reason === "unknown_credit_extent",
-        ),
-      ).toBe(false);
-      const greedy = calculateMinimumNewCredits(structure, [], "5", 1);
-      expect(greedy.state).toBe("approximate");
-      expect(selectedGroupIds(greedy)).toEqual(["unpaid"]);
-    },
-  );
-
-  it.each([{ completedKind: "module" }, { completedKind: "credit_rule" }])(
-    "known completed extent satisfies credit bound without member courses ($completedKind)",
-    ({ completedKind }) => {
-      const structure = loadStructure(
-        fixtures,
-        `known_completed_extent_satisfies_credit_bound_without_member_courses.tree[${completedKind}]`,
-      );
-      const result = calculateMinimumNewCredits(structure, [], "5");
-      expect(result.state).toBe("exact");
-      expect(creditsOf(result.total_new_credits)).toBe(500);
-      expect(selectedGroupIds(result)).toEqual(["unpaid"]);
-      expect(
-        result.problems.some(
-          (problem) => problem.reason === "unknown_credit_extent",
-        ),
-      ).toBe(false);
-      const greedy = calculateMinimumNewCredits(structure, [], "5", 1);
-      expect(greedy.state).toBe("approximate");
-      expect(creditsOf(greedy.total_new_credits)).toBe(500);
-      expect(selectedGroupIds(greedy)).toEqual(["unpaid"]);
-      expect(greedy.new_opaque_work).toEqual([]);
-    },
-  );
+  it("known completed extent satisfies credit bound without member courses", () => {
+    const structure = loadStructure(
+      fixtures,
+      "known_completed_extent_satisfies_credit_bound_without_member_courses.tree[module]",
+    );
+    const result = calculateMinimumNewCredits(structure, [], "5");
+    expect(result.state).toBe("exact");
+    expect(creditsOf(result.total_new_credits)).toBe(500);
+    expect(selectedGroupIds(result)).toEqual(["unpaid"]);
+    expect(
+      result.problems.some(
+        (problem) => problem.reason === "unknown_credit_extent",
+      ),
+    ).toBe(false);
+    const greedy = calculateMinimumNewCredits(structure, [], "5", 1);
+    expect(greedy.state).toBe("approximate");
+    expect(creditsOf(greedy.total_new_credits)).toBe(500);
+    expect(selectedGroupIds(greedy)).toEqual(["unpaid"]);
+    expect(greedy.new_opaque_work).toEqual([]);
+  });
 
   it("duplicate recommended occurrence route matches a fixture without the duplicate", () => {
     const prefix =

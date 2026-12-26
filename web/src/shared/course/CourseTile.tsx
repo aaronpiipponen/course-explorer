@@ -7,7 +7,7 @@ import type { CourseSummary } from "../../api/types";
 import { useProfileSelector } from "../../state/useProfileSelector";
 import { useWording } from "../useWording";
 import { CourseMenu } from "./CourseMenu";
-import { courseCredits, courseName } from "./presentation";
+import { creditsText, courseName } from "./presentation";
 import { useCourseMenuTrigger } from "./useCourseMenuTrigger";
 import { useMediaQuery } from "../useMediaQuery";
 import { PHONE_CONTENT_QUERY } from "../viewport";
@@ -99,7 +99,7 @@ export function CourseTile({
         </b>
       </div>
       <div className="tile-facts">
-        <span>{courseCredits(course, language)}</span>
+        <span>{creditsText(course, language)}</span>
         <span
           className={`course-activity ${course.is_active ? "active" : "inactive"}`}
         >

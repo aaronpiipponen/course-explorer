@@ -3,7 +3,7 @@
 ``setup_example`` takes a fresh checkout from absent working files to a site that serves the bundled
 example data without an enrolled dataset. ``setup_real_database`` then creates one named empty
 database, enrolls it as Selected and serves it. ``publish_configured_site`` and
-``unpublish_configured_site`` write or remove the configured instance's site file of the
+``unpublish_configured_site`` write or remove the configured checkout's site file of the
 machine-wide proxy. Every workflow accepts its choices in memory and emits fixed coarse step names
 through the supplied writer. One workflow copy owns absent template materialization, generated
 credentials, the pinned embedding artifact, the container-host preflight, the Compose image builds
@@ -70,6 +70,7 @@ from course_explorer_admin import (
     compose,
     configuration,
     credentials,
+    machine_locks,
     mechanics,
     proxy,
     rebuild,
@@ -441,6 +442,15 @@ def _prepare_feedback_store(*, runner: mechanics.ProcessRunner) -> None:
     if not attachments.is_absolute():
         attachments = administration.repository_root() / attachments
     attachments.mkdir(mode=0o700, parents=True, exist_ok=True)
+    upgrade_feedback_store(runner=runner)
+
+
+def upgrade_feedback_store(*, runner: mechanics.ProcessRunner) -> None:
+    """Apply the feedback application store's migration chain to its head.
+
+    The deploy sequence and the example setup both apply the chain through this owner, so the
+    deployed site's store reaches the head that this checkout's code reads.
+    """
     runner.run(
         (
             sys.executable,
@@ -452,7 +462,7 @@ def _prepare_feedback_store(*, runner: mechanics.ProcessRunner) -> None:
             "head",
         ),
         cwd=administration.repository_root(),
-        timeout=timeout,
+        timeout=load_administrative_dataset_settings().database_operation_timeout_seconds,
     )
 
 
@@ -513,12 +523,12 @@ def prove_shells() -> None:
 
 
 def publish_configured_site(runner: mechanics.ProcessRunner) -> str:
-    """Publish the configured instance's site through the machine-wide proxy.
+    """Publish the configured checkout's site through the machine-wide proxy.
 
     It reads the instance key, the site address, the loopback site target, the optional bind address
     and the shared directory through their owning loaders, refuses an address the proxy cannot
-    serve, writes the site file, starts the project when it is absent and reloads it. It returns the
-    configured site address.
+    serve, writes the checkout's site file, starts the project when it is absent and reloads it. It
+    returns the configured site address.
     """
     web = load_web_settings()
     shared = load_shared_storage_settings()
@@ -528,7 +538,7 @@ def publish_configured_site(runner: mechanics.ProcessRunner) -> str:
         runner,
         checkout_root=administration.repository_root(),
         shared_root=shared.shared_root,
-        instance_key=instance.instance_key,
+        site_key=machine_locks.checkout_key(instance.instance_key),
         site_address=web.web_app_url,
         host=web.web_host,
         port=web.web_port,
@@ -538,10 +548,10 @@ def publish_configured_site(runner: mechanics.ProcessRunner) -> str:
 
 
 def unpublish_configured_site(runner: mechanics.ProcessRunner) -> str:
-    """Remove the configured instance's site through the machine-wide proxy.
+    """Remove the configured checkout's site through the machine-wide proxy.
 
     It reads the instance key and the shared directory through their owning loaders, removes only
-    that instance's site file and reloads a running project. It returns the configured site address.
+    that checkout's site file and reloads a running project. It returns the configured site address.
     """
     web = load_web_settings()
     shared = load_shared_storage_settings()
@@ -549,7 +559,7 @@ def unpublish_configured_site(runner: mechanics.ProcessRunner) -> str:
     proxy.unpublish(
         runner,
         shared_root=shared.shared_root,
-        instance_key=instance.instance_key,
+        site_key=machine_locks.checkout_key(instance.instance_key),
     )
     return web.web_app_url
 
@@ -859,7 +869,7 @@ def setup_real_database(
     return SelfHostReport(app_url=web.web_app_url, dataset_id=receipt.dataset_id)
 
 
-def _publication_configured(root: Path) -> bool:
+def publication_configured(root: Path) -> bool:
     """Report whether this checkout holds a feedback token beyond the example placeholder."""
     token = file_configuration.read_local_configuration(root).get("FEEDBACK_GITHUB_TOKEN")
     placeholder = file_configuration.parse_local_configuration(
@@ -877,7 +887,7 @@ def up_configured_stack(*, runner: mechanics.ProcessRunner, write: Callable[[str
     database operation timeout.
     """
     root = administration.repository_root()
-    services = ["db", "embedding", *site_services(sender=_publication_configured(root))]
+    services = ["db", "embedding", *site_services(sender=publication_configured(root))]
     write(f"start {', '.join(services)}")
     runner.run_interactive(
         (*mechanics.compose_prefix(interpreter=True), "build", *services),
@@ -911,4 +921,5 @@ __all__ = [
     "site_services",
     "unpublish_configured_site",
     "up_configured_stack",
+    "upgrade_feedback_store",
 ]

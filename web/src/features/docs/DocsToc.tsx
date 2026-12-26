@@ -1,7 +1,12 @@
 /** Generated-heading on-page navigation with scroll observation. */
 import { useEffect, useState } from "react";
+import { docsAddress } from "../../../tools/wiki/address.mjs";
 import { DOCS_PAGES, type DocsPageId } from "./registry";
 
+/**
+ * Render the on-page heading navigation of one documentation page and highlight the heading in
+ * view.
+ */
 export function DocsToc({ pageId }: { pageId: DocsPageId | null }) {
   const headings = pageId ? DOCS_PAGES[pageId].headings : [];
   const [active, setActive] = useState<string | null>(null);
@@ -31,7 +36,7 @@ export function DocsToc({ pageId }: { pageId: DocsPageId | null }) {
               <a
                 key={id}
                 className={active === id ? "on" : ""}
-                href={`/docs#${pageId}/${id}`}
+                href={docsAddress(pageId, id)}
               >
                 {title}
               </a>

@@ -1,14 +1,16 @@
 # Serving request cost and admission curves
 
-This report prices each endpoint before and after the CPU port and fits the two-segment admission curves that make a recommendation or next-course request heavy at one core-second.
+This log prices each endpoint before and after the CPU port and fits the two-segment admission curves that make a recommendation or next-course request heavy at one core-second.
 
-**Evidence status:** Comparative. **Run dates:** 30 October 2026.
+**Development log.** Runs of 30 October 2026. The curves describe one 500-course pool on one dataset snapshot and one server.
+
+**Outcome:** adopted. Every one of the 101 matched rows was cheaper on the product tree except the study read that names an explicit version, and the four heavy bases selected were 92, 59, 317 and 121. The recommendation-inactive class failed its acceptance rule by one basis, and the recommendation curves and heavy bases were refitted after these runs.
 
 ## The question
 
-[Admission control](/docs/backend/interfaces/admission-control.md) prices each heavy API read in core-seconds and charges that estimate against a cookie's heavy budget before the read takes a global slot. A recommendation or next-course read is priced by a configured two-segment curve, a search that includes inactive courses by a fixed charge, and a prerequisite graph by the elapsed time recorded for an earlier build of the same request field.
+[Admission control](/docs/backend/interfaces/admission-control.md) prices each heavy API read in core-seconds and charges that estimate against a cookie's heavy budget before the read takes a global slot. A recommendation or next-course read is priced by a configured two-segment curve. A search that includes inactive courses is priced by a fixed charge. A prerequisite graph is priced by the elapsed time recorded for an earlier build of the same request field.
 
-A price that is too low admits work the server cannot carry, and a price that is too high refuses work it could serve. Two questions follow. First, what does each endpoint cost on the product tree against the tree before the CPU port, at equal output? Second, which curve prices the recommendation and next-course classes so that a request becomes heavy at about one core-second, and does that curve agree with the measured means around that point?
+A price that is too low admits work the server cannot carry. A price that is too high refuses work it could serve. Two questions follow. First, what does each endpoint cost on the product tree against the tree before the CPU port, at equal output? Second, which curve prices the recommendation and next-course classes so that a request becomes heavy at about one core-second, and does that curve agree with the measured means around that point?
 
 The CPU port moved the fuzzy-name score, the recommendation scorer and the prerequisite compiler and drawing projection into three native libraries that Python loads, as [Native libraries](/docs/architecture/native-libraries.md) describes. The pre-port tree runs the same work in Python. A core-second is one second of CPU on one core, summed over the web, database and embedding cgroups.
 
@@ -18,9 +20,13 @@ The CPU port moved the fuzzy-name score, the recommendation scorer and the prere
 
 Both sides served one disposable copy of [the catalogue the experiments read](/docs/experiments/README.md#the-catalogue-the-experiments-read), 11,086 courses, from four worker processes, with one isolated embedding service. The product copy built its native libraries inside the copy. The pre-port copy is pure Python. The runs used a four-core aarch64 server, the serving specification recorded under [the experiments hardware](/docs/experiments/README.md#the-hardware).
 
-The measured window reads the CPU counters of the web cgroup, which holds the supervisor, front router and four workers, and of the database and embedding container cgroups. Client decompression and JSON validation run after it. Each cached case measured three genuine cache misses on distinct request bodies of the same shape on each side. Each recommendation or next-course miss loads its own prerequisite closure and report work. [Serving load measurement method](/docs/experiments/runtime-storage-and-serving/serving-load-method.md) states the warm-up and distinct-miss protocol, the cache-event check and the counter sampler that the matrix shares.
+The measured window reads the CPU counters of the web cgroup, which holds the supervisor, front router and four workers, and of the database and embedding container cgroups. Client decompression and JSON validation run after it. Each cached case measured three genuine cache misses on distinct request bodies of the same shape on each side.
 
-The matrix holds 101 matched rows. The recommendation and next-course bases come from the 500-course pool that the capacity workload uses, chosen by the lowest SHA-256 of `<seed>:<group_id>` with seed 20261030. Those rows carry inference enabled, which is the shape the capacity workload sends. Each search label measured the same three distinct query texts on both sides, so its mean and range span query difficulty as well as runtime. The capacity results measured on the same pool are in [Serving capacity](/docs/experiments/runtime-storage-and-serving/serving-capacity.md).
+Each recommendation or next-course miss in the measured matrix loaded its own prerequisite closure and report work. [Serving load measurement method](/docs/experiments/runtime-storage-and-serving/serving-load-method.md) states the warm-up and distinct-miss protocol, the cache-event check and the counter sampler that the matrix shares.
+
+The matrix holds 101 matched rows. The recommendation and next-course bases come from the 500-course pool that the capacity workload uses, chosen by the lowest SHA-256 of `<seed>:<group_id>` with seed 20261030. Those rows carry inference enabled, which is the shape the capacity workload sends.
+
+Each search label measured the same three distinct query texts on both sides, so its mean and range span query difficulty as well as runtime. The capacity results measured on the same pool are in [Serving capacity](/docs/experiments/runtime-storage-and-serving/serving-capacity.md).
 
 Every value in the endpoint table is a mean over its three samples with the minimum and maximum in parentheses, and every change is the recorded percentage between the two means. An overlapping range is stated as an overlap, and no difference is called noise without a matched measurement. The [serving load measurement method](/docs/experiments/runtime-storage-and-serving/serving-load-method.md) also states what the serving measurements do not establish.
 
@@ -28,9 +34,11 @@ Every value in the endpoint table is a mean over its three samples with the mini
 
 The 115 measured cases produced 106 fit inputs: 94 recommendation and next-course rows, 10 graph rows and two inactive-search rows. The four curves use only the 64 inference-enabled recommendation and next-course rows. The other 30 rows in those classes are official-only measurements and do not enter the curves. Each curve point is a mean over 10 genuine distinct misses, and every measured basis carries equal weight.
 
-The origin basis is fixed at basis 3 for all four classes. The knee is searched over every integer from the smallest to the largest measured basis. For each knee the fit solves eight coefficient subsets built from a base, a head and a tail term, rejects a subset with a negative coefficient, and selects the feasible subset with the smallest squared residual.
+The origin basis is fixed at basis 3 for all four classes. The knee is searched over every integer from the smallest to the largest measured basis. For each knee the fit solves eight coefficient subsets built from a base, a head and a tail term. It rejects a subset with a negative coefficient, and selects the feasible subset with the smallest squared residual.
 
-A candidate curve is accepted only when both conditions hold. Its applied rounded value at each measured basis around the 1.0-second crossing, and one measured basis on each side, lies inside that point's minimum-to-maximum range. Its cutoff falls between the last measured mean below 1.0 and the first measured mean at or above 1.0. A class with no accepted candidate reports its smallest-residual candidate with acceptance marked as failed.
+A candidate curve is accepted only when both conditions hold. Its applied rounded value at each measured basis around the 1.0-second crossing, and one measured basis on each side, lies inside that point's minimum-to-maximum range. Its cutoff falls between the last measured mean below 1.0 and the first measured mean at or above 1.0.
+
+A class with no accepted candidate reports its smallest-residual candidate with acceptance marked as failed.
 
 The crossing and the near-point predictions are computed from the rounded configuration values the router reads, not from the fitted coefficients. A cutoff therefore always matches the curve that is charged.
 
@@ -72,13 +80,15 @@ The recommendation and next-course rows are the inference-enabled forms that the
 | Catalogue identity | 0.0219 (0.0205 to 0.0232) | 0.0195 (0.0184 to 0.0213) | -11.0% |
 | Catalogue, gzip | 0.1198 (0.1185 to 0.1219) | 0.0055 (0.0045 to 0.0069) | -95.4% |
 
-Every one of the 101 matched rows is cheaper on the product tree except the study read that names an explicit version. It measured 0.0264 core-seconds against 0.0260, 1.6 percent higher, with a product range of 0.0230 to 0.0326 and a pre-port range of 0.0241 to 0.0277. The ranges overlap and the product median is lower, 0.02347 against 0.02605 core-seconds, on an endpoint of about 26 milliseconds. The matched mean reads higher and is reported as measured.
+Every one of the 101 matched rows is cheaper on the product tree except the study read that names an explicit version. It measured 0.0264 core-seconds against 0.0260, 1.6 percent higher, with a product range of 0.0230 to 0.0326 and a pre-port range of 0.0241 to 0.0277.
+
+The ranges overlap and the product median is lower, 0.02347 against 0.02605 core-seconds, on an endpoint of about 26 milliseconds. The matched mean reads higher and is reported as measured.
 
 The chart shows eight representative shapes. Each pair is the pre-port mean and the product mean of the same shape.
 
 ![Core-seconds per request for eight representative endpoints before the CPU port and on the product. Every product bar is lower, the product bars span 0.2029 to 0.9296 core-seconds, and the widest gap is the basis-60 inactive recommendation at 6.4053 core-seconds before the port and 0.9296 after it.](/docs/charts/serving-endpoint-cost-pre-post.svg)
 
-The comparison is a cost comparison at equal output. The search and next-course response bodies matched byte for byte. Six recommendation rows differed only at the stored-neighbour tie break, and every course common to both sides agreed within 1.28e-13.
+The comparison is a cost comparison at equal output. The search and next-course response bodies matched byte for byte. On the measured build, six recommendation rows differed only at the stored-neighbor tie break, and every course common to both sides agreed within 1.28e-13.
 
 ## The admission curve form
 
@@ -102,7 +112,7 @@ The basis is the number of distinct nonblank identifiers in the basis the read u
 | Next courses, active only | 230 | 0.10883 | 0.00358 | 0.92217 | 0.0009 | 0.0035 | 0.0153 | 317 | passes |
 | Next courses, inactive courses | 398 | 0.05998 | 0.00803 | 3.23171 | 0.00061 | 0.3979 | 0.1530 | 121 | passes |
 
-Three classes pass the acceptance rule. The recommendation-inactive class fails by one basis, and its smallest-residual curve is applied as the best consistent description of the measurements.
+Three classes pass the acceptance rule. The recommendation-inactive class fails by one basis, and its smallest-residual curve was applied as the best consistent description of the measurements.
 
 The measured means around each crossing are the values the acceptance rule reads. Each is a mean over 10 genuine distinct misses of the same request shape.
 
@@ -125,9 +135,15 @@ The measured means around each crossing are the values the acceptance rule reads
 | | 130 | 1.05317 | 0.33907 to 2.42704 |
 | | 140 | 1.30522 | 0.37396 to 2.48212 |
 
-The recommendation-inactive means are monotone around the crossing, and the class fails acceptance. Every free-knee candidate crosses at basis 59 or earlier, below the measured basis-60 mean of 0.98485, and no candidate crosses between the basis-60 and basis-70 means. The smallest-residual curve has its knee at basis 244 and crosses at basis 59. Its predictions at bases 50, 60, 70 and 80 are 0.86739, 1.02989, 1.19239 and 1.35489, all inside the measured ranges. The basis-60 mean is 0.98485, within 1.5 percent of 1.0 core-second, inside a 0.39965 to 2.01436 range, so the basis-59 crossing is the best consistent description of these numbers, and the curve and the cutoff agree.
+The recommendation-inactive means are monotone around the crossing, and the class fails acceptance. Every free-knee candidate crosses at basis 59 or earlier, below the measured basis-60 mean of 0.98485, and no candidate crosses between the basis-60 and basis-70 means.
 
-The applied values are in `config/admission.toml`. The recommendation rows set the `ADMISSION_RECOMMENDATION_ACTIVE_*` and `ADMISSION_RECOMMENDATION_INACTIVE_*` keys, and the next-course rows set the matching `ADMISSION_NEXT_COURSES_*` keys.
+The smallest-residual curve has its knee at basis 244 and crosses at basis 59. Its predictions at bases 50, 60, 70 and 80 are 0.86739, 1.02989, 1.19239 and 1.35489, all inside the measured ranges.
+
+The basis-60 mean is 0.98485, within 1.5 percent of 1.0 core-second, inside a 0.39965 to 2.01436 range. The basis-59 crossing is therefore the best consistent description of these numbers, and the curve and the cutoff agree.
+
+The values selected on 30 October 2026 were written to `config/admission.toml`. The recommendation rows set the `ADMISSION_RECOMMENDATION_ACTIVE_*` and `ADMISSION_RECOMMENDATION_INACTIVE_*` keys, and the next-course rows set the matching `ADMISSION_NEXT_COURSES_*` keys. The table gives those selected values.
+
+The recommendation curves and heavy bases were refitted after these runs, and [Admission policy arithmetic](/docs/backend/interfaces/admission-policy.md#the-cost-curves) states the product's values.
 
 | Class | Knee basis | Origin cost | Slope | Tail cost | Tail slope | Heavy basis |
 |---|---:|---:|---:|---:|---:|---:|
@@ -136,43 +152,61 @@ The applied values are in `config/admission.toml`. The recommendation rows set t
 | Next courses, active only | 230 | 0.10883 | 0.00358 | 0.92217 | 0.0009 | 317 |
 | Next courses, inactive courses | 398 | 0.05998 | 0.00803 | 3.23171 | 0.00061 | 121 |
 
-The two curves share one origin basis each, `ADMISSION_RECOMMENDATION_ORIGIN_BASIS` and `ADMISSION_NEXT_COURSES_ORIGIN_BASIS`, both set to 3. The values outside the four curves are the inactive-search charge `ADMISSION_SEARCH_INACTIVE_COST_CORE_SECONDS` at 0.22689 core-seconds, the mean of the inactive title mean 0.22884 and the inactive code mean 0.22495, each over three samples, and the graph cutoff `ADMISSION_GRAPH_HEAVY_SECONDS` at 1.0 second.
+The two curves share one origin basis each, `ADMISSION_RECOMMENDATION_ORIGIN_BASIS` and `ADMISSION_NEXT_COURSES_ORIGIN_BASIS`, both set to 3. The values outside the four curves are the inactive-search charge `ADMISSION_SEARCH_INACTIVE_COST_CORE_SECONDS` at 0.22689 core-seconds and the graph cutoff `ADMISSION_GRAPH_HEAVY_SECONDS` at 1.0 second.
+
+The inactive-search charge is the mean of the inactive title mean 0.22884 and the inactive code mean 0.22495, each over three samples.
 
 No measured graph reaches the graph cutoff. The largest graph, the inferred target with 1,363 drawing elements, recorded 0.2233 elapsed seconds in the three-miss matrix and 0.2282 in the ten-miss matrix.
 
-The applied curve reaches 1.0 core-second at the heavy basis of each class, and the basis below it lies under 1.0. The active recommendation reads 0.99372 at basis 91 and 1.00180 at basis 92, the inactive recommendation 0.99738 at basis 58 and 1.01363 at basis 59, the active next courses 0.99957 at basis 316 and 1.00047 at basis 317, and the inactive next courses 0.99949 at basis 120 and 1.00752 at basis 121.
+The curve selected on 30 October 2026 reached 1.0 core-second at the heavy basis of each class, and the basis below it lay under 1.0. The active recommendation read 0.99372 at basis 91 and 1.00180 at basis 92. The inactive recommendation read 0.99738 at basis 58 and 1.01363 at basis 59. The active next courses read 0.99957 at basis 316 and 1.00047 at basis 317, and the inactive next courses read 0.99949 at basis 120 and 1.00752 at basis 121.
 
 ## Failed approaches
 
 ### One report miss per basis
 
-The first fit sampled one report miss for each class, scope, inference setting and basis. Each point was therefore one course set, and its minimum, maximum and mean were the same number, so the equal weight per basis mean that the rule requires was not met.
+The first fit sampled one report miss for each class, scope, inference setting and basis. Each point was therefore one course set. Its minimum, maximum and mean were the same number, so the equal weight per basis mean that the rule requires was not met.
 
-The recommendation-inactive class carried a squared residual of 3.8534 and an RMSE of 0.5667, and its fitted crossing was basis 33. Its measured points were not monotone in basis size, because each basis is a different course set whose report miss loads a different prerequisite closure. Basis 150 read 4.0204 core-seconds and basis 200 read 2.6237. The next-course inactive point at basis 60 read 1.3191 core-seconds. The four cutoffs from that fit were 87, 33, 374 and 138.
+The recommendation-inactive class carried a squared residual of 3.8534 and an RMSE of 0.5667, and its fitted crossing was basis 33. Its measured points were not monotone in basis size, because each basis is a different course set whose report miss loaded a different prerequisite closure.
 
-The fit followed the set-to-set variation rather than the cost of a larger basis. Its recommendation-inactive crossing at basis 33 contradicted the measured basis-40, basis-50 and basis-60 means, which all lay below 1.0 core-second, and the applied cutoff would have charged a read heavy well before the measured cost reached the line.
+Basis 150 read 4.0204 core-seconds and basis 200 read 2.6237. The next-course inactive point at basis 60 read 1.3191 core-seconds. The four cutoffs from that fit were 87, 33, 374 and 138.
+
+The fit followed the set-to-set variation rather than the cost of a larger basis. Its recommendation-inactive crossing at basis 33 contradicted the measured basis-40, basis-50 and basis-60 means, which all lay below 1.0 core-second. The applied cutoff would have charged a read heavy well before the measured cost reached the line.
 
 ### A fixed knee with three misses
 
-The next fit measured three genuine distinct misses per point and held the knee at the configured basis, 20 for the recommendation curves and 25 for the next-course curves. The recommendation-inactive class then carried a squared residual of 1.1871, an RMSE of 0.3145 and a crossing at basis 50. Its measured basis-50 mean was 0.8120 with a 0.7622 to 0.8767 range, its basis-60 mean 0.9296 with a 0.7689 to 1.0464 range, and the smallest measured mean at or above 1.0 was basis 100 at 1.3919.
+The next fit measured three genuine distinct misses per point and held the knee at the configured basis, 20 for the recommendation curves and 25 for the next-course curves. The recommendation-inactive class then carried a squared residual of 1.1871, an RMSE of 0.3145 and a crossing at basis 50.
 
-A probe of the knee did not remove the disagreement. Knees of 20, 30, 40, 50 and 60 gave squared residuals of 1.1871, 1.1557, 1.1500, 1.1267 and 1.0801 and crossings at 50, 48, 47, 47 and 49. The residual fell by less than 10 percent, so the configured knee was kept, and the crossing lay below bases whose measured means were under 1.0. The same probe on the next-course inactive class moved its residual from 0.6907 at knee 25 to 0.6696, 0.6428 and 0.5920 at knees 40, 50 and 60, with crossings at 121, 117, 114 and 108.
+Its measured basis-50 mean was 0.8120 with a 0.7622 to 0.8767 range, and its basis-60 mean 0.9296 with a 0.7689 to 1.0464 range. The smallest measured mean at or above 1.0 was basis 100 at 1.3919.
+
+A probe of the knee did not remove the disagreement. Knees of 20, 30, 40, 50 and 60 gave squared residuals of 1.1871, 1.1557, 1.1500, 1.1267 and 1.0801 and crossings at 50, 48, 47, 47 and 49. The residual fell by less than 10 percent, so the configured knee was kept, and the crossing lay below bases whose measured means were under 1.0.
+
+The same probe on the next-course inactive class moved its residual from 0.6907 at knee 25 to 0.6696, 0.6428 and 0.5920 at knees 40, 50 and 60, with crossings at 121, 117, 114 and 108.
 
 A fixed knee is a shape assumption, and the measured recommendation-inactive curve bends later and more steeply than a knee at basis 20 allows. A knee key for each route could not express the two scopes of one curve separately, so the four per-scope knee keys replaced the two route keys.
 
 ### A free knee with three misses
 
-The third fit searched the knee for each class and measured three genuine distinct misses per point. Both inactive classes failed acceptance. The recommendation-inactive candidate took its knee at basis 250, crossed at basis 60 and left a squared residual of 0.2301, and its prediction at basis 70, 1.17367, fell outside the measured 0.75906 to 1.03602 range. The next-course inactive candidate took its knee at basis 250, crossed at basis 111 and left a squared residual of 0.31269, below the measured basis-130 mean of 0.88229. The two active classes passed, with the recommendation knee at basis 28 and crossing at 88, and the next-course knee at basis 236 and crossing at 323.
+The third fit searched the knee for each class and measured three genuine distinct misses per point. Both inactive classes failed acceptance.
+
+The recommendation-inactive candidate took its knee at basis 250, crossed at basis 60 and left a squared residual of 0.2301. Its prediction at basis 70, 1.17367, fell outside the measured 0.75906 to 1.03602 range.
+
+The next-course inactive candidate took its knee at basis 250, crossed at basis 111 and left a squared residual of 0.31269, below the measured basis-130 mean of 0.88229. The two active classes passed: the recommendation knee was at basis 28 with a crossing at 88, and the next-course knee at basis 236 with a crossing at 323.
 
 With three samples the minimum-to-maximum ranges were wide and the means were not monotone, so no single-knee curve of this form sat inside the measured ranges near the crossing for either inactive class. With 10 misses per point the next-course inactive class passed, with its crossing at basis 121 between the basis-120 mean 0.99519 and the basis-130 mean 1.05317. The recommendation-inactive class failed, by one basis.
 
 ## Interpretation
 
-The curves describe the cost of a basis size over heterogeneous course sets, not the cost of one fixed set. The same basis size is a different set of courses in each sample, and a report miss loads a different prerequisite closure, so the next-course inactive range at basis 120 spans 0.34667 to 2.37113 around a mean of 0.99519.
+The curves describe the cost of a basis size over heterogeneous course sets, not the cost of one fixed set. The same basis size is a different set of courses in each sample, and a report miss loaded a different prerequisite closure. So the next-course inactive range at basis 120 spans 0.34667 to 2.37113 around a mean of 0.99519.
 
-The recommendation-inactive cutoff errs toward the heavy class. The applied curve reaches 1.0 at basis 59 while the measured basis-60 mean is 0.98485, so a read of 59 or 60 courses is charged heavy slightly before the measured mean reaches the line. For admission, charging slightly early is the safer direction, because the opposite direction would admit a read above the line as light.
+The recommendation-inactive cutoff erred toward the heavy class under the selected curve. The selected curve reached 1.0 at basis 59 while the measured basis-60 mean is 0.98485. A read of 59 or 60 courses was therefore charged heavy slightly before the measured mean reaches the line.
+
+For admission, charging slightly early is the safer direction, because the opposite direction would admit a read above the line as light.
 
 The cutoffs for the three accepted classes sit between measured means that bracket 1.0, so they match the measured crossing within one measured basis.
+
+## Load result beside the baseline
+
+On [Serving capacity with module reads](/docs/experiments/runtime-storage-and-serving/serving-capacity-with-module-reads.md) under workload version 4, refusals appeared only at 1,500 users. In the measured window at 1,500 users, `light_only` refused `prerequisites` 1,598 and `recommendations` 2. `mixed` refused `prerequisites` 1,401, `recommendations` 2, `search_code` 60 and `search_title` 71. Busy cores were 3.45 of four in `light_only` and 3.46 in `mixed`. No admission value was changed.
 
 ## Limitations
 
@@ -186,7 +220,7 @@ The graph cutoff is untested by these runs. The largest measured graph elapsed i
 
 ## Baselines
 
-A follow-up compares against the applied curves and heavy bases in the table above, the four cutoffs 92, 59, 317 and 121, the inactive-search charge 0.22689 core-seconds and the graph cutoff 1.0 second. The product means at basis 60 are 0.8154 core-seconds for the active recommendation, 0.9296 for the inactive recommendation, 0.2522 for the active next courses and 0.6299 for the inactive next courses. The largest measured graph elapsed is 0.2233 seconds in the three-miss matrix and 0.2282 in the ten-miss matrix.
+A follow-up compares against the selected curves and heavy bases in the table above, the four cutoffs 92, 59, 317 and 121, the inactive-search charge 0.22689 core-seconds and the graph cutoff 1.0 second. The product means at basis 60 are 0.8154 core-seconds for the active recommendation, 0.9296 for the inactive recommendation, 0.2522 for the active next courses and 0.6299 for the inactive next courses. The largest measured graph elapsed is 0.2233 seconds in the three-miss matrix and 0.2282 in the ten-miss matrix.
 
 ## Open questions
 
@@ -194,3 +228,4 @@ A follow-up compares against the applied curves and heavy bases in the table abo
 - Untested: whether measured bases between 400 and 499, or more bases above 250, would move the inactive knees at 244 and 398 and the cutoffs they set.
 - Untested: whether a graph larger than 1,363 drawing elements reaches the 1.0-second cutoff, since no measured graph triggered the graph heavy class.
 - Untested: whether charging measured elapsed seconds instead of curve core-seconds for recommendation and next-course reads would change which reads are refused, because the matrix measured CPU and not queueing.
+- Untested: whether always-light admission suits module search, recommended modules and the module course list, and whether the next-course curves and heavy bases price prerequisites covered well. In the version 4 ladder those four routes recorded no refusals at 1,500 users, and no admission value changed.

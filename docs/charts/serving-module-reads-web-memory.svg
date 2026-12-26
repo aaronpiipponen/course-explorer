@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 518" role="img"
+     aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">Current web memory at shared levels</title>
+  <desc id="d">Current web cgroup memory in GB at levels from 10 to 750 users for this run and the October post-port run, in both profiles, with virtual users on a log scale. This run reaches 1.60 GB in light-only and 1.80 GB in mixed at 750, while October's mixed curve is 4.29 GB at both 500 and 750 users.</desc>
+  <rect width="960" height="518" rx="12" fill="#232434"/>
+  <line x1="48" y1="40" x2="88" y2="40" stroke="#c4a0ff" stroke-width="2"/>
+  <circle cx="68" cy="40" r="4" fill="#c4a0ff"/>
+  <text x="96" y="45" font-size="14" fill="#a3a4b8">This run, light only</text>
+  <line x1="288" y1="40" x2="328" y2="40" stroke="#35d9f1" stroke-width="2" stroke-dasharray="5 4"/>
+  <path d="M304 36 L312 36 L312 44 L304 44 z" fill="#35d9f1"/>
+  <text x="336" y="45" font-size="14" fill="#a3a4b8">This run, mixed</text>
+  <line x1="486" y1="40" x2="526" y2="40" stroke="#ffb454" stroke-width="2" stroke-dasharray="2 4"/>
+  <path d="M506 35 L511 44 L501 44 z" fill="#ffb454"/>
+  <text x="534" y="45" font-size="14" fill="#a3a4b8">October, light only</text>
+  <line x1="717.6" y1="40" x2="757.6" y2="40" stroke="#a7e36b" stroke-width="2" stroke-dasharray="10 4"/>
+  <path d="M737.6 35 L742.6 40 L737.6 45 L732.6 40 z" fill="#a7e36b"/>
+  <text x="765.6" y="45" font-size="14" fill="#a3a4b8">October, mixed</text>
+  <line x1="96.4" y1="440" x2="896" y2="440" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="84.4" y="445" text-anchor="end" font-size="14" fill="#a3a4b8">0</text>
+  <line x1="96.4" y1="368" x2="896" y2="368" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="84.4" y="373" text-anchor="end" font-size="14" fill="#a3a4b8">1</text>
+  <line x1="96.4" y1="296" x2="896" y2="296" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="84.4" y="301" text-anchor="end" font-size="14" fill="#a3a4b8">2</text>
+  <line x1="96.4" y1="224" x2="896" y2="224" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="84.4" y="229" text-anchor="end" font-size="14" fill="#a3a4b8">3</text>
+  <line x1="96.4" y1="152" x2="896" y2="152" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="84.4" y="157" text-anchor="end" font-size="14" fill="#a3a4b8">4</text>
+  <line x1="96.4" y1="80" x2="896" y2="80" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="84.4" y="85" text-anchor="end" font-size="14" fill="#a3a4b8">5</text>
+  <line x1="96.4" y1="440" x2="96.4" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="96.4" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">10</text>
+  <line x1="224.8" y1="440" x2="224.8" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="224.8" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">20</text>
+  <line x1="353.1" y1="440" x2="353.1" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="353.1" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">40</text>
+  <line x1="428.2" y1="440" x2="428.2" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="428.2" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">60</text>
+  <line x1="481.5" y1="440" x2="481.5" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="481.5" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">80</text>
+  <line x1="522.8" y1="440" x2="522.8" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="522.8" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">100</text>
+  <line x1="597.9" y1="440" x2="597.9" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="597.9" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">150</text>
+  <line x1="651.2" y1="440" x2="651.2" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="651.2" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">200</text>
+  <line x1="692.5" y1="440" x2="692.5" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="692.5" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">250</text>
+  <line x1="726.3" y1="440" x2="726.3" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="726.3" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">300</text>
+  <line x1="779.6" y1="440" x2="779.6" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="779.6" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">400</text>
+  <line x1="820.9" y1="440" x2="820.9" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="820.9" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">500</text>
+  <line x1="896" y1="440" x2="896" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="896" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">750</text>
+  <polyline points="96.4,384.6 224.8,374.5 353.1,368.7 428.2,362.2 481.5,357.2 522.8,355 597.9,347.1 651.2,344.2 692.5,336.3 726.3,334.9 779.6,330.6 820.9,327.7 896,324.8" fill="none" stroke="#c4a0ff" stroke-width="2"/>
+  <circle cx="96.4" cy="384.6" r="4" fill="#c4a0ff"/>
+  <circle cx="224.8" cy="374.5" r="4" fill="#c4a0ff"/>
+  <circle cx="353.1" cy="368.7" r="4" fill="#c4a0ff"/>
+  <circle cx="428.2" cy="362.2" r="4" fill="#c4a0ff"/>
+  <circle cx="481.5" cy="357.2" r="4" fill="#c4a0ff"/>
+  <circle cx="522.8" cy="355" r="4" fill="#c4a0ff"/>
+  <circle cx="597.9" cy="347.1" r="4" fill="#c4a0ff"/>
+  <circle cx="651.2" cy="344.2" r="4" fill="#c4a0ff"/>
+  <circle cx="692.5" cy="336.3" r="4" fill="#c4a0ff"/>
+  <circle cx="726.3" cy="334.9" r="4" fill="#c4a0ff"/>
+  <circle cx="779.6" cy="330.6" r="4" fill="#c4a0ff"/>
+  <circle cx="820.9" cy="327.7" r="4" fill="#c4a0ff"/>
+  <circle cx="896" cy="324.8" r="4" fill="#c4a0ff"/>
+  <polyline points="96.4,383.8 224.8,372.3 353.1,365.8 428.2,355.8 481.5,353.6 522.8,348.6 597.9,337 651.2,331.3 692.5,324.1 726.3,321.2 779.6,319 820.9,316.9 896,310.4" fill="none" stroke="#35d9f1" stroke-width="2" stroke-dasharray="5 4"/>
+  <path d="M92.4 379.8 L100.4 379.8 L100.4 387.8 L92.4 387.8 z" fill="#35d9f1"/>
+  <path d="M220.8 368.3 L228.8 368.3 L228.8 376.3 L220.8 376.3 z" fill="#35d9f1"/>
+  <path d="M349.1 361.8 L357.1 361.8 L357.1 369.8 L349.1 369.8 z" fill="#35d9f1"/>
+  <path d="M424.2 351.8 L432.2 351.8 L432.2 359.8 L424.2 359.8 z" fill="#35d9f1"/>
+  <path d="M477.5 349.6 L485.5 349.6 L485.5 357.6 L477.5 357.6 z" fill="#35d9f1"/>
+  <path d="M518.8 344.6 L526.8 344.6 L526.8 352.6 L518.8 352.6 z" fill="#35d9f1"/>
+  <path d="M593.9 333 L601.9 333 L601.9 341 L593.9 341 z" fill="#35d9f1"/>
+  <path d="M647.2 327.3 L655.2 327.3 L655.2 335.3 L647.2 335.3 z" fill="#35d9f1"/>
+  <path d="M688.5 320.1 L696.5 320.1 L696.5 328.1 L688.5 328.1 z" fill="#35d9f1"/>
+  <path d="M722.3 317.2 L730.3 317.2 L730.3 325.2 L722.3 325.2 z" fill="#35d9f1"/>
+  <path d="M775.6 315 L783.6 315 L783.6 323 L775.6 323 z" fill="#35d9f1"/>
+  <path d="M816.9 312.9 L824.9 312.9 L824.9 320.9 L816.9 320.9 z" fill="#35d9f1"/>
+  <path d="M892 306.4 L900 306.4 L900 314.4 L892 314.4 z" fill="#35d9f1"/>
+  <polyline points="96.4,391 224.8,386 353.1,376.6 428.2,368.7 481.5,360.1 522.8,350 597.9,334.2 651.2,321.9 692.5,311.8 726.3,295.3 779.6,280.9 820.9,261.4 896,238.4" fill="none" stroke="#ffb454" stroke-width="2" stroke-dasharray="2 4"/>
+  <path d="M96.4 386 L101.4 395 L91.4 395 z" fill="#ffb454"/>
+  <path d="M224.8 381 L229.8 390 L219.8 390 z" fill="#ffb454"/>
+  <path d="M353.1 371.6 L358.1 380.6 L348.1 380.6 z" fill="#ffb454"/>
+  <path d="M428.2 363.7 L433.2 372.7 L423.2 372.7 z" fill="#ffb454"/>
+  <path d="M481.5 355.1 L486.5 364.1 L476.5 364.1 z" fill="#ffb454"/>
+  <path d="M522.8 345 L527.8 354 L517.8 354 z" fill="#ffb454"/>
+  <path d="M597.9 329.2 L602.9 338.2 L592.9 338.2 z" fill="#ffb454"/>
+  <path d="M651.2 316.9 L656.2 325.9 L646.2 325.9 z" fill="#ffb454"/>
+  <path d="M692.5 306.8 L697.5 315.8 L687.5 315.8 z" fill="#ffb454"/>
+  <path d="M726.3 290.3 L731.3 299.3 L721.3 299.3 z" fill="#ffb454"/>
+  <path d="M779.6 275.9 L784.6 284.9 L774.6 284.9 z" fill="#ffb454"/>
+  <path d="M820.9 256.4 L825.9 265.4 L815.9 265.4 z" fill="#ffb454"/>
+  <path d="M896 233.4 L901 242.4 L891 242.4 z" fill="#ffb454"/>
+  <polyline points="96.4,391 224.8,383.8 353.1,367.3 428.2,353.6 481.5,337.8 522.8,324.1 597.9,299.6 651.2,283.8 692.5,255.7 726.3,231.9 779.6,195.9 820.9,131.1 896,131.1" fill="none" stroke="#a7e36b" stroke-width="2" stroke-dasharray="10 4"/>
+  <path d="M96.4 386 L101.4 391 L96.4 396 L91.4 391 z" fill="#a7e36b"/>
+  <path d="M224.8 378.8 L229.8 383.8 L224.8 388.8 L219.8 383.8 z" fill="#a7e36b"/>
+  <path d="M353.1 362.3 L358.1 367.3 L353.1 372.3 L348.1 367.3 z" fill="#a7e36b"/>
+  <path d="M428.2 348.6 L433.2 353.6 L428.2 358.6 L423.2 353.6 z" fill="#a7e36b"/>
+  <path d="M481.5 332.8 L486.5 337.8 L481.5 342.8 L476.5 337.8 z" fill="#a7e36b"/>
+  <path d="M522.8 319.1 L527.8 324.1 L522.8 329.1 L517.8 324.1 z" fill="#a7e36b"/>
+  <path d="M597.9 294.6 L602.9 299.6 L597.9 304.6 L592.9 299.6 z" fill="#a7e36b"/>
+  <path d="M651.2 278.8 L656.2 283.8 L651.2 288.8 L646.2 283.8 z" fill="#a7e36b"/>
+  <path d="M692.5 250.7 L697.5 255.7 L692.5 260.7 L687.5 255.7 z" fill="#a7e36b"/>
+  <path d="M726.3 226.9 L731.3 231.9 L726.3 236.9 L721.3 231.9 z" fill="#a7e36b"/>
+  <path d="M779.6 190.9 L784.6 195.9 L779.6 200.9 L774.6 195.9 z" fill="#a7e36b"/>
+  <path d="M820.9 126.1 L825.9 131.1 L820.9 136.1 L815.9 131.1 z" fill="#a7e36b"/>
+  <path d="M896 126.1 L901 131.1 L896 136.1 L891 131.1 z" fill="#a7e36b"/>
+  <text x="62" y="260" transform="rotate(-90 62 260)" text-anchor="middle" font-size="14" fill="#a3a4b8">Web current memory (GB)</text>
+  <text x="496.2" y="494" text-anchor="middle" font-size="14" fill="#a3a4b8">Virtual users (log scale)</text>
+</svg>

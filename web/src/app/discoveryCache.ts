@@ -1,19 +1,24 @@
 /**
  * One bounded persistent cache of discovery reports.
  *
- * The cache keeps four next-course reports and four recommendation reports for one serving dataset
- * identity. A report is stored only after a successful read, and the storage envelope is replaced on
- * a new report. The general in-memory read cache holds catalogue, summary, search, comparison and
- * graph reads.
+ * The cache keeps four reports of each discovery list, the next-course report, the course
+ * recommendation report and the module recommendation report, for one serving dataset identity. A
+ * report is stored only after a successful read, and the storage envelope is replaced on a new
+ * report. The general in-memory read cache holds catalogue, summary, search, comparison and graph
+ * reads.
  */
-import type { NextCoursesReport, RecommendationsReport } from "../api/types";
+import type {
+  NextCoursesReport,
+  RecommendationsReport,
+  RecommendedModulesReport,
+} from "../api/types";
 import { ReadCache, type ReportCache } from "./readCache";
 
 /** Storage key of the discovery report envelope. */
 export const DISCOVERY_CACHE_STORAGE_KEY = "course-explorer/discovery-cache/1";
 
 /** Envelope version. Another version clears the stored reports. */
-const DISCOVERY_CACHE_VERSION = 1;
+const DISCOVERY_CACHE_VERSION = 2;
 
 /** Reports retained for each discovery list. */
 const DISCOVERY_CACHE_CAPACITY_PER_LIST = 4;
@@ -24,8 +29,9 @@ const DISCOVERY_CACHE_MAX_BYTES = 2 * 1024 * 1024;
 /** Age after which one stored report is discarded. */
 const DISCOVERY_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-type DiscoveryList = "next" | "recommended";
-type DiscoveryReport = NextCoursesReport | RecommendationsReport;
+type DiscoveryList = "next" | "recommended" | "recommended_modules";
+type DiscoveryReport =
+  NextCoursesReport | RecommendationsReport | RecommendedModulesReport;
 
 type StoredEntry = readonly [string, DiscoveryReport, number];
 
@@ -34,6 +40,7 @@ type StoredEnvelope = {
   datasetIdentity: string;
   next: readonly StoredEntry[];
   recommended: readonly StoredEntry[];
+  recommendedModules: readonly StoredEntry[];
 };
 
 function discoveryList(requestKey: string): DiscoveryList {
@@ -41,7 +48,9 @@ function discoveryList(requestKey: string): DiscoveryList {
   if (
     !Array.isArray(value) ||
     value.length !== 2 ||
-    (value[0] !== "next" && value[0] !== "recommended")
+    (value[0] !== "next" &&
+      value[0] !== "recommended" &&
+      value[0] !== "recommended_modules")
   )
     throw new Error("the discovery cache key is not a discovery request");
   return value[0];
@@ -55,8 +64,10 @@ function isStoredEnvelope(value: unknown): value is StoredEnvelope {
     typeof envelope.datasetIdentity === "string" &&
     Array.isArray(envelope.next) &&
     Array.isArray(envelope.recommended) &&
+    Array.isArray(envelope.recommendedModules) &&
     envelope.next.every(isStoredEntry) &&
-    envelope.recommended.every(isStoredEntry)
+    envelope.recommended.every(isStoredEntry) &&
+    envelope.recommendedModules.every(isStoredEntry)
   );
 }
 
@@ -85,7 +96,7 @@ function serializedBytes(value: string): number {
 }
 
 /**
- * The two discovery lists of one serving dataset, with a persistent envelope behind them.
+ * The three discovery lists of one serving dataset, with a persistent envelope behind them.
  *
  * A hit reads only memory. A miss publishes through `readCachedReport`, which calls `put` after the
  * response identity has been accepted. An envelope of another dataset identity, another version, an
@@ -94,6 +105,7 @@ function serializedBytes(value: string): number {
 export class DiscoveryReportCache implements ReportCache {
   private readonly next: ReadCache;
   private readonly recommended: ReadCache;
+  private readonly recommendedModules: ReadCache;
   private readonly savedAt = new Map<string, number>();
   private readonly storage: Storage | null;
   private readonly now: () => number;
@@ -111,6 +123,10 @@ export class DiscoveryReportCache implements ReportCache {
       datasetIdentity,
       DISCOVERY_CACHE_CAPACITY_PER_LIST,
     );
+    this.recommendedModules = new ReadCache(
+      datasetIdentity,
+      DISCOVERY_CACHE_CAPACITY_PER_LIST,
+    );
     this.storage = storage;
     this.now = now;
     this.hydrate();
@@ -124,6 +140,7 @@ export class DiscoveryReportCache implements ReportCache {
     if (datasetIdentity === this.getDatasetIdentity()) return;
     this.next.observeDatasetIdentity(datasetIdentity);
     this.recommended.observeDatasetIdentity(datasetIdentity);
+    this.recommendedModules.observeDatasetIdentity(datasetIdentity);
     this.savedAt.clear();
     this.removeStorage();
   }
@@ -158,12 +175,15 @@ export class DiscoveryReportCache implements ReportCache {
   clear(): void {
     this.next.clear();
     this.recommended.clear();
+    this.recommendedModules.clear();
     this.savedAt.clear();
     this.removeStorage();
   }
 
   private list(list: DiscoveryList): ReadCache {
-    return list === "next" ? this.next : this.recommended;
+    if (list === "next") return this.next;
+    if (list === "recommended") return this.recommended;
+    return this.recommendedModules;
   }
 
   private hydrate(): void {
@@ -186,7 +206,8 @@ export class DiscoveryReportCache implements ReportCache {
     }
     if (
       !this.insert("next", value.next) ||
-      !this.insert("recommended", value.recommended)
+      !this.insert("recommended", value.recommended) ||
+      !this.insert("recommended_modules", value.recommendedModules)
     ) {
       this.clear();
     }
@@ -210,36 +231,44 @@ export class DiscoveryReportCache implements ReportCache {
     if (!this.storage) return;
     let next = this.next.entriesSnapshot();
     let recommended = this.recommended.entriesSnapshot();
+    let recommendedModules = this.recommendedModules.entriesSnapshot();
     const live = new Set(
-      [...next, ...recommended].map(([requestKey]) => requestKey),
+      [...next, ...recommended, ...recommendedModules].map(
+        ([requestKey]) => requestKey,
+      ),
     );
     for (const requestKey of this.savedAt.keys()) {
       if (!live.has(requestKey)) this.savedAt.delete(requestKey);
     }
+    const entries = (
+      snapshot: readonly (readonly [string, unknown])[],
+    ): readonly StoredEntry[] =>
+      snapshot.map(
+        ([requestKey, report]) =>
+          [
+            requestKey,
+            report as DiscoveryReport,
+            this.savedAt.get(requestKey) ?? this.now(),
+          ] as const,
+      );
     const envelope = (): StoredEnvelope => ({
       version: DISCOVERY_CACHE_VERSION,
       datasetIdentity: this.getDatasetIdentity(),
-      next: next.map(([requestKey, report]) => [
-        requestKey,
-        report as DiscoveryReport,
-        this.savedAt.get(requestKey) ?? this.now(),
-      ]),
-      recommended: recommended.map(([requestKey, report]) => [
-        requestKey,
-        report as DiscoveryReport,
-        this.savedAt.get(requestKey) ?? this.now(),
-      ]),
+      next: entries(next),
+      recommended: entries(recommended),
+      recommendedModules: entries(recommendedModules),
     });
     let serialized = JSON.stringify(envelope());
     while (
       serializedBytes(serialized) > DISCOVERY_CACHE_MAX_BYTES &&
-      (next.length > 0 || recommended.length > 0)
+      (next.length > 0 ||
+        recommended.length > 0 ||
+        recommendedModules.length > 0)
     ) {
-      const target =
-        next.length >= recommended.length ? this.next : this.recommended;
-      this.evictOldest(target);
+      this.evictOldest(this.fullest());
       next = this.next.entriesSnapshot();
       recommended = this.recommended.entriesSnapshot();
+      recommendedModules = this.recommendedModules.entriesSnapshot();
       serialized = JSON.stringify(envelope());
     }
     let attempts = 0;
@@ -255,17 +284,31 @@ export class DiscoveryReportCache implements ReportCache {
           return;
         }
         attempts += 1;
-        const target =
-          next.length >= recommended.length ? this.next : this.recommended;
-        if (!this.evictOldest(target)) {
+        if (!this.evictOldest(this.fullest())) {
           this.storage.removeItem(DISCOVERY_CACHE_STORAGE_KEY);
           return;
         }
         next = this.next.entriesSnapshot();
         recommended = this.recommended.entriesSnapshot();
+        recommendedModules = this.recommendedModules.entriesSnapshot();
         serialized = JSON.stringify(envelope());
       }
     }
+  }
+
+  /** Return the list holding the most reports, preferring the earliest on a tie. */
+  private fullest(): ReadCache {
+    const counts = [
+      [this.next.entriesSnapshot().length, this.next],
+      [this.recommended.entriesSnapshot().length, this.recommended],
+      [
+        this.recommendedModules.entriesSnapshot().length,
+        this.recommendedModules,
+      ],
+    ] as const;
+    return counts.reduce((left, right) =>
+      right[0] > left[0] ? right : left,
+    )[1];
   }
 
   private evictOldest(list: ReadCache): boolean {

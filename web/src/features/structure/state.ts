@@ -22,12 +22,20 @@ export type StructureState = StructureEdits & {
   programmeGroupIds: string[];
   /** One exact official version per canonical module group that needed an explicit selection. */
   moduleVersions: Record<string, string>;
-  placedCourseIds: string[];
-  /** Each placed course's holder, kept so every surface can name it without the tree. */
-  courseHolders?: Record<string, CourseHolder>;
+  /**
+   * Each placed course's holder, keyed by course id, so every surface can name it without the
+   * tree. The keys are the placed courses. A course in Unplaced studies has no entry. `null`
+   * marks an import whose holders are not computed yet.
+   */
+  courseHolders: Record<string, CourseHolder> | null;
   /** Canonical course ids in the order the visible grids show them across holders. */
   courseOrder: string[];
 };
+
+/** The placed course ids of a structure, which are the keys of its course holders. */
+export const placedCourseIds = (
+  structure: Pick<StructureState, "courseHolders">,
+): string[] => Object.keys(structure.courseHolders ?? {});
 /** Return the edits with no choices and no placements. */
 export const emptyEdits = (): StructureEdits => ({
   choices: {},
@@ -39,6 +47,6 @@ export const initialStructureState = (): StructureState => ({
   programmeGroupIds: [],
   ...emptyEdits(),
   moduleVersions: {},
-  placedCourseIds: [],
+  courseHolders: {},
   courseOrder: [],
 });

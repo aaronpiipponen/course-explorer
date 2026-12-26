@@ -4,6 +4,8 @@
   /* The one rise that every bottom surface and the notice open and close with. */
   --phone-rise-duration: 240ms;
   --phone-rise-ease: cubic-bezier(0.22, 0.8, 0.2, 1);
+  /* The desktop drawer's slide, shared by its own motion and the next-tab arrow. */
+  --drawer-slide-duration: 0.5s;
 }
 body.phone-tabs-hidden {
   --phone-tabbar-space: 0px;
@@ -21,11 +23,14 @@ body.phone-tabs-hidden {
   flex-direction: column;
   align-items: center;
 }
-/* One notice row clips its own content as it collapses, and the row, not its text, is what the
-   window constrains, so a long notice wraps instead of running off a narrow screen. */
+/* One notice row clips its content while its height animates and keeps the window's width
+   constraint, so a long notice wraps instead of running off a narrow screen. */
 .toast-motion {
   max-width: calc(100vw - 24px);
   overflow: hidden;
+}
+.toast-motion[data-settled="true"] {
+  overflow: visible;
 }
 /* Each later notice owns its leading gap inside its own collapsing row, so the row takes the
    space with it and the notices above it follow without a jump when it leaves. */
@@ -39,7 +44,7 @@ body.phone-tabs-hidden {
   padding: 10px 18px;
   border: 1px solid #b07be8;
   border-radius: 12px;
-  background: #0a0a0f;
+  background: var(--color-panel);
   font:
     12px "JetBrains Mono",
     ui-monospace,
@@ -51,8 +56,11 @@ body.phone-tabs-hidden {
   text-align: center;
 }
 .toast-action {
+  /* A 5 px vertical padding with an equal negative margin gives the standalone button a 24 px
+     pointer target without growing the pill, while the words keep their line. */
+  padding: 5px 0;
+  margin-block: -5px;
   margin-left: 12px;
-  padding: 0;
   border: 0;
   color: #d9c6f5;
   background: transparent;
@@ -124,9 +132,11 @@ body.phone-tabs-hidden {
      scrim and panel at 39 and 41 sit above the topbar. */
   z-index: 20;
   display: flex;
+  flex-wrap: wrap;
+  align-content: center;
   align-items: center;
-  gap: 40px;
-  height: 60px;
+  gap: 4px 40px;
+  min-height: 60px;
   padding: 0 40px;
   border-bottom: 1px solid rgb(255 255 255 / 12%);
 }
@@ -150,7 +160,8 @@ body.phone-tabs-hidden {
   display: flex;
   flex: 1 1 auto;
   align-self: stretch;
-  min-width: 0;
+  min-width: max-content;
+  min-height: 60px;
   gap: 28px;
 }
 .nav-tab {
@@ -202,9 +213,13 @@ body.phone-tabs-hidden {
 }
 .topbar-actions {
   display: flex;
+  flex: none;
   margin-left: auto;
   align-items: center;
   gap: 20px;
+}
+.topbar > .error-notice {
+  flex-basis: 100%;
 }
 .docs-link,
 .profile-trigger {
@@ -358,6 +373,9 @@ html.app-active body {
 }
 .carousel-arrow.next {
   right: 14px;
+  /* The drawer raises this arrow beside itself, so the arrow moves at the drawer's own pace and
+     the two travel together instead of the arrow snapping across the gap. */
+  transition: right var(--drawer-slide-duration) var(--phone-rise-ease);
 }
 body.structure-drawer-open .carousel-arrow.next {
   right: 474px;
@@ -372,6 +390,7 @@ body.structure-drawer-open .carousel-arrow.next {
   stroke-linejoin: round;
   filter: drop-shadow(0 0 8px rgb(176 123 232 / 85%))
     drop-shadow(0 0 22px rgb(120 30 200 / 80%));
+  pointer-events: none;
   transition:
     transform 0.2s,
     filter 0.2s;
@@ -383,7 +402,7 @@ body.structure-drawer-open .carousel-arrow.next {
 }
 @media (max-width: 1600px) {
   .topbar {
-    gap: 18px;
+    gap: 4px 18px;
     padding-inline: 20px;
   }
   .topbar nav {
@@ -395,42 +414,13 @@ body.structure-drawer-open .carousel-arrow.next {
   .topbar-actions {
     gap: 10px;
   }
+  .profile-name {
+    max-width: 120px;
+  }
 }
 @media (max-width: 1100px) {
   .tab-pane {
     padding-inline: 56px;
-  }
-}
-@media (min-width: 761px) and (max-width: 1279px) {
-  .topbar {
-    height: auto;
-    flex-wrap: wrap;
-    gap: 0 10px;
-    padding: 8px 12px 0;
-  }
-  .topbar nav {
-    flex: 1 1 100%;
-    order: 3;
-    min-height: 56px;
-    gap: 24px;
-  }
-  .topbar .topbar-actions {
-    order: 2;
-  }
-  .profile-name {
-    max-width: 80px;
-  }
-  .topbar .error-notice {
-    flex-basis: 100%;
-    order: 4;
-  }
-  .nav-tab {
-    font-size: 14px;
-  }
-}
-@media (min-width: 1280px) and (max-width: 1600px) {
-  .profile-name {
-    max-width: 120px;
   }
 }
 .phone-tabbar,
@@ -494,7 +484,7 @@ body.structure-drawer-open .carousel-arrow.next {
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
     border-top: 1px solid rgb(255 255 255 / 12%);
-    background: #0a0a0f;
+    background: var(--color-panel);
   }
   .phone-tab {
     position: relative;
@@ -612,16 +602,35 @@ body.structure-drawer-open .carousel-arrow.next {
       100dvh - var(--phone-tabbar-space) - env(safe-area-inset-top) - 12px
     );
     overflow-y: auto;
-    padding: 12px;
+    padding: 12px 6px 12px 12px;
     overscroll-behavior: contain;
     border-top: 1px solid rgb(255 255 255 / 18%);
     border-radius: 16px 16px 0 0;
-    background: #0a0a0f;
+    background: var(--color-panel);
     box-shadow: 0 -20px 60px rgb(0 0 0 / 70%);
     touch-action: pan-y;
     transition:
       bottom var(--phone-rise-duration) var(--phone-rise-ease),
       max-height var(--phone-rise-duration) var(--phone-rise-ease);
+  }
+  /* The profile panel measures its fully open height first. Only an overflowing panel gets the
+     scrollbar from the start, so an expanding panel never reflows or snaps it in late. */
+  .phone-more-sheet.phone-more-profile-scroll {
+    overflow-y: scroll;
+  }
+  .phone-more-sheet.phone-more-measuring {
+    scrollbar-gutter: stable;
+  }
+  /* The open-state rule later in this block has the same specificity, so this declaration alone
+     needs `!important`. */
+  .phone-more-sheet.phone-more-measuring .profile-menu {
+    grid-template-rows: 1fr;
+    animation: none !important;
+  }
+  .phone-more-sheet.phone-more-measuring .phone-more-secondary {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: none;
   }
   .phone-more-head {
     display: flex;
@@ -671,7 +680,7 @@ body.structure-drawer-open .carousel-arrow.next {
     display: flex;
     flex: 0 0 auto;
     align-items: center;
-    gap: 8px;
+    gap: 4px;
     margin-left: auto;
   }
   .phone-more-docs {
@@ -718,6 +727,7 @@ body.structure-drawer-open .carousel-arrow.next {
     display: grid;
     grid-template-rows: 1fr;
     overflow: hidden;
+    scrollbar-gutter: auto;
   }
   .phone-more-sheet .profile-menu-inner {
     min-height: 0;

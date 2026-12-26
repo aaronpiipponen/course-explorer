@@ -15,8 +15,13 @@ import type {
   ProfileState,
 } from "./types";
 import { initialCompareState } from "../features/compare/state";
-import { initialDiscoverState } from "../features/discover/state";
+import {
+  DISCOVERY_SELECTED_FILTERS,
+  initialDiscoverState,
+} from "../features/discover/state";
 import { initialPrerequisitesState } from "../features/prerequisites/state";
+import { initialSearchFilters } from "../features/search/filters";
+import type { SearchFilters } from "../features/search/filters";
 import { initialSearchState } from "../features/search/state";
 import {
   initialStructureState,
@@ -74,6 +79,35 @@ function literalField<T extends string>(
   return value as T;
 }
 
+function nullableLiteral<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+  message: string,
+): T | null {
+  if (value === null) return null;
+  return literalField(value, allowed, message);
+}
+
+function nullableNonNegativeNumber(
+  value: unknown,
+  message: string,
+): number | null {
+  if (value === null) return null;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
+    throw new Error(message);
+  return value;
+}
+
+function nullablePositiveInteger(
+  value: unknown,
+  message: string,
+): number | null {
+  if (value === null) return null;
+  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0)
+    throw new Error(message);
+  return value;
+}
+
 function identityArray(value: unknown, message: string): string[] {
   if (!Array.isArray(value)) throw new Error(message);
   return value.map((item) => identity(item, message));
@@ -97,6 +131,90 @@ function uniqueIdentityArray(value: unknown, message: string): string[] {
   return ids;
 }
 
+const MODULE_TYPES = [
+  "DegreeProgramme",
+  "StudyModule",
+  "GroupingModule",
+] as const;
+
+/**
+ * Validate one stored search filter list, filling absent fields from the constructor.
+ *
+ * A credit pair whose minimum exceeds its maximum is rejected.
+ */
+function projectSearchFilters(value: unknown): SearchFilters {
+  const message = sliceMessage("search");
+  const saved = objectValue(value, message);
+  const defaults = initialSearchFilters();
+  const filters: SearchFilters = {
+    hideCompleted:
+      saved.hideCompleted === undefined
+        ? defaults.hideCompleted
+        : booleanField(saved.hideCompleted, message),
+    hideSelected:
+      saved.hideSelected === undefined
+        ? defaults.hideSelected
+        : booleanField(saved.hideSelected, message),
+    courseCreditsMin:
+      saved.courseCreditsMin === undefined
+        ? defaults.courseCreditsMin
+        : nullableNonNegativeNumber(saved.courseCreditsMin, message),
+    courseCreditsMax:
+      saved.courseCreditsMax === undefined
+        ? defaults.courseCreditsMax
+        : nullableNonNegativeNumber(saved.courseCreditsMax, message),
+    courseAcademicYear:
+      saved.courseAcademicYear === undefined
+        ? defaults.courseAcademicYear
+        : nullablePositiveInteger(saved.courseAcademicYear, message),
+    prerequisitesCovered:
+      saved.prerequisitesCovered === undefined
+        ? defaults.prerequisitesCovered
+        : literalField(
+            saved.prerequisitesCovered,
+            ["any", "partly", "all"] as const,
+            message,
+          ),
+    prerequisitesBasis:
+      saved.prerequisitesBasis === undefined
+        ? defaults.prerequisitesBasis
+        : literalField(
+            saved.prerequisitesBasis,
+            ["completed", "selected"] as const,
+            message,
+          ),
+    moduleType:
+      saved.moduleType === undefined
+        ? defaults.moduleType
+        : nullableLiteral(saved.moduleType, MODULE_TYPES, message),
+    moduleCreditsMin:
+      saved.moduleCreditsMin === undefined
+        ? defaults.moduleCreditsMin
+        : nullableNonNegativeNumber(saved.moduleCreditsMin, message),
+    moduleCreditsMax:
+      saved.moduleCreditsMax === undefined
+        ? defaults.moduleCreditsMax
+        : nullableNonNegativeNumber(saved.moduleCreditsMax, message),
+    moduleAcademicYear:
+      saved.moduleAcademicYear === undefined
+        ? defaults.moduleAcademicYear
+        : nullablePositiveInteger(saved.moduleAcademicYear, message),
+  };
+  if (
+    filters.courseCreditsMin !== null &&
+    filters.courseCreditsMax !== null &&
+    filters.courseCreditsMin > filters.courseCreditsMax
+  )
+    throw new Error(message);
+  if (
+    filters.moduleCreditsMin !== null &&
+    filters.moduleCreditsMax !== null &&
+    filters.moduleCreditsMin > filters.moduleCreditsMax
+  )
+    throw new Error(message);
+  return filters;
+}
+
 function projectSearch(value: unknown) {
   const message = sliceMessage("search");
   const saved = objectValue(value, message);
@@ -110,6 +228,14 @@ function projectSearch(value: unknown) {
       saved.activeOnly === undefined
         ? defaults.activeOnly
         : booleanField(saved.activeOnly, message),
+    side:
+      saved.side === undefined
+        ? defaults.side
+        : literalField(saved.side, ["courses", "modules"] as const, message),
+    filters:
+      saved.filters === undefined
+        ? initialSearchFilters()
+        : projectSearchFilters(saved.filters),
   };
 }
 
@@ -199,7 +325,11 @@ function projectDiscover(value: unknown) {
     list:
       saved.list === undefined
         ? defaults.list
-        : literalField(saved.list, ["next", "recommended"] as const, message),
+        : literalField(
+            saved.list,
+            ["next", "recommended", "recommended_modules"] as const,
+            message,
+          ),
     mode:
       saved.mode === undefined
         ? defaults.mode
@@ -213,9 +343,31 @@ function projectDiscover(value: unknown) {
         ? defaults.basis
         : literalField(
             saved.basis,
-            ["completed", "selected"] as const,
+            ["completed", "selected", "custom"] as const,
             message,
           ),
+    customCourseIds:
+      saved.customCourseIds === undefined || saved.customCourseIds === null
+        ? null
+        : uniqueIdentityArray(saved.customCourseIds, message),
+    selectedFilter:
+      saved.selectedFilter === undefined
+        ? defaults.selectedFilter
+        : literalField(
+            saved.selectedFilter,
+            DISCOVERY_SELECTED_FILTERS,
+            message,
+          ),
+    customEdited:
+      saved.customEdited === undefined
+        ? defaults.customEdited
+        : booleanField(saved.customEdited, message),
+    moduleType:
+      saved.moduleType === undefined
+        ? defaults.moduleType
+        : saved.moduleType === null
+          ? null
+          : literalField(saved.moduleType, MODULE_TYPES, message),
     basisExpanded:
       saved.basisExpanded === undefined
         ? defaults.basisExpanded
@@ -305,14 +457,12 @@ function projectStructure(value: unknown) {
         ? {}
         : placementsField(saved.modulePlacements, message),
     moduleVersions: moduleVersionsField(saved.moduleVersions, message),
-    placedCourseIds:
-      saved.placedCourseIds === undefined
-        ? []
-        : uniqueIdentityArray(saved.placedCourseIds, message),
     courseHolders:
       saved.courseHolders === undefined
-        ? undefined
-        : courseHoldersField(saved.courseHolders, message),
+        ? {}
+        : saved.courseHolders === null
+          ? null
+          : courseHoldersField(saved.courseHolders, message),
     courseOrder:
       saved.courseOrder === undefined
         ? []

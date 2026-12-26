@@ -3,7 +3,7 @@
  * wording resource and passes any unstructured message through as explicit diagnostic
  * detail.
  */
-import { ApiError } from "../api/http";
+import { ApiError, BusyError } from "../api/http";
 import type { DisplayLanguage } from "../state/types";
 import { uiText, type UiTextKey } from "./wording";
 
@@ -63,6 +63,7 @@ const KNOWN_MESSAGES: Record<string, UiTextKey> = {
   "Requested course summary is missing": "Requested course summary is missing",
   "Invalid import file": "Invalid import file",
   "Unsupported file type": "Unsupported file type",
+  "This file belongs to another site": "This file belongs to another site",
   "Choose one file": "Choose one file",
   "There is no saved data to export": "There is no saved data to export",
   "Invalid plan file": "Invalid plan file",
@@ -79,6 +80,13 @@ const KNOWN_MESSAGES: Record<string, UiTextKey> = {
   "Another version of this module is already selected":
     "Another version of this module is already selected",
   "Could not copy import script": "Could not copy import script",
+  "Could not copy link": "Could not copy link",
+  "Invalid plan link": "Invalid plan link",
+  "Unsupported plan link version": "Unsupported plan link version",
+  "This plan link does not match this site's courses and modules":
+    "This plan link does not match this site's courses and modules",
+  "Camera access was not allowed": "Camera access was not allowed",
+  "The camera is not available here": "The camera is not available here",
 };
 
 /** Return the summary and technical detail of one error in one language. */
@@ -87,6 +95,16 @@ export function errorPresentation(
   language: DisplayLanguage,
 ): { summary: string; detail: string | null } {
   if (error instanceof ApiError) {
+    if (error instanceof BusyError) {
+      return {
+        summary: uiText(
+          language,
+          "The site is busy. Try again in {seconds} seconds.",
+          { seconds: error.retryAfterSeconds },
+        ),
+        detail: null,
+      };
+    }
     if (error.status === 422) {
       return {
         summary: uiText(language, "Invalid request"),

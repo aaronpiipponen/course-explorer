@@ -385,7 +385,7 @@ class IngestionStage:
             if not context.admit():
                 return False
             if stage == "before_normalization":
-                # The indivisible normalization transaction that follows is labelled
+                # The indivisible normalization transaction that follows is labeled
                 # ``normalization`` until it commits. Nothing polls inside it.
                 tracker["stage"] = "normalization"
                 context.checkpoint(snapshot())

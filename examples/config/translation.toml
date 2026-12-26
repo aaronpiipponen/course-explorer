@@ -29,6 +29,6 @@ TRANSLATION_CONTROLLER_STATE_ROOT = "data/translations/controller"
 TRANSLATION_CONTROLLER_HEALTH_ATTEMPTS = 120
 # Shared wait values for both worker stages, in seconds. The health interval is the poll interval
 # between status reads (above zero, at most 30). The stop timeout bounds one stop and its
-# acknowledgement (above zero, at most 3600).
+# acknowledgment (above zero, at most 3600).
 WORKER_HEALTH_INTERVAL_SECONDS = 2
 WORKER_STOP_TIMEOUT_SECONDS = 660

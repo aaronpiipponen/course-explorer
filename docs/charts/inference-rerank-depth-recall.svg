@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 518" role="img"
      aria-labelledby="t d" font-family="system-ui, sans-serif">
   <title id="t">Recall of official course labels by candidate depth</title>
-  <desc id="d">Recall of the 66 official course prerequisite labels on the 31 labelled targets of the 200-target cohort, against candidate depth from 10 to 1,000 on a logarithmic scale, for the fused multiview pool and the cross-encoder reranking. Both orderings recover 62 of 66 labels at depth 1,000.</desc>
+  <desc id="d">Recall of the 66 official course prerequisite labels on the 31 labeled targets of the 200-target cohort, against candidate depth from 10 to 1,000 on a logarithmic scale, for the fused multiview pool and the cross-encoder reranking. Both orderings recover 62 of 66 labels at depth 1,000.</desc>
   <rect width="960" height="518" rx="12" fill="#232434"/>
   <line x1="48" y1="40" x2="88" y2="40" stroke="#c4a0ff" stroke-width="2"/>
   <circle cx="68" cy="40" r="4" fill="#c4a0ff"/>

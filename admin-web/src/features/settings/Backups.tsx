@@ -3,7 +3,7 @@
  *
  * The listing reads automatically and reports the file name, its modification time and its size, so
  * no kind or creation time is inferred from a name. Every listed row offers deletion, the
- * confirmation names the exact listed file, cancelling posts nothing, and confirming closes the
+ * confirmation names the exact listed file, canceling posts nothing, and confirming closes the
  * dialog before its command starts. A successful deletion reloads the listing, a refused one keeps
  * it and the panel shows the command's own failure. The empty note describes a successful read that
  * lists no file.

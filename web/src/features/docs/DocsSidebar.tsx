@@ -1,11 +1,25 @@
 /** Persistent config-driven wiki navigation with independently collapsible sections that open their own page. */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { docsAddress } from "../../../tools/wiki/address.mjs";
 import {
   DOCS_PAGES,
   DOCS_SECTIONS,
   getDocsAncestors,
   type DocsPageId,
 } from "./registry";
+
+/**
+ * Set a desktop entry's group from one click on its link: on the entry's own page the click
+ * toggles the group, and on every other page it opens the group.
+ */
+function followBranch(
+  open: boolean,
+  onOwnPage: boolean,
+  setOpen: (next: boolean) => void,
+): void {
+  if (onOwnPage) setOpen(!open);
+  else if (!open) setOpen(true);
+}
 
 function SidebarBranch({
   id,
@@ -21,35 +35,31 @@ function SidebarBranch({
   mobile: boolean;
 }) {
   const page = DOCS_PAGES[id];
-  const open = pageId === id || ancestors.has(id);
-  const [mobileOpen, setMobileOpen] = useState(open);
+  const routeOpen = pageId === id || ancestors.has(id);
+  const [open, setOpen] = useState(routeOpen);
   useEffect(() => {
-    if (open) setMobileOpen(true);
-  }, [open]);
+    if (routeOpen) setOpen(true);
+  }, [routeOpen, pageId]);
   const hasChildren = page.children.length > 0;
-  const expanded = mobile ? mobileOpen : open;
   if (mobile && hasChildren)
     return (
       <div>
         <button
           type="button"
-          className={`docs-branch-title${depth > 1 ? " sub" : ""}${expanded ? " open" : ""}`}
+          className={`docs-branch-title${depth > 1 ? " sub" : ""}${open ? " open" : ""}`}
           data-depth={depth}
-          aria-expanded={expanded}
-          onClick={() => setMobileOpen((value) => !value)}
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
         >
           <span>{page.nav}</span>
           <i aria-hidden="true">›</i>
         </button>
-        <div
-          className={`docs-subs${expanded ? " open" : ""}`}
-          inert={!expanded}
-        >
+        <div className={`docs-subs${open ? " open" : ""}`} inert={!open}>
           <div>
             <a
               className={`sub${pageId === id ? " on" : ""}`}
               data-depth={depth + 1}
-              href={`/docs#${id}`}
+              href={docsAddress(id)}
               aria-current={pageId === id ? "page" : undefined}
             >
               Overview
@@ -73,9 +83,14 @@ function SidebarBranch({
       <a
         className={`${hasChildren ? "has" : ""}${depth > 1 ? " sub" : ""}${pageId === id ? " on" : ""}${open ? " open" : ""}`}
         data-depth={depth}
-        href={`/docs#${id}`}
+        href={docsAddress(id)}
         aria-current={pageId === id ? "page" : undefined}
         aria-expanded={hasChildren ? open : undefined}
+        onClick={
+          hasChildren
+            ? () => followBranch(open, pageId === id, setOpen)
+            : undefined
+        }
       >
         {page.nav}
         {hasChildren && <i aria-hidden="true">›</i>}
@@ -108,48 +123,31 @@ export function DocsSidebar({
   pageId: DocsPageId | null;
   mobile?: boolean;
 }) {
-  const navigation = useRef<HTMLElement>(null);
   const ancestors = new Set(pageId ? getDocsAncestors(pageId) : []);
   const currentSection = pageId ? DOCS_PAGES[pageId].section : null;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () => new Set(currentSection ? [currentSection] : []),
   );
-  const revealCurrent = useCallback(() => {
-    const nav = navigation.current;
-    const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!nav || !current || current.closest("[inert]")) return;
-    const viewport = nav.getBoundingClientRect();
-    const item = current.getBoundingClientRect();
-    if (item.top < viewport.top) nav.scrollTop += item.top - viewport.top;
-    else if (item.bottom > viewport.bottom)
-      nav.scrollTop += item.bottom - viewport.bottom;
-  }, []);
-  useEffect(revealCurrent, [pageId, expanded, revealCurrent]);
   useEffect(() => {
-    if (currentSection)
-      setExpanded((previous) =>
-        previous.has(currentSection)
-          ? previous
-          : new Set(previous).add(currentSection),
-      );
-  }, [currentSection]);
-  const toggle = (title: string) =>
+    if (!currentSection) return;
+    setExpanded((previous) =>
+      previous.has(currentSection)
+        ? previous
+        : new Set(previous).add(currentSection),
+    );
+  }, [currentSection, pageId]);
+  const setSectionOpen = (title: string, open: boolean) =>
     setExpanded((previous) => {
       const next = new Set(previous);
-      if (!next.delete(title)) next.add(title);
+      if (open) next.add(title);
+      else next.delete(title);
       return next;
     });
   return (
-    <aside
-      className="docs-nav"
-      ref={navigation}
-      onTransitionEnd={(event) => {
-        if (event.propertyName === "grid-template-rows") revealCurrent();
-      }}
-    >
+    <aside className="docs-nav">
       <a
         className={`home${pageId === "home" ? " on" : ""}`}
-        href="/docs#home"
+        href={docsAddress("home")}
         aria-current={pageId === "home" ? "page" : undefined}
       >
         {DOCS_PAGES.home.nav}
@@ -157,6 +155,7 @@ export function DocsSidebar({
       {DOCS_SECTIONS.map((section) => {
         const open = expanded.has(section.title);
         const root = DOCS_PAGES[section.page];
+        const hasChildren = root.children.length > 0;
         return (
           <div className="docs-nav-section" key={section.title}>
             <h6 className={pageId === section.page ? "on" : undefined}>
@@ -165,34 +164,29 @@ export function DocsSidebar({
                   className="docs-section-title"
                   type="button"
                   aria-expanded={open}
-                  onClick={() => toggle(section.title)}
+                  onClick={() => setSectionOpen(section.title, !open)}
                 >
                   <span>{section.title}</span>
                   <i aria-hidden="true">›</i>
                 </button>
               ) : (
-                <>
-                  <button
-                    type="button"
-                    aria-expanded={open}
-                    aria-label={section.title}
-                    onClick={() => toggle(section.title)}
-                  >
-                    <i aria-hidden="true">›</i>
-                  </button>
-                  <a
-                    href={`/docs#${section.page}`}
-                    aria-current={pageId === section.page ? "page" : undefined}
-                    onClick={(event) => {
-                      if (open && pageId === section.page) {
-                        event.preventDefault();
-                        toggle(section.title);
-                      } else if (!open) toggle(section.title);
-                    }}
-                  >
-                    {section.title}
-                  </a>
-                </>
+                <a
+                  className={`${hasChildren ? "has" : ""}${open ? " open" : ""}`}
+                  href={docsAddress(section.page)}
+                  aria-current={pageId === section.page ? "page" : undefined}
+                  aria-expanded={hasChildren ? open : undefined}
+                  onClick={
+                    hasChildren
+                      ? () =>
+                          followBranch(open, pageId === section.page, (next) =>
+                            setSectionOpen(section.title, next),
+                          )
+                      : undefined
+                  }
+                >
+                  {section.title}
+                  {hasChildren && <i aria-hidden="true">›</i>}
+                </a>
               )}
             </h6>
             <div className={`docs-subs${open ? " open" : ""}`} inert={!open}>
@@ -200,7 +194,8 @@ export function DocsSidebar({
                 {mobile && root.children.length > 0 && (
                   <a
                     className={`overview${pageId === section.page ? " on" : ""}`}
-                    href={`/docs#${section.page}`}
+                    data-depth={1}
+                    href={docsAddress(section.page)}
                     aria-current={pageId === section.page ? "page" : undefined}
                   >
                     Overview

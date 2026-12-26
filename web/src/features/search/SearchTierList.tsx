@@ -9,34 +9,52 @@ import {
   useState,
 } from "react";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
-import type { KeyboardEvent, Ref } from "react";
-import type { SearchMethod, UnifiedCourseSearchResult } from "../../api/types";
-import { CourseCard } from "../../shared/course/CourseCard";
+import type { KeyboardEvent, ReactElement, Ref } from "react";
+import type { SearchMethod } from "../../api/types";
 
-/** The imperative handle of one search tier: its focus operation and its result count. */
+/** One row's stable key and the markup its caller renders with the row's state. */
+export type SearchTierRow = {
+  key: string;
+  render: (state: {
+    isFirst: boolean;
+    isLast: boolean;
+    onInteractionChange: (active: boolean) => void;
+  }) => ReactElement;
+};
+/** The imperative handle of one search tier: its focus operation and its row count. */
 export type SearchTierListHandle = {
-  focusCourse: (index: number, lastControl: boolean) => void;
+  focusRow: (index: number, lastControl: boolean) => void;
   count: number;
 };
-/** One tier's method, results, scroll element and boundary handler. */
+/** One tier's method, rows, scroll element and boundary handler. */
 type SearchTierListProps = {
   method: SearchMethod;
-  results: readonly UnifiedCourseSearchResult[];
+  rows: readonly SearchTierRow[];
   scrollElement: HTMLElement | null;
   onBoundaryFocus: (direction: -1 | 1) => boolean;
+  /** The shared height estimate measured by the first tier, before this tier renders. */
+  rowEstimate?: number;
+  /** Called once when this tier measures its first rendered row. */
+  onRowHeight?: (height: number) => void;
   ref?: Ref<SearchTierListHandle>;
 };
 
 function SearchTierListView({
   method,
-  results,
+  rows,
   scrollElement,
   onBoundaryFocus,
+  rowEstimate,
+  onRowHeight,
   ref,
 }: SearchTierListProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const [listOffset, setListOffset] = useState(0);
-  const [rowHeight, setRowHeight] = useState(38);
+  const [measuredRowHeight, setMeasuredRowHeight] = useState<number | null>(
+    null,
+  );
+  const rowHeight = measuredRowHeight ?? rowEstimate ?? 38;
+  const measuredRow = useRef(false);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
   const [interactionIndex, setInteractionIndex] = useState<number | null>(null);
   const pendingFocus = useRef<{ index: number; lastControl: boolean } | null>(
@@ -45,9 +63,9 @@ function SearchTierListView({
   const pinned = useMemo(
     () =>
       [focusedIndex, interactionIndex].filter(
-        (value): value is number => value !== null,
+        (value): value is number => value !== null && value < rows.length,
       ),
-    [focusedIndex, interactionIndex],
+    [focusedIndex, interactionIndex, rows.length],
   );
   const rangeExtractor = useCallback(
     (range: Parameters<typeof defaultRangeExtractor>[0]) =>
@@ -57,17 +75,17 @@ function SearchTierListView({
     [pinned],
   );
   const virtualizer = useVirtualizer<HTMLElement, HTMLDivElement>({
-    count: results.length,
+    count: rows.length,
     getScrollElement: () => scrollElement,
     estimateSize: () => rowHeight,
-    getItemKey: (index) => results[index].course.group_id,
+    getItemKey: (index) => rows[index].key,
     overscan: 3,
     scrollMargin: listOffset,
     rangeExtractor,
     useFlushSync: false,
   });
   const virtualItems = virtualizer.getVirtualItems();
-  const focusCourse = useCallback(
+  const focusRow = useCallback(
     (index: number, lastControl: boolean) => {
       pendingFocus.current = { index, lastControl };
       setFocusedIndex(index);
@@ -75,9 +93,9 @@ function SearchTierListView({
     },
     [virtualizer],
   );
-  useImperativeHandle(ref, () => ({ focusCourse, count: results.length }), [
-    focusCourse,
-    results.length,
+  useImperativeHandle(ref, () => ({ focusRow, count: rows.length }), [
+    focusRow,
+    rows.length,
   ]);
   const observeGeometry = useCallback(() => {
     if (!scrollElement || !listRef.current) return;
@@ -88,18 +106,20 @@ function SearchTierListView({
       Math.abs(previous - offset) < 0.5 ? previous : offset,
     );
   }, [scrollElement]);
+  const measureRow = useCallback(() => {
+    if (measuredRow.current) return;
+    const row = listRef.current?.querySelector<HTMLElement>(
+      ".search-virtual-row",
+    );
+    const measured = row?.getBoundingClientRect().height ?? 0;
+    if (measured <= 0) return;
+    measuredRow.current = true;
+    setMeasuredRowHeight(measured);
+    onRowHeight?.(measured);
+    virtualizer.measure();
+  }, [onRowHeight, virtualizer]);
   useLayoutEffect(() => {
     if (!scrollElement || !listRef.current) return;
-    const measureRow = () => {
-      const row = listRef.current?.querySelector<HTMLElement>(
-        ".search-virtual-row",
-      );
-      const measured = row?.getBoundingClientRect().height ?? 0;
-      if (measured > 0 && Math.abs(measured - rowHeight) > 0.5) {
-        setRowHeight(measured);
-        virtualizer.measure();
-      }
-    };
     const measure = () => {
       observeGeometry();
       measureRow();
@@ -109,7 +129,15 @@ function SearchTierListView({
     observer.observe(scrollElement);
     observer.observe(listRef.current);
     return () => observer.disconnect();
-  }, [observeGeometry, scrollElement, results, method, rowHeight, virtualizer]);
+  }, [
+    observeGeometry,
+    scrollElement,
+    rows,
+    method,
+    rowHeight,
+    virtualizer,
+    measureRow,
+  ]);
   const focusBoundary = useCallback(
     (event: KeyboardEvent<HTMLDivElement>, index: number) => {
       const direction = event.shiftKey ? -1 : 1;
@@ -121,7 +149,7 @@ function SearchTierListView({
         ? controls.item(0) === active
         : controls.item(controls.length - 1) === active;
       if (event.key !== "Tab" || !atBoundary) return;
-      if (adjacent < 0 || adjacent >= results.length) {
+      if (adjacent < 0 || adjacent >= rows.length) {
         setFocusedIndex(null);
         if (focusedIndex === index && onBoundaryFocus(direction as -1 | 1))
           event.preventDefault();
@@ -129,10 +157,10 @@ function SearchTierListView({
       }
       if (!virtualItems.some((item) => item.index === adjacent)) {
         event.preventDefault();
-        focusCourse(adjacent, direction < 0);
+        focusRow(adjacent, direction < 0);
       }
     },
-    [results.length, virtualItems, focusedIndex, onBoundaryFocus, focusCourse],
+    [rows.length, virtualItems, focusedIndex, onBoundaryFocus, focusRow],
   );
   const completePendingFocus = useCallback((element: HTMLDivElement | null) => {
     if (!element || !pendingFocus.current) return;
@@ -155,20 +183,21 @@ function SearchTierListView({
       style={{ height: virtualizer.getTotalSize(), position: "relative" }}
     >
       {virtualItems.map((item) => {
-        const result = results[item.index];
+        const row = rows[item.index];
         return (
           <div
             key={item.key}
             ref={(element) => {
               virtualizer.measureElement(element);
+              measureRow();
               completePendingFocus(element);
             }}
             data-index={item.index}
             role="listitem"
             aria-posinset={item.index + 1}
-            aria-setsize={results.length}
+            aria-setsize={rows.length}
             className="search-virtual-row"
-            data-course-id={result.course.group_id}
+            data-result-id={row.key}
             style={{
               position: "absolute",
               top: 0,
@@ -187,16 +216,12 @@ function SearchTierListView({
             }}
             onKeyDown={(event) => focusBoundary(event, item.index)}
           >
-            <CourseCard
-              course={result.course}
-              matchSources={result.match_sources}
-              cardClassName="compact-result-card"
-              isFirst={item.index === 0}
-              isLast={item.index === results.length - 1}
-              onInteractionChange={(active) =>
-                setInteractionIndex(active ? item.index : null)
-              }
-            />
+            {row.render({
+              isFirst: item.index === 0,
+              isLast: item.index === rows.length - 1,
+              onInteractionChange: (active) =>
+                setInteractionIndex(active ? item.index : null),
+            })}
           </div>
         );
       })}

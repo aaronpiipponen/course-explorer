@@ -4,6 +4,7 @@ from fastapi import APIRouter, Response
 
 from course_explorer.search import commands
 from course_explorer.search.lookup import DisplayLanguage
+from course_explorer.serving_artifacts import DatasetEnvelope
 from course_explorer_web.reports import dataset_report_response
 from course_explorer_web.request_limits import BoundedRequest
 from course_explorer_web.serving import INCLUDE_INACTIVE_DEFAULT
@@ -45,9 +46,12 @@ def search(request: SearchRequest) -> Response:
         hub=None if embeddings is None else embeddings.hubs[0],
         projection=preloaded_lookup_projection(),
         search_group_count=None if embeddings is None else embeddings.search.group_count,
+        search_active_group_scope=(
+            None if embeddings is None else embeddings.search.active_group_scope
+        ),
         query_embedding_cache=cache.query_embeddings,
         embedding_configuration_hash=bundle.embedding_configuration_hash,
         embedding_client=bundle.search_embedding_client,
         session_factory=cache.database.factory(),
     )
-    return dataset_report_response(report, serving)
+    return dataset_report_response(report, DatasetEnvelope(dataset_identity=serving.identity))

@@ -17,13 +17,14 @@
   top: calc(100% + 8px);
   right: 0;
   width: min(340px, calc(100vw - 24px));
-  max-height: min(70vh, 560px);
+  max-height: min(90vh, 760px);
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 16px;
+  scrollbar-gutter: stable;
+  padding: 16px 8px 16px 16px;
   border: 1px solid rgb(255 255 255 / 18%);
   border-radius: 14px;
-  background: #0a0a0f;
+  background: var(--color-panel);
   box-shadow: 0 20px 60px rgb(0 0 0 / 65%);
 }
 .profile-menu {
@@ -36,7 +37,7 @@
   animation: profile-out 350ms cubic-bezier(0.22, 0.8, 0.2, 1) both;
 }
 .profile-menu .error-notice,
-.profile-dialog .error-notice {
+.profile-rename-form .error-notice {
   margin: 0.5rem 0 0;
   padding: 0.5rem 0.75rem;
   font-size: 12px;
@@ -47,12 +48,10 @@
   font:
     500 12px ui-monospace,
     monospace;
-  text-transform: lowercase;
 }
 .profile-list {
-  max-height: min(42vh, 340px);
-  overflow-x: hidden;
-  overflow-y: auto;
+  max-height: none;
+  overflow: visible;
 }
 .profile-menu-inner,
 .profile-list-inner {
@@ -61,20 +60,18 @@
 .profile-item {
   position: relative;
   overflow: hidden;
-  /* The height animation clips this box, so one pixel below the row keeps its bottom border. */
-  padding-bottom: 1px;
 }
-.profile-item + .profile-item {
-  padding-top: 5px;
-}
-.profile-item + .profile-item::before {
+.profile-item::after {
   position: absolute;
-  top: 2px;
   right: 10px;
+  bottom: 2px;
   left: 10px;
   height: 1px;
   background: rgb(255 255 255 / 10%);
   content: "";
+}
+.profile-item-gap {
+  height: 6px;
 }
 .profile-row {
   display: flex;
@@ -114,34 +111,45 @@
   font-size: 11px;
 }
 .profile-icon {
-  display: grid;
   width: 26px;
   height: 26px;
-  flex: none;
-  place-items: center;
   border: 1px solid rgb(255 255 255 / 25%);
   border-radius: 7px;
-  color: #fff;
+}
+.profile-create {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 5px 10px;
+  border: 1px dashed rgb(255 255 255 / 22%);
+  border-radius: 8px;
+  color: rgb(255 255 255 / 70%);
   background: transparent;
+  font-size: 12px;
+  text-align: left;
   cursor: pointer;
 }
-.profile-icon svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.profile-icon:hover {
+.profile-create:hover {
   border-color: #b07be8;
   background: rgb(90 30 156 / 25%);
 }
-.profile-icon.delete:hover {
-  border-color: rgb(255 138 168 / 60%);
-  color: #ff8aa8;
-  background: rgb(255 138 168 / 10%);
+.profile-create-plus {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  place-items: center;
+  color: #b07be8;
+}
+.profile-create-plus svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
 }
 .profile-save {
   display: grid;
@@ -170,6 +178,10 @@
   color: white;
   background: #111118;
 }
+.profile-rename-input::placeholder {
+  color: rgb(255 255 255 / 40%);
+  opacity: 1;
+}
 .profile-rename-input {
   width: 100%;
   margin-top: 4px;
@@ -197,16 +209,43 @@
   padding-top: 12px;
   border-top: 1px solid rgb(255 255 255 / 12%);
 }
+.profile-transfer-group {
+  display: grid;
+  gap: 8px;
+}
+.profile-transfer-group + .profile-transfer-group {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+}
+.profile-transfer-heading {
+  margin: 0;
+  color: rgb(255 255 255 / 55%);
+  font-size: 12px;
+  font-weight: 400;
+}
+.profile-transfer-group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.profile-transfer-share-row {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.profile-transfer-share-row .profile-transfer-toggle {
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+.profile-transfer-share-row .help-tip {
+  margin-left: auto;
+}
 .profile-transfer-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-.profile-transfer-controls {
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 .profile-transfer-actions-import {
   justify-content: flex-start;
@@ -240,12 +279,34 @@
   color: #fff;
   background: transparent;
   font-size: 12px;
+  text-align: left;
   cursor: pointer;
 }
-.profile-transfer-toggle:hover,
+.profile-transfer-toggle:hover:not(:disabled),
 .profile-transfer-toggle[aria-expanded="true"] {
   border-color: #b07be8;
   background: rgb(90 30 156 / 25%);
+}
+.profile-transfer-toggle:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* The canvas keeps one square box, so an advancing frame never changes the dialog's layout. */
+.plan-code-canvas {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 1;
+  margin: 16px auto 0;
+  border-radius: 8px;
+  image-rendering: pixelated;
+}
+.plan-code-caption {
+  margin: 8px 0 0;
+  color: rgb(255 255 255 / 50%);
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
 }
 .profile-export {
   display: grid;
@@ -316,7 +377,7 @@
   white-space: nowrap;
   border: 0;
 }
-/* Startup recovery screen: one centred panel over the canvas glow. */
+/* Startup recovery screen: one centered panel over the canvas glow. */
 .storage-recovery {
   display: flex;
   min-height: 100dvh;
@@ -334,7 +395,7 @@
   padding: 24px;
   border: 1px solid #b07be8;
   border-radius: 16px;
-  background: #0a0a0f;
+  background: var(--color-panel);
   box-shadow:
     0 0 0 4px rgb(176 123 232 / 10%),
     0 0 80px -10px rgb(90 30 156 / 50%);
@@ -353,15 +414,6 @@
 .recovery-actions > button {
   width: 100%;
   white-space: normal;
-}
-.recovery-confirm-foot {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-/* The two equal columns already hold the cancel control at the left edge. */
-.dialog-foot.recovery-confirm-foot > :first-child {
-  margin-right: 0;
 }
 @keyframes profile-in {
   from {
@@ -401,11 +453,14 @@
     text-align: left;
   }
   .phone-more-sheet .profile-name {
+    min-width: 0;
     max-width: none;
-    overflow: visible;
-    text-overflow: clip;
-    white-space: normal;
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .phone-more-sheet .profile-name-current {
+    color: #b07be8;
   }
   .phone-more-sheet .profile-menu {
     position: static;
@@ -427,14 +482,20 @@
     padding: 10px 12px;
   }
   .phone-more-sheet .profile-row-name {
-    overflow: visible;
-    text-overflow: clip;
+    display: -webkit-box;
+    overflow: hidden;
     white-space: normal;
     overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
   .phone-more-sheet .profile-icon {
     width: 44px;
     height: 44px;
+  }
+  .phone-more-sheet .profile-create {
+    min-height: 44px;
   }
   .phone-more-sheet .profile-icon svg {
     width: 18px;
@@ -461,8 +522,7 @@
     min-height: 44px;
     font-size: 13px;
   }
-  .phone-more-sheet .profile-transfer-actions .help-tip,
-  .structure-empty-import .profile-transfer-actions .help-tip {
+  .phone-more-sheet .profile-transfer-share-row .help-tip {
     width: 44px;
     height: 44px;
   }

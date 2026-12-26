@@ -13,11 +13,7 @@ import { effectiveCourseCredits } from "../../../solver/credits";
 import { diagnosticText, reasonText, uiText } from "../../../shared/wording";
 
 type RouteRow =
-  | {
-      kind: "course";
-      course: NonNullable<ModelNode["course"]>;
-      covered: boolean;
-    }
+  | { kind: "course"; course: NonNullable<ModelNode["course"]> }
   | { kind: "opaque"; key: string; credits: string };
 /** One route rendered as its state, credits, rows, problems and shortfalls. */
 export type RouteSummary = {
@@ -88,7 +84,7 @@ function pieceLabel(
     if (min === null) return "";
     const a = Number(min);
     const b = max === null ? a : Number(max);
-    return a === b ? `${a}` : `${a} to ${b}`;
+    return a === b ? `${a}` : `${a}–${b}`;
   };
   switch (piece.kind) {
     case "and":
@@ -143,8 +139,6 @@ function nodeTitle(
           module.code ?? uiText(language, "module"),
         );
     }
-    if (node.kind === "ignored")
-      return reasonText(node.reason ?? "ignored", language);
     return connectorLabel(node, language);
   }
   const binding =
@@ -164,10 +158,7 @@ export function buildRouteSummary(
   const rows: RouteRow[] = [];
   if (routeStates.has(path.state)) {
     for (const entry of path.new_courses)
-      rows.push({ kind: "course", course: entry.course, covered: false });
-    for (const course of path.covered_courses)
-      if (!newIds.has(course.group_id))
-        rows.push({ kind: "course", course, covered: true });
+      rows.push({ kind: "course", course: entry.course });
     for (const item of path.new_opaque_work)
       rows.push({
         kind: "opaque",
@@ -242,25 +233,161 @@ export function buildRouteSummary(
   };
 }
 
+/**
+ * Return whether a drawn box counts as completed. A course is completed when the chosen basis
+ * covers it. A module is completed when the chosen basis already fulfills its own rules or when it
+ * carries the saved Complete mark. Both read the box state the graph already evaluates.
+ */
+function completedBox(node: ModelNode): boolean {
+  const state = node.state;
+  if (state === null) return false;
+  if (node.kind === "course") return state.satisfied_by_basis;
+  return state.manually_completed || state.satisfied_by_basis;
+}
+
 /** Return the drawn route lighting of one route result. */
 export function buildRouteView(
   path: PrerequisitePath,
   model: GraphModel,
   summary: RouteSummary,
 ): RouteView {
-  const litNodes = new Set<string>([model.rootId]);
+  const litNodes = new Set<string>();
   const litEdges = new Set<string>();
-  if (routeStates.has(path.state)) {
-    for (const nodeId of path.selected_nodes) litNodes.add(nodeId);
+  // An opened course the chosen basis already covers has no work to light.
+  const root = model.nodes.find((node) => node.id === model.rootId);
+  const rootCompleted = root !== undefined && completedBox(root);
+  // An opened course the chosen basis covers leaves the drawing dim. Every other outcome keeps the
+  // root lit.
+  if (!rootCompleted) litNodes.add(model.rootId);
+  if (routeStates.has(path.state) && !rootCompleted) {
+    // A completed box stops the lighting, so no connection into or out of one is lit. The box state
+    // the graph already evaluates decides it for courses and modules. The route's own witnesses
+    // cover a course even when the drawing carries no state for it.
+    const covered = new Set(
+      path.covered_courses.map((course) => course.group_id),
+    );
+    const barriers = new Set(
+      model.nodes
+        .filter(
+          (node) =>
+            completedBox(node) ||
+            (node.kind === "course" &&
+              node.course !== undefined &&
+              covered.has(node.course.group_id)),
+        )
+        .map((node) => node.id),
+    );
     const members = new Set(path.lit_members);
-    for (const edge of model.edges)
-      if (edge.memberIds.some((memberId) => members.has(memberId))) {
-        litEdges.add(edge.id);
+    const fresh = new Set(
+      path.new_courses.map(({ course }) => course.group_id),
+    );
+    const candidates = model.edges.filter(
+      (edge) =>
+        edge.memberIds.some((memberId) => members.has(memberId)) &&
+        !barriers.has(edge.source) &&
+        !barriers.has(edge.target),
+    );
+    // Every drawn box the selected connections reach from the root. A module box that holds a
+    // still-to-be-completed member is a terminal only when a selected connection reaches it, so
+    // the boxes of the unchosen occurrences stay dim.
+    const reachable = new Set<string>();
+    const frontier = [model.rootId];
+    while (frontier.length) {
+      const current = frontier.shift()!;
+      for (const edge of candidates) {
+        if (edge.source !== current) continue;
+        if (reachable.has(edge.target)) continue;
+        reachable.add(edge.target);
+        frontier.push(edge.target);
       }
-  } else if (path.state === "no_solution" || path.state === "unresolved") {
-    for (const nodeId of path.problems.map((problem) => problem.node_id))
-      litNodes.add(nodeId);
-    for (const nodeId of path.blocked_excluded_node_keys) litNodes.add(nodeId);
+    }
+    // The lit terminals are the boxes the selected connections reach from the root: every course
+    // still to be completed and the module box that carries one. A box the selected connections
+    // cannot reach stays dim, so nothing lit floats alone.
+    const terminals = new Set<string>();
+    for (const node of model.nodes) {
+      if (
+        node.kind === "course" &&
+        node.course !== undefined &&
+        fresh.has(node.course.group_id) &&
+        reachable.has(node.id)
+      )
+        terminals.add(node.id);
+      if (
+        node.kind === "module" &&
+        reachable.has(node.id) &&
+        (node.members ?? []).some((course) => fresh.has(course.group_id))
+      )
+        terminals.add(node.id);
+    }
+    terminals.delete(model.rootId);
+    // A connector box and a connection are lit only on a selected path from the root to a lit
+    // terminal, so no lit connector is left without a lit child.
+    const forward = reachable;
+    const backward = new Set<string>();
+    const queue = [...terminals];
+    while (queue.length) {
+      const current = queue.shift()!;
+      for (const edge of candidates) {
+        if (edge.target !== current) continue;
+        if (backward.has(edge.source)) continue;
+        backward.add(edge.source);
+        queue.push(edge.source);
+      }
+    }
+    for (const nodeId of forward)
+      if (backward.has(nodeId)) litNodes.add(nodeId);
+    for (const nodeId of terminals) litNodes.add(nodeId);
+    for (const edge of candidates)
+      if (litNodes.has(edge.source) && litNodes.has(edge.target))
+        litEdges.add(edge.id);
+  } else if (
+    (path.state === "no_solution" || path.state === "unresolved") &&
+    !rootCompleted
+  ) {
+    // These outcomes carry no route work. They name the boxes that block or cannot be resolved, and
+    // each named box lights with the drawn connections that join it to the root, under the same
+    // rules: a completed box is never lit, and nothing lit floats alone.
+    const completed = new Set(
+      model.nodes.filter((node) => completedBox(node)).map((node) => node.id),
+    );
+    const edges = model.edges.filter(
+      (edge) => !completed.has(edge.source) && !completed.has(edge.target),
+    );
+    const targets = new Set(
+      [
+        ...path.problems.map((problem) => problem.node_id),
+        ...path.blocked_excluded_node_keys,
+      ].filter((nodeId) => !completed.has(nodeId)),
+    );
+    const forward = new Set<string>([model.rootId]);
+    const frontier = [model.rootId];
+    while (frontier.length) {
+      const current = frontier.shift()!;
+      for (const edge of edges) {
+        if (edge.source !== current || forward.has(edge.target)) continue;
+        forward.add(edge.target);
+        frontier.push(edge.target);
+      }
+    }
+    const backward = new Set<string>();
+    const queue = [...targets];
+    while (queue.length) {
+      const current = queue.shift()!;
+      for (const edge of edges) {
+        if (edge.target !== current || backward.has(edge.source)) continue;
+        backward.add(edge.source);
+        queue.push(edge.source);
+      }
+    }
+    for (const nodeId of forward)
+      if (backward.has(nodeId)) litNodes.add(nodeId);
+    // A named box lights only when the surviving connections join it to the root, so a box behind
+    // a completed one stays dim and nothing lit floats alone.
+    for (const nodeId of targets) if (forward.has(nodeId)) litNodes.add(nodeId);
+    for (const edge of edges)
+      if (litNodes.has(edge.source) && litNodes.has(edge.target))
+        litEdges.add(edge.id);
   }
   const levels = new Map<string, number>([[model.rootId, 0]]);
   const children = new Map<string, string[]>();

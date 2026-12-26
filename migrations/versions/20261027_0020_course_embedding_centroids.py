@@ -3,7 +3,7 @@
 Revision ID: 20261027_0020
 Revises: 20261025_0019
 
-Adds the per-represented-course hub-centred unit centroid used to apply the recommendation
+Adds the per-represented-course hub-centered unit centroid used to apply the recommendation
 relatedness floor before candidate summaries and chunks are read. The centroid is a little-endian
 float64 array of 1024 components. The table holds derived data, and the serving artifact build
 replaces every row.

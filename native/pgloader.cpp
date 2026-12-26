@@ -396,8 +396,6 @@ struct PgHandle {
     std::string display_fi;
     std::string display_en;
     Bundle cache;
-    std::set<std::string> loaded_courses;
-    std::set<std::string> loaded_modules;
     std::set<std::string> inferred_loaded;
     std::set<std::string> equivalence_loaded;
 };
@@ -423,9 +421,6 @@ public:
     {
         std::set<std::string> courses(candidates.begin(), candidates.end());
         courses.insert(chosen.begin(), chosen.end());
-        if (cache_.handle != nullptr)
-            for (const auto &entry : cache_.handle->cache.courses)
-                courses.insert(entry.first);
         if (!load_closure(courses)) return false;
         if (!bundle_.ranks || bundle_.ranks->size() != bundle_.courses.size()) build_ranks();
         return true;
@@ -932,13 +927,13 @@ bool Loader::load_modules(const std::vector<std::string> &group_ids,
         PQclear(result);
     }
 
-    auto build = [&](const std::vector<RuleRow> &rows, const std::string &id,
-                     auto &&self) -> Rule {
-        const RuleRow *row = nullptr;
-        for (const RuleRow &candidate : rows)
-            if (candidate.id == id) row = &candidate;
+    auto build = [&](const std::unordered_map<std::string, const RuleRow *> &by_id,
+                     const std::unordered_map<std::string, std::vector<const RuleRow *>> &by_parent,
+                     const std::string &id, auto &&self) -> Rule {
         Rule rule;
-        if (row == nullptr) return rule;
+        auto found = by_id.find(id);
+        if (found == by_id.end()) return rule;
+        const RuleRow *row = found->second;
         rule.type = row->type;
         rule.sibling = row->sibling;
         rule.require_min = row->require_min;
@@ -951,13 +946,17 @@ bool Loader::load_modules(const std::vector<std::string> &group_ids,
         rule.count_min = row->count_min;
         rule.count_max = row->count_max;
         rule.ref = row->ref;
+        auto children_found = by_parent.find(row->id);
+        if (children_found == by_parent.end()) return rule;
         std::vector<const RuleRow *> children;
-        for (const RuleRow &candidate : rows)
-            if (candidate.parent == row->id && candidate.id != row->id) children.push_back(&candidate);
+        for (const RuleRow *candidate : children_found->second)
+            if (candidate->id != row->id)
+                children.push_back(candidate);
         std::sort(children.begin(), children.end(), [](const RuleRow *left, const RuleRow *right) {
             return left->sibling < right->sibling;
         });
-        for (const RuleRow *child : children) rule.children.push_back(self(rows, child->id, self));
+        for (const RuleRow *child : children)
+            rule.children.push_back(self(by_id, by_parent, child->id, self));
         return rule;
     };
 
@@ -990,8 +989,16 @@ bool Loader::load_modules(const std::vector<std::string> &group_ids,
                         break;
                     }
                 if (root != nullptr) {
+                    std::unordered_map<std::string, const RuleRow *> by_id;
+                    std::unordered_map<std::string, std::vector<const RuleRow *>> by_parent;
+                    by_id.reserve(rule_rows->second.size());
+                    by_parent.reserve(rule_rows->second.size());
+                    for (const RuleRow &candidate : rule_rows->second) {
+                        by_id.emplace(candidate.id, &candidate);
+                        by_parent[candidate.parent].push_back(&candidate);
+                    }
                     version.has_rule = true;
-                    version.rule = build(rule_rows->second, root->id, build);
+                    version.rule = build(by_id, by_parent, root->id, build);
                 }
             }
             module.versions.push_back(std::move(version));
@@ -1189,7 +1196,12 @@ Bundle *load_database_facts(int handle, const std::vector<std::string> &targets,
     PackedCacheView view;
     view.handle = state;
     Loader loader(state->connection, state->cache, view);
-    if (!loader.load(candidates, chosen)) return nullptr;
+    if (!loader.load(candidates, chosen)) {
+        state->cache = Bundle();
+        state->inferred_loaded.clear();
+        state->equivalence_loaded.clear();
+        return nullptr;
+    }
     return &state->cache;
 }
 

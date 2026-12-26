@@ -29,20 +29,29 @@ def test_web_surface_preserves_catalogue_and_worker_isolation() -> None:
         (path, frozenset({"POST"}))
         for path in (
             "/api/search",
+            "/api/module-search",
             "/api/catalogue",
+            "/api/catalogue/filters",
+            "/api/plan-keys",
             "/api/comparison",
             "/api/prerequisites",
+            "/api/prerequisites-covered",
             "/api/next-courses",
             "/api/recommendations",
+            "/api/recommended-modules",
             "/api/study-structure",
             "/api/course-summaries",
             "/api/features",
             "/api/feedback",
         )
     } | {
-        ("/", frozenset({"GET"})),
-        ("/docs", frozenset({"GET"})),
-        ("/feedback", frozenset({"GET"})),
+        ("/", frozenset({"GET", "HEAD"})),
+        ("/docs", frozenset({"GET", "HEAD"})),
+        ("/feedback", frozenset({"GET", "HEAD"})),
+        ("/scan", frozenset({"GET", "HEAD"})),
+        ("/docs/{page_id}", frozenset({"GET", "HEAD"})),
+        ("/robots.txt", frozenset({"GET", "HEAD"})),
+        ("/sitemap.xml", frozenset({"GET", "HEAD"})),
         ("/api/feedback/definition", frozenset({"GET"})),
     }
     assert any(getattr(route, "path", None) == "/assets" for route in _walk(app.routes))

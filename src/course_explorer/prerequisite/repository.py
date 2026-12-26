@@ -357,6 +357,26 @@ class InferredPrerequisiteRepository(InferredSetRead, InferredSetPublisher):
                 )
             return {target_group_id: results[target_group_id] for target_group_id in requested}
 
+    def group_ids_with_expression(self) -> tuple[str, ...]:
+        """Return the canonical targets that carry a stored inferred expression, sorted.
+
+        The read answers whether a target's prerequisites are known to the inferred store, so a
+        search filter can tell an unjudgeable target from one it can judge. It carries identities
+        only, and an expression of ``None`` is not counted.
+        """
+        with self._factory() as session:
+            return tuple(
+                session.scalars(
+                    select(Course.group_id)
+                    .join(
+                        InferredPrerequisiteSet,
+                        InferredPrerequisiteSet.target_course_id == Course.id,
+                    )
+                    .where(InferredPrerequisiteSet.expression.is_not(None))
+                    .order_by(Course.group_id)
+                )
+            )
+
     def find_candidate_group_ids(
         self, source_group_ids: Collection[str], *, active_only: bool = True
     ) -> tuple[str, ...]:

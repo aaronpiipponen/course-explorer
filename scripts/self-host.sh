@@ -9,12 +9,14 @@
 #   scripts/self-host.sh down [--shared-root PATH]
 #   scripts/self-host.sh publish [--shared-root PATH]
 #   scripts/self-host.sh unpublish [--shared-root PATH]
-#   scripts/self-host.sh deploy [--shared-root PATH]
+#   scripts/self-host.sh deploy [--shared-root PATH] [--skip-artifacts]
 #
 # `example` and `real-database` run one setup workflow inside the administration image and start
 # the services. `up` builds and starts the configured stack, and `down` stops it and keeps every
 # volume and dataset. `publish` and `unpublish` write or remove the configured instance's site file
 # of the machine-wide proxy, and `deploy` runs one container deployment of the checkout.
+# `--skip-artifacts` on `deploy` leaves the current serving artifacts and their prune alone, for a
+# change that touches neither the artifact build nor the data.
 #
 # The setup image is tagged per checkout, so two checkouts on one daemon never share it. The
 # `example`, `real-database`, `up` and `deploy` verbs build it, and `down`, `publish` and `unpublish`
@@ -35,10 +37,12 @@ SHARED_ROOT_GIVEN=0
 if [[ -n "${COURSE_EXPLORER_SHARED_ROOT:-}" ]]; then
     SHARED_ROOT_GIVEN=1
 fi
+SKIP_ARTIFACTS=0
 VERBS="example real-database up down publish unpublish deploy"
 
 usage() {
     printf 'usage: scripts/self-host.sh {%s} [--shared-root PATH]\n' "${VERBS// /|}" >&2
+    printf '       scripts/self-host.sh deploy [--shared-root PATH] [--skip-artifacts]\n' >&2
 }
 
 refuse() {
@@ -71,12 +75,21 @@ while [[ $# -gt 0 ]]; do
             SHARED_ROOT_GIVEN=1
             shift 2
             ;;
+        --skip-artifacts)
+            SKIP_ARTIFACTS=1
+            shift
+            ;;
         *)
             usage
             exit 1
             ;;
     esac
 done
+
+if [[ "$SKIP_ARTIFACTS" == 1 && "$verb" != deploy ]]; then
+    usage
+    exit 1
+fi
 
 if ! docker --version >/dev/null 2>&1; then
     refuse "Docker is not available; install Docker Engine"
@@ -90,6 +103,9 @@ fi
 if ! git -C "$CHECKOUT" rev-parse --git-dir >/dev/null 2>&1; then
     refuse "Git is not available, or $CHECKOUT is not a Git checkout"
 fi
+# A linked worktree's `.git` file names a host path inside the shared repository, which the setup
+# image cannot resolve, so the host's answer is passed in.
+GIT_COMMON_DIR="$(git -C "$CHECKOUT" rev-parse --path-format=absolute --git-common-dir)"
 if [[ ! -w "$SOCKET" ]]; then
     refuse "this account cannot write $SOCKET; add it to the docker group and start a new login session"
 fi
@@ -175,6 +191,7 @@ run_image() {
         --env "PYTHONPATH=$CHECKOUT/src" \
         ${shared_env[@]+"${shared_env[@]}"} \
         --env "COURSE_EXPLORER_HOST_ROOT=$CHECKOUT" \
+        --env "COURSE_EXPLORER_GIT_COMMON_DIR=$GIT_COMMON_DIR" \
         --env "COURSE_EXPLORER_HOST_HOME=$HOME" \
         --env "COURSE_EXPLORER_SSH_DIR=$SSH_DIR" \
         --volume "$CHECKOUT:$CHECKOUT" \
@@ -202,7 +219,11 @@ case "$verb" in
         run_image scripts/admin.py self-host up
         ;;
     deploy)
-        run_image scripts/admin.py deploy
+        deploy_args=()
+        if [[ "$SKIP_ARTIFACTS" == 1 ]]; then
+            deploy_args=(--skip-artifacts)
+        fi
+        run_image scripts/admin.py deploy ${deploy_args[@]+"${deploy_args[@]}"}
         ;;
     down)
         run_image -m course_explorer_admin.compose --non-interactive -- down

@@ -60,17 +60,20 @@ def _bind_proof_root(
     *,
     selection_enabled: bool,
     embeddings_enabled: bool,
-) -> Path:
-    """Build one temporary checkout and bind every owner root and setting the report reads.
+) -> tuple[Path, Path]:
+    """Build one temporary checkout and one host checkout and bind every root the report reads.
 
     The configuration, migrations and environment file are links to this checkout, so the database
     settings compose from the checkout's own values and the other settings take the example values
     the integration fixture places in the process environment. The report's state root and
-    artifact build resolve to the temporary tree.
+    artifact build resolve to this temporary tree, and the host directory totals read the host
+    checkout named in the service environment.
     """
     root = scratch_repository(tmp_path / "checkout")
     (root / "data").mkdir()
-    (root / "models").mkdir()
+    host_root = tmp_path / "host-checkout"
+    (host_root / "data").mkdir(parents=True)
+    (host_root / "models").mkdir()
     state = root / _STATE_ROOT
     if selection_enabled:
         receipt_directory = state / "datasets" / INITIAL_ID
@@ -111,12 +114,15 @@ def _bind_proof_root(
     monkeypatch.setenv("WEB_WORKERS", str(_WEB_WORKERS))
     # The settings composition and the selected-dataset resolution both read this one owner.
     monkeypatch.setattr(administration, "repository_root", lambda: root)
+    # Inside the administration container the host checkout path comes from the service
+    # environment, so the host member reads that path rather than the container copy.
+    monkeypatch.setenv(compose.HOST_ROOT_ALIAS, str(host_root))
     if not embeddings_enabled:
-        return root
+        return root, host_root
     directory = _write_embedding_directory()
     os.utime(directory / "embedding-hub.json", (ancient, ancient))
     os.utime(directory / "embedding-outcomes-hub.json", (tomorrow, tomorrow))
-    return root
+    return root, host_root
 
 
 class _ServerProcessBoundary:
@@ -230,7 +236,7 @@ def test_server_status_reports_server_owned_facts(
     embeddings_enabled: bool,
 ) -> None:
     """One report states the measured, configured, receipt and checkout facts it owns."""
-    root = _bind_proof_root(
+    root, host_root = _bind_proof_root(
         monkeypatch,
         tmp_path,
         selection_enabled=selection_enabled,
@@ -243,7 +249,7 @@ def test_server_status_reports_server_owned_facts(
         outside_data = tmp_path / "outside-data"
         (root / "data").rename(outside_data)
         (root / "data").symlink_to(outside_data)
-    boundary = _ServerProcessBoundary(root=root, running=running)
+    boundary = _ServerProcessBoundary(root=host_root, running=running)
     engines: list[str] = []
     real_engine_factory = server.create_database_engine
     monkeypatch.setattr(compose, "docker_needs_sudo", lambda: True)

@@ -1,30 +1,42 @@
 # Held-out local model quality
 
-This report compares the local language models' judged prerequisite quality on held-out courses and states the selected model and policy.
+This log compares the local language models' judged prerequisite quality on held-out courses and states the selected model and policy.
 
-**Evidence status:** Comparative. **Run dates:** 28 and 29 September 2026.
+**Development log.** Runs of 28 and 29 September 2026. Each target was answered once and every finding was judged once by one judge.
 
-The [Experiments section](/docs/experiments/README.md#inference) states the catalogue, the hardware and the evidence labels. The [local model hardware and throughput](/docs/experiments/inference/local-model-hardware-and-throughput.md) report states the fit envelope, the context keys and the measured rates. [Reference answers and judging](/docs/experiments/inference/reference-answers-and-judging.md) states the reference answers, the judge and the verdict rubric. The [confidence and flag calibration](/docs/experiments/inference/confidence-and-flag-calibration.md) report states the rule fitted to confidence and finding flags. Candidate retrieval and packet selection are separate reports. The [Inference experiments limitations](/docs/experiments/inference/README.md#limitations) state the category-wide limits.
+**Outcome:** Qwen3.8-27B IQ3-MIX was selected with no quality filter, on a supported share of 0.62 (111 of 178 findings) and 0.54 on required findings (54 of 100). ByteShape, Qwen3.6-35B-A3B, gpt-oss-20b and Nemotron-3-Nano-30B-A3B were not adopted.
 
-Three models produced judged findings on the held-out cohort, and the difference between their judged support carries the main claim. The [Inference experiments](/docs/experiments/inference/README.md) overview places this report in the category.
+The [Experiments section](/docs/experiments/README.md#inference) states the catalogue and the hardware. The [local model hardware and throughput](/docs/experiments/inference/local-model-hardware-and-throughput.md) log states the fit envelope, the context keys and the measured rates. [Reference answers and judging](/docs/experiments/inference/reference-answers-and-judging.md) states the reference answers, the judge and the verdict rubric.
+
+The [confidence and flag calibration](/docs/experiments/inference/confidence-and-flag-calibration.md) log states the rule fitted to confidence and finding flags. Candidate retrieval and packet selection are separate logs. The [Inference experiments limitations](/docs/experiments/inference/README.md#limitations) state the category-wide limits.
+
+Three models produced judged findings on the held-out cohort, and the difference between their judged support carries the main claim. The [Inference experiments](/docs/experiments/inference/README.md) overview places this log in the category.
 
 ## The question
 
-[Inference](/docs/backend/inference/inference.md#what-inference-produces) asks one local model to propose the prerequisites of one target course from 50 candidate courses. The packet bounds what the model can name, and the prompt and schema bound the form of the answer. One unit of an answer is a finding: one required option, one recommended option or one equivalence group. The remaining question is whether the answer is right: whether a named course is knowledge the target expects on entry, whether the required or recommended category is right, and whether an equivalence group is course-wide.
+[Inference](/docs/backend/inference/inference.md#what-inference-produces) asks one local model to propose the prerequisites of one target course from 50 candidate courses. The packet bounds what the model can name. The prompt and schema bound the form of the answer.
+
+One unit of an answer is a finding: one required option, one recommended option or one equivalence group. The remaining question is whether the answer is right. A right answer names a course the target expects on entry, uses the right required or recommended category, and puts an equivalence group at course-wide scope.
 
 This line measured that question on courses the model had not been tuned on. It asked four things. Which local model produced the strongest supported findings? Was its answer valid often enough to run? Could its own confidence and finding flags remove harmful claims without removing supported ones? And which model and routing policy should produce the catalogue?
 
-The quality ordering used here places a right course in the right category first, a right course in the wrong required or recommended category second, and an omission third. A course that is not a prerequisite at all is the error that matters. That ordering is why an unsupported required finding carries more weight than an omitted finding, and why unsupported counts stand beside every supported share in this report.
+The quality ordering used here places a right course in the right category first, a right course in the wrong required or recommended category second, and an omission third. A course that is not a prerequisite at all is the error that matters. That ordering is why an unsupported required finding carries more weight than an omitted finding, and why unsupported counts stand beside every supported share in this log.
 
-Quality here is not candidate recall. A course missing from the 50-candidate packet is invisible to every model, and no model quality can recover it. [Candidate retrieval and reranking](/docs/experiments/inference/candidate-retrieval-and-reranking.md) and [candidate packet selection](/docs/experiments/inference/candidate-packet-selection.md) measure that side. Speed is separate and is measured on [the hardware report](/docs/experiments/inference/local-model-hardware-and-throughput.md). Throughput did not decide the model, because the fastest models were not the best supported.
+Quality here is not candidate recall. A course missing from the 50-candidate packet is invisible to every model, and no model quality can recover it. [Candidate retrieval and reranking](/docs/experiments/inference/candidate-retrieval-and-reranking.md) and [candidate packet selection](/docs/experiments/inference/candidate-packet-selection.md) measure that side. Speed is separate and is measured on [the hardware log](/docs/experiments/inference/local-model-hardware-and-throughput.md). Throughput did not decide the model, because the fastest models were not the best supported.
 
 ## Held-out packets and the comparison
 
-The comparison used 200 active target courses with a representative version, fixed before any answer was generated. They are disjoint from the fixed 100-target development set, and every prompt-example target and candidate is excluded, as [candidate retrieval and reranking](/docs/experiments/inference/candidate-retrieval-and-reranking.md) states. Each target has a CE-only packet, meaning 50 candidates selected by the cross-encoder alone from a 1,000-candidate pool. The packet carries the target and the candidate descriptors with their teaching text. It carries no retrieval score, rank value or official prerequisite label.
+The comparison used 200 active target courses with a representative version, fixed before any answer was generated. They are disjoint from the fixed 100-target development set. Every prompt-example target and candidate is excluded, as [candidate retrieval and reranking](/docs/experiments/inference/candidate-retrieval-and-reranking.md) states.
 
-The four local artifacts are Qwen3.8-27B IQ3_S ByteShape, Qwen3.8-27B IQ3-MIX (MIX below), Qwen3.6-35B-A3B UD-IQ3_S and gpt-oss-20b MXFP4. Nemotron-3-Nano-30B-A3B was dropped before the comparison, so no quality number covers it. [The hardware report](/docs/experiments/inference/local-model-hardware-and-throughput.md) records its probe.
+Each target has a CE-only packet, meaning 50 candidates selected by the cross-encoder alone from a 1,000-candidate pool. The packet carries the target and the candidate descriptors with their teaching text. It carries no retrieval score, rank value or official prerequisite label.
 
-The 200 split into two groups fixed before any output. The 50 tuning targets were used to tune ByteShape's prompt and were not part of the comparison. The other 150 were the held-out complement, never used to tune ByteShape. Before any output existed, the 150 were ordered by rendered CE user-prompt character length and target identity. The 50 comparison targets are the size quantiles at the integer-floor indices `(i * 149) // 49` for `i = 0` to `49`, so the smallest and largest packets are included. Their rendered user-prompt sizes span 38,967 to 270,860 characters. The 50 is the shared comparison cohort and the distinct-target validation set for any ByteShape drop or demote rule. The other 100 are the rule-fit set.
+The four local artifacts are Qwen3.8-27B IQ3_S ByteShape, Qwen3.8-27B IQ3-MIX (MIX below), Qwen3.6-35B-A3B UD-IQ3_S and gpt-oss-20b MXFP4. Nemotron-3-Nano-30B-A3B was dropped before the comparison, so no quality number covers it. [The hardware log](/docs/experiments/inference/local-model-hardware-and-throughput.md) records its probe.
+
+The 200 split into two groups fixed before any output. The 50 tuning targets were used to tune ByteShape's prompt and were not part of the comparison. The other 150 were the held-out complement, never used to tune ByteShape.
+
+Before any output existed, the 150 were ordered by rendered CE user-prompt character length and target identity. The 50 comparison targets are the size quantiles at the integer-floor indices `(i * 149) // 49` for `i = 0` to `49`, so the smallest and largest packets are included. Their rendered user-prompt sizes span 38,967 to 270,860 characters.
+
+The 50 is the shared comparison cohort and the distinct-target validation set for any ByteShape drop or demote rule. The other 100 are the rule-fit set.
 
 The cohort split and the models that ran each set are tabulated below.
 
@@ -51,13 +63,19 @@ Validity here means the response parsed against the strict result schema. The ta
 | Qwen3.6-35B-A3B | 50 | 48 | 2 | 109 | Two invalid answers retained, one further finding unjudgeable |
 | gpt-oss-20b | 50 | 0 | 50 | 0 | Empty content on every attempt |
 
-The gpt-oss failure is a model and runtime interaction, not a slow answer. All 50 attempts returned HTTP 200 with `finish_reason=length`, 8,192 completion tokens and empty content, because the harmony analysis channel consumed the whole output cap. [The hardware report](/docs/experiments/inference/local-model-hardware-and-throughput.md) states the request shapes tried and the runtime constraint. No valid gpt-oss result exists, and no substitute was used for it.
+The gpt-oss failure is a model and runtime interaction, not a slow answer. All 50 attempts returned HTTP 200 with `finish_reason=length`, 8,192 completion tokens and empty content, because the harmony analysis channel consumed the whole output cap. [The hardware log](/docs/experiments/inference/local-model-hardware-and-throughput.md) states the request shapes tried and the runtime constraint. No valid gpt-oss result exists, and no substitute was used for it.
 
 Qwen3.6 returned 48 valid answers from 50 targets. The two invalid responses were retained as invalid and were not repaired. Its 109 judged findings carry the supported shares below. An invalid answer cannot become a proposal.
 
 ## Judged support
 
-Every finding that could be judged was judged blind against the teaching text the model had been given, by the same judge model and rubric as the reference corpus. The verdicts are `supported`, `partly`, `unsupported` and `unclear`. A `supported` verdict means the supplied teaching text supports the claim under the rubric. A `partly` verdict can mean a partial AND option or a wrong category, and the local `partly` findings were not re-judged at a finer grain. `partly` and `unclear` are never folded into `supported`. The supported share is supported findings divided by judged findings. The rubric and the limits it imposes are on [Reference answers and judging](/docs/experiments/inference/reference-answers-and-judging.md#limits-of-judged-support).
+Every finding that could be judged was judged blind against the teaching text the model had been given, by the same judge model and rubric as the reference corpus. The verdicts are `supported`, `partly`, `unsupported` and `unclear`.
+
+A `supported` verdict means the supplied teaching text supports the claim under the rubric. A `partly` verdict can mean a partial AND option or a wrong category, and the local `partly` findings were not re-judged at a finer grain.
+
+`partly` and `unclear` are never folded into `supported`. The supported share is supported findings divided by judged findings. A higher share means more of the judged findings held up under the rubric.
+
+The rubric and the limits it imposes are on [Reference answers and judging](/docs/experiments/inference/reference-answers-and-judging.md#limits-of-judged-support).
 
 | Model | Findings | Supported | Partly | Unsupported | Unclear | Supported share | Required supported | Recommended supported | Equivalence supported | Outright unsupported |
 |---|---:|---:|---:|---:|---:|---:|---|---|---|---|
@@ -77,7 +95,9 @@ MIX leads ByteShape by 23 findings on all findings. ByteShape's equivalence lead
 
 ## Secondary corrected-reference comparison
 
-The second measure compares each complete answer with the corrected reference, canonically and independently of option order. Precision and recall count exact option or equivalence findings. Structural equality requires the whole result to match. This measure is secondary. The reference is single-sample and incomplete, and it carries more findings than any local model emits, as [the reference method](/docs/experiments/inference/reference-answers-and-judging.md) states. On the ByteShape 150 it holds 239 findings against 168 emitted, so a low F1 is expected by construction and is not an accuracy score.
+The second measure compares each complete answer with the corrected reference, canonically and independently of option order. Precision and recall count exact option or equivalence findings. Structural equality requires the whole result to match. This measure is secondary.
+
+The reference is single-sample and incomplete, and it carries more findings than any local model emits, as [the reference method](/docs/experiments/inference/reference-answers-and-judging.md) states. On the ByteShape 150 it holds 239 findings against 168 emitted, so a low F1 is expected by construction and is not an accuracy score.
 
 | Model | Cohort | Precision | Recall | F1 | Structural equal |
 |---|---|---:|---:|---:|---:|
@@ -87,7 +107,11 @@ The second measure compares each complete answer with the corrected reference, c
 
 ByteShape's F1 was 0.230 on its 100 fit targets and 0.247 on the validation 50. MIX's F1 was 0.155 on the shared 50 and 0.211 on the other 100. MIX's combined 0.192 sits below ByteShape's 0.236, so this measure reverses the order of the two strongest models. That reversal is why the secondary measure did not decide the model. It is a disagreement diagnostic, and the primary measure is the blind judged support.
 
-Over ByteShape's 150 targets, 47 results were structurally equal. The mean was 1.3 missing and 0.8 extra option findings per target, with 191 missing and 120 extra option findings in total. A count difference is not a judgment that each reference item is correct or that each extra item is harmful, and no numeric breakpoint was selected from these counts. The corrected reference's 45 target-not-member equivalence groups were judged against the target rather than only among the members, which affects the secondary comparison of those groups. [The reference method](/docs/experiments/inference/reference-answers-and-judging.md#the-equivalence-exception) states the exception.
+Over ByteShape's 150 targets, 47 results were structurally equal. The mean was 1.3 missing and 0.8 extra option findings per target, with 191 missing and 120 extra option findings in total.
+
+A count difference is not a judgment that each reference item is correct or that each extra item is harmful. No numeric breakpoint was selected from these counts.
+
+The corrected reference's 45 target-not-member equivalence groups were judged against the target rather than only among the members. That affects the secondary comparison of those groups. [The reference method](/docs/experiments/inference/reference-answers-and-judging.md#the-equivalence-exception) states the exception.
 
 ## Required versus recommended
 
@@ -124,13 +148,15 @@ A reason that names two possibilities of one group, such as an equivalent course
 
 Observed: no reason describes the candidate as unrelated to the target. All 28 related-background reasons belong to `partly` findings. Of the 15 `unsupported` findings, 11 name a course with the same content as the target. The 15 fall on nine target courses, and three of those targets carry nine of them, with four, three and two findings.
 
-Interpreted: the two verdicts separate two kinds of miss. A `partly` required finding is mostly a related course in too strong a category, which is the second place in the quality ordering this report uses. An `unsupported` required finding is mostly a course that belongs in an equivalence group or in no finding, and three targets with several same-content courses among their candidates produced nine of the 15.
+Interpreted: the two verdicts separate two kinds of miss. A `partly` required finding is mostly a related course in too strong a category, which is the second place in the quality ordering this log uses. An `unsupported` required finding is mostly a course that belongs in an equivalence group or in no finding, and three targets with several same-content courses among their candidates produced nine of the 15.
 
 The grouping carries the limits of the verdicts it reads. The reasons come from the one judge, and no human read the 46 findings. ByteShape's and Qwen3.6's reasons were not grouped.
 
 ## Confidence and flags as a filter
 
-A rule built from ByteShape's own confidence and finding flags was fitted on the 100 fit targets and applied as fitted to the distinct 50. It failed on both cohorts, because neither signal marked a harmful claim, and no candidate rule improved F1 on either cohort. Target-level routing confidence and routing flags marked targets with no unsupported finding rather than harmful ones, so they could not calibrate a reroute rule either. [Confidence and flag calibration](/docs/experiments/inference/confidence-and-flag-calibration.md) states the rule fit, its counts and the routing groups.
+A rule built from ByteShape's own confidence and finding flags was fitted on the 100 fit targets and applied as fitted to the distinct 50. It failed on both cohorts, because neither signal marked a harmful claim, and no candidate rule improved F1 on either cohort.
+
+Target-level routing confidence and routing flags marked targets with no unsupported finding rather than harmful ones, so they could not calibrate a reroute rule either. [Confidence and flag calibration](/docs/experiments/inference/confidence-and-flag-calibration.md) states the rule fit, its counts and the routing groups.
 
 MIX adds no separation signal, and the ByteShape rule was not fitted to MIX, so a MIX-specific filter would need its own calibration. The selected policy applies no confidence cutoff, no finding drop, no demotion and no uncertainty-triggered reroute. Confidence and both flag sets are stored as raw evidence.
 
@@ -160,9 +186,11 @@ The model and policy below were selected on 2026-09-29 and applied to the full-c
 | Known limit | 15 unsupported required findings treated as uncertainty, not as fact |
 | Not selected | ByteShape, Qwen3.6-35B-A3B, gpt-oss-20b and Nemotron-3-Nano-30B-A3B |
 
-The two local keys are on [the hardware report](/docs/experiments/inference/local-model-hardware-and-throughput.md), and [the fit rule](/docs/backend/inference/inference-scheduling.md#the-fit-rule) states the rule the product applies. The product routing policy supplies no fallback route. A caller can supply one explicit oversize route, and this run supplied one.
+The two local keys are on [the hardware log](/docs/experiments/inference/local-model-hardware-and-throughput.md), and [the fit rule](/docs/backend/inference/inference-scheduling.md#the-fit-rule) states the rule the product applies. The product routing policy supplies no fallback route. A caller can supply one explicit oversize route, and this run supplied one.
 
-The 15 unsupported required findings are the part of the result a reader can act on in the product. A reader who finds an inferred course wrong can mark it [Excluded](/docs/guides/prerequisites.md#exclude-a-course-or-a-requirement), and the route then does not pass through it. That remedy does not make the remaining inferred output official data. The 15 findings are findings whose supplied text did not support the claim, not proof that the courses are not prerequisites. Of the 15, 11 name a course with the same content as the target, as [Reasons for partly and unsupported required findings](#reasons-for-partly-and-unsupported-required-findings) states.
+The 15 unsupported required findings are the part of the result a reader can act on in the product. A reader who finds an inferred course wrong can mark it [Excluded](/docs/guides/prerequisites.md#exclude-a-course-or-a-module), and the route then does not pass through it. That remedy does not make the remaining inferred output official data.
+
+The 15 findings are findings whose supplied text did not support the claim. They are not proof that the courses are not prerequisites. Of the 15, 11 name a course with the same content as the target, as [Reasons for partly and unsupported required findings](#reasons-for-partly-and-unsupported-required-findings) states.
 
 The full-catalogue run applied this configuration with one explicit capacity route that sent a packet fitting neither local key whole to DeepSeek V4.1 Flash. [The full-catalogue inference run](/docs/experiments/inference/full-catalogue-inference-run.md) records that route and its count. That route is an example of the caller-supplied route, not a product fallback.
 
@@ -179,7 +207,7 @@ The full-catalogue run applied this configuration with one explicit capacity rou
 
 ### Interpreted
 
-MIX is the strongest of the measured models on the primary measure, on all findings and on required findings. The lead is 0.10 on all findings, on one night of single samples, so it is a lead rather than a decisive separation. ByteShape's equivalence lead and secondary F1 lead do not make it the stronger overall model, because the secondary measure is a disagreement diagnostic and not truth.
+MIX is the strongest of the measured models on the primary measure, on all findings and on required findings. The lead is 0.10 on all findings, on one batch of single samples, so it is a lead rather than a decisive separation. ByteShape's equivalence lead and secondary F1 lead do not make it the stronger overall model, because the secondary measure is a disagreement diagnostic and not truth.
 
 Required is the weak category for every model. The selected policy publishes the measured output despite that weakness, rather than adding a filter that the ByteShape fit shows does not separate harmful claims. The supported shares are conditioned on emission and measure findings rather than recall, as the [category limitations](/docs/experiments/inference/README.md#limitations) state. Qwen3.6 emitted the fewest findings and scored lowest, so emission volume alone does not explain the ranking.
 
@@ -196,7 +224,7 @@ Required is the weak category for every model. The selected policy publishes the
 - An `unsupported` verdict does not mean the course is not a prerequisite. It means the supplied text did not support the claim under the rubric, and the judge may be wrong.
 - A `supported` verdict does not mean the university publishes that prerequisite. It means the supplied text supports the claim.
 - The supported shares are not exhaustive ground truth and they are not a recall measure, as the [category limitations](/docs/experiments/inference/README.md#limitations) state. They cover the findings a model emitted, and 43 of ByteShape's 150 targets emitted none.
-- The MIX lead and ByteShape's equivalence lead are single-night observations on fixed cohorts, not guarantees. The equivalence rubric is strict, so its verdicts were treated as a lower bound.
+- The MIX lead and ByteShape's equivalence lead are single-batch observations on fixed cohorts, not guarantees. The equivalence rubric is strict, so its verdicts were treated as a lower bound.
 - The Qwen3.6 result covers the 48 valid answers and the 50 packets it saw.
 
 ## Limitations
@@ -217,7 +245,11 @@ The ranking is a comparison on fixed cohorts under one judge. The judge is one m
 
 ### Validity was schema-only
 
-The local runner checked the response against the strict result schema and did not require every named course to appear in the supplied packet. One Qwen3.6 finding named `HIS.HIA.100`, a course its packet did not carry. The judge had no supplied teaching text for that course, so the finding was recorded as unjudgeable and is excluded from the judged totals. A schema-valid answer can therefore cite an unsupplied course, and the 48 valid Qwen3.6 answers and the 150 valid answers of ByteShape and of MIX are schema-valid, not necessarily packet-membership-valid. The reference corpus used a stricter check that also required every named code to appear in its packet.
+The local runner checked the response against the strict result schema and did not require every named course to appear in the supplied packet. One Qwen3.6 finding named `HIS.HIA.100`, a course its packet did not carry. The judge had no supplied teaching text for that course, so the finding was recorded as unjudgeable and is excluded from the judged totals.
+
+A schema-valid answer can therefore cite an unsupplied course. The 48 valid Qwen3.6 answers and the 150 valid answers of ByteShape and of MIX are schema-valid, not necessarily packet-membership-valid.
+
+The reference corpus used a stricter check that also required every named code to appear in its packet.
 
 ### The prompt family is not pristine
 

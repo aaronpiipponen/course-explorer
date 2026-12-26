@@ -14,7 +14,7 @@
   </defs>
   <rect width="960" height="680" rx="12" fill="#232434"/>
 
-  <rect x="344" y="184" width="272" height="208" rx="8" fill="none" stroke="#a98ae0"
+  <rect x="344" y="184" width="272" height="224" rx="8" fill="none" stroke="#a98ae0"
         stroke-width="1.5"/>
   <text x="348" y="176" font-size="16" fill="#a3a4b8">Label-safe inputs</text>
 
@@ -38,10 +38,10 @@
   <text x="800" y="226" text-anchor="middle" font-size="16" fill="#ececf2">Retrieval and rerank</text>
   <text x="800" y="248" text-anchor="middle" font-size="14" fill="#a3a4b8">From the packet</text>
 
-  <rect x="360" y="312" width="240" height="64" rx="8" fill="#2e3045"
+  <rect x="360" y="296" width="240" height="96" rx="8" fill="#2e3045"
         stroke="#4a4c6b" stroke-width="1.5"/>
-  <text x="480" y="338" text-anchor="middle" font-size="16" fill="#ececf2">Prompt cells</text>
-  <text x="480" y="360" text-anchor="middle" font-size="14"
+  <text x="480" y="340" text-anchor="middle" font-size="16" fill="#ececf2">Prompt cells</text>
+  <text x="480" y="362" text-anchor="middle" font-size="14"
         fill="#a3a4b8">Effective and official</text>
 
   <rect x="680" y="312" width="240" height="64" rx="8" fill="#2e3045"
@@ -77,11 +77,11 @@
         marker-end="url(#arrow)"/>
   <polyline points="280,136 336,136 336,232 360,232" fill="none" stroke="#a3a4b8"
             stroke-width="1.5" marker-end="url(#arrow)"/>
-  <polyline points="280,168 312,168 312,328 360,328" fill="none" stroke="#a3a4b8"
+  <polyline points="280,168 312,168 312,320 360,320" fill="none" stroke="#a3a4b8"
             stroke-width="1.5" marker-end="url(#arrow)"/>
-  <polyline points="280,440 292,440 292,360 360,360" fill="none" stroke="#a3a4b8"
+  <polyline points="280,440 292,440 292,384 360,384" fill="none" stroke="#a3a4b8"
             stroke-width="1.5" marker-end="url(#arrow)"/>
-  <line x1="280" y1="344" x2="344" y2="344" stroke="#a3a4b8" stroke-width="1.5"
+  <polyline points="280,344 300,344 300,352 360,352" fill="none" stroke="#a3a4b8" stroke-width="1.5"
         stroke-dasharray="5 4" marker-end="url(#arrow)"/>
   <line x1="600" y1="232" x2="680" y2="232" stroke="#a3a4b8" stroke-width="1.5"
         marker-end="url(#arrow)"/>

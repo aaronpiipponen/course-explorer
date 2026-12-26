@@ -32,7 +32,7 @@ The check reads the `Host` and `Origin` headers alone, so a forwarded host or sc
 
 A `GET` or `HEAD` of exactly `/` or of a path that begins `/assets/` is admitted after the lock and the exact-site checks and before any cookie is read. The built shell and its built assets need no session. The request creates no session, touches no session, runs no command and appends no record.
 
-The address `/assets` without its trailing slash is not the static exception, and a `POST` of the shell or an asset path uses the ordinary session and CSRF flow. A request for an asset the build does not hold answers the mount's own `404` rather than another file. A build that is absent fails when it is requested.
+The address `/assets` without its trailing slash is not the static exception. A `POST` of the shell or an asset path uses the ordinary session and CSRF flow. A request for an asset the build does not hold answers the mount's own `404` rather than another file. A build that is absent fails when it is requested.
 
 ### The session requirement
 
@@ -49,6 +49,8 @@ A method other than `GET`, `HEAD` or `OPTIONS` needs the exact origin and a live
 An admitted request refreshes its own session's idle clock and carries that session in the request state. A websocket scope is closed with code 1008.
 
 ### Refusal outcomes
+
+The table lists each refusal, its status and its effect.
 
 | Situation | Status | Body | Effect |
 |---|---|---|---|
@@ -71,7 +73,9 @@ An administration session is one signed-in grant held in the backend process's m
 
 The cookie is `__Host-course-explorer-admin` with `Secure`, `HttpOnly`, `SameSite=Strict` and `Path=/`. It carries no `Domain` attribute and no persistent `Max-Age` or `Expires` value, because the server owns the lifetime. A successful sign-in turns the anonymous session into a signed-in session, rotates the cookie to a fresh server-side token and issues a fresh CSRF token.
 
-A session expires when the time since its last admitted request reaches `ADMIN_WEB_SESSION_IDLE_MINUTES` or the time since its creation reaches `ADMIN_WEB_SESSION_MAX_HOURS`. The example file sets 30 minutes and 12 hours. Expiry is checked at the boundary itself. An expired entry is dropped when its cookie is next resolved, and the next `GET /auth/session` creates an anonymous session when the creation limit admits one. An admitted request refreshes only the idle clock. A built shell or asset request reads no cookie and refreshes nothing, and a refused request refreshes nothing.
+A session expires when the time since its last admitted request reaches `ADMIN_WEB_SESSION_IDLE_MINUTES` or the time since its creation reaches `ADMIN_WEB_SESSION_MAX_HOURS`. The example file sets 30 minutes and 12 hours. Expiry is checked at the boundary itself.
+
+An expired entry is dropped when its cookie is next resolved, and a created session drops every expired entry before it is stored. The next `GET /auth/session` creates an anonymous session when the creation limit admits one. An admitted request refreshes only the idle clock. A built shell or asset request reads no cookie and refreshes nothing, and a refused request refreshes nothing.
 
 Several sessions may exist at once, and each expires on its own. Sign-out ends the one session that asks for it and deletes its cookie. Replacing the administration password invalidates every authenticated session on its next request, because the session is checked against the stored credential identity.
 
@@ -126,9 +130,23 @@ The command log is the file `data/admin-web/command-log`. It holds the last `ADM
 
 A successful sign-in appends one `login` entry with exit code `0`. A failed sign-in appends `failed-login` with exit code `1`. The failure that creates the lock appends `lock` with exit code `403` and duration `0.0`. The three events use the same file and the same entry shape as a command outcome.
 
-Every fixed command that runs appends its entry, including a command that failed. A successful read that the console issues automatically appends no entry, while a failed automatic read appends one. The successful automatic reads are the dashboard, the preparation status and report reads, the inference status and summary, the Settings dataset inventory, the command log, the session inventory, the session and runtime log sources that read automatically, the usage report, the feedback listing, the configuration file listing and read, and the backup listing.
+Every fixed command that runs appends its entry, including a command that failed. A successful read that the console issues automatically appends no entry, while a failed automatic read appends one. The successful automatic reads are:
 
-The feedback attachment read and a worker log source are explicit reads, so each appends an entry even when the request carries the automatic-read marker. The feedback listing returns the stored answers, attachment metadata and the recorded publication state, issue link and safe failure. No sender credential or destination timeout is a feedback report value. The target read, the target decision, every stage and inference action, the serving-artifact build, a configuration save, a backup deletion, a feedback deletion and every maintenance action append an entry even when the request carries the automatic-read marker.
+- the dashboard
+- the preparation status and report reads
+- the inference status and summary
+- the Settings dataset inventory
+- the command log
+- the session inventory
+- the session and runtime log sources that read automatically
+- the usage report
+- the feedback listing
+- the configuration file listing and read
+- the backup listing
+
+The runner appends no entry for a successful read whose request carries the automatic-read marker. The feedback attachment read and a worker log source append an entry when the operator asks for them, because the console sends those requests without the marker. The feedback listing returns the stored answers, attachment metadata and the recorded publication state, issue link and safe failure. No sender credential or destination timeout is a feedback report value.
+
+The target read, the target decision, every stage and inference action, the serving-artifact build, a configuration save, a backup deletion, a feedback deletion and every maintenance action append an entry, because their routes pass no automatic-read flag.
 
 An entry holds no captured command output beyond the one safe failure line. It holds no password, key value, session token or free-form command argument, and no target id, dataset id, file name or branch name.
 
@@ -136,37 +154,41 @@ The [Command log panel](/docs/operations/admin-console/logs.md#command-log) read
 
 ## Request records and the usage report
 
-The course-exploration web server's front router appends one request record to `data/usage/requests` for every HTTP request it answers. The file is mode 0600, and one record is one JSON line. It holds the request-start UTC hour rounded down, a fixed route label, the response status and the elapsed seconds. The route label comes from the request path: `/`, `/docs` and `/feedback` report themselves, one of the nine fixed catalogue API paths or the two fixed feedback API paths reports that path, `/assets` covers a served or a missing asset, and every other path reports `unmatched`. The record holds no requested path, query, header, user agent, network address or course data.
+The course-exploration web server's front router appends one request record to `data/usage/requests` for every HTTP request it answers. The file is mode 0600, and one record is one JSON line. It holds the request-start UTC hour rounded down, a fixed route label, the response status and the elapsed seconds.
+
+The route label comes from the request path.
+
+- `/`, `/docs`, `/feedback` and `/scan` report themselves.
+- A path under `/docs/` reports `/docs/{page}`.
+- `/robots.txt` and `/sitemap.xml` report themselves.
+- One of the fourteen fixed catalogue API paths or the two fixed feedback API paths reports that path.
+- `/assets` covers a served or a missing asset.
+- Every other path reports `unmatched`.
+
+The record holds no requested path, query, header, user agent, network address or course data.
 
 The status is the response's own status, or `500` when a handler fails before it starts a response. The administration backend appends no request record. The usage file counts course-exploration requests alone.
 
 `USAGE_RETENTION_DAYS` in `config/web.toml` sets the retention, and the example file sets 30 days. The usage report retains the records from the current rounded UTC hour back that many days inclusive and prunes the older records each time it runs.
 
-The report takes a positive whole number of hours. Its window is the current rounded UTC hour and the preceding hours, inclusive. A count longer than the retention in hours is refused before the file is opened, and a nonpositive count is refused. The report returns the window bounds, the request count, the mean duration, the p95 and p99 durations, and one row per route sorted by route, and each route row carries its own count, mean, p95 and p99. The mean is the arithmetic mean of the recorded durations, and the two percentiles use the exact nearest-rank definition over their own set of durations. A window with no recorded request reports zero requests, null for the mean and both percentiles, and no route rows. A missing file returns that report and creates nothing, and a malformed line fails the report without rewriting the file.
+The report takes a positive whole number of hours. Its window is the current rounded UTC hour and the preceding hours, inclusive. A count longer than the retention in hours is refused before the file is opened, and a nonpositive count is refused.
+
+The report returns the window bounds, the request count, the mean duration, the p95 and p99 durations, and one row per route sorted by route. Each route row carries its own count, mean, p95 and p99. The mean is the arithmetic mean of the recorded durations, and the two percentiles use the exact nearest-rank definition over their own set of durations.
+
+A window with no recorded request reports zero requests, null for the mean and both percentiles, and no route rows. A missing file returns that report and creates nothing, and a malformed line fails the report without rewriting the file.
 
 The [Usage panel](/docs/operations/admin-console/logs.md#usage) reads the report in the console. The operator menu's Server and log reads choice four runs the same report, and [The request usage report](/docs/backend/interfaces/administration-commands.md#the-request-usage-report) states the window and the pruning side effect.
 
 ## Settings
 
-`config/admin_web.toml` holds the 10 required administration keys. The example file sets these values.
+`config/admin_web.toml` holds the 10 required administration keys: the loopback bind, the exact HTTPS origin, the two session lifetimes, the anonymous session creation limit and its window, the command-log entry limit, the console poll interval and the GitHub repository address. The [Configuration](/docs/backend/configuration.md#the-administration-backends-own-file) page lists each key and its effect.
 
-| Key | Meaning | Unit | Example |
-|---|---|---|---|
-| `ADMIN_WEB_HOST` | The loopback address the backend binds | Address | `127.0.0.1` |
-| `ADMIN_WEB_PORT` | The TCP port the backend binds | Port | `8039` |
-| `ADMIN_WEB_ORIGIN` | The exact HTTPS origin compared with `Host` and `Origin` | URL | `https://localhost:8039` |
-| `ADMIN_WEB_SESSION_IDLE_MINUTES` | The idle lifetime of one session | Minutes | `30` |
-| `ADMIN_WEB_SESSION_MAX_HOURS` | The total lifetime from session creation | Hours | `12` |
-| `ADMIN_WEB_ANONYMOUS_SESSION_LIMIT` | The fresh anonymous sessions one process grants in the window | Sessions | `10` |
-| `ADMIN_WEB_ANONYMOUS_SESSION_WINDOW_SECONDS` | The length of the sliding window | Seconds | `60` |
-| `ADMIN_WEB_COMMAND_LOG_LIMIT` | The entries the command log retains | Entries | `200` |
-| `ADMIN_WEB_POLL_SECONDS` | The seconds between completed automatic reads of one enabled panel | Seconds | `60` |
-| `ADMIN_WEB_REPOSITORY_URL` | The HTTPS GitHub owner and repository address of the console's GitHub link | URL | `https://github.com/aaronpiipponen/course-explorer` |
+The bind is `127.0.0.1` and a valid TCP port. `ADMIN_WEB_ORIGIN` is the exact external HTTPS origin the backend answers for, and it is independent of the site's `WEB_APP_URL`.
 
-The host must be `127.0.0.1`, and the port must be a valid TCP port. The origin must be one exact HTTPS origin without credentials, a path, a query or a fragment. The repository address must name one owner and one repository on `github.com` over HTTPS. The two session lifetimes, the creation limit, its window, the command-log limit and the poll interval are positive integers.
+The two session lifetimes bound a session's idle time and its total lifetime from creation, and the anonymous limit and window set the [creation limit](#the-anonymous-session-creation-limit). The command-log limit bounds the [command log](#the-command-log), and the poll interval is the wait after one completed automatic panel read in the console. The repository address is the HTTPS GitHub owner and repository address of the console's GitHub link.
 
-The console's App link reads the inherited `WEB_APP_URL` from `config/web.toml`, which is one root HTTP or HTTPS address. The session report returns the values of `ADMIN_WEB_POLL_SECONDS`, `WEB_APP_URL`, `ADMIN_WEB_REPOSITORY_URL` and the site's display label as the console's presentation metadata. The administration origin is independent in `config/admin_web.toml`. The lock path and the failed-attempt limit are fixed in code. [Configuration](/docs/backend/configuration.md) states how the settings owner reads and validates the file.
+The console's App link reads the inherited `WEB_APP_URL` from `config/web.toml`, which is one root HTTP or HTTPS address. The session report returns the values of `ADMIN_WEB_POLL_SECONDS`, `WEB_APP_URL`, `ADMIN_WEB_REPOSITORY_URL` and the site's display label as the console's presentation metadata. The lock path and the failed-attempt limit are fixed in code. [Configuration](/docs/backend/configuration.md) states how the settings owner reads and validates the file.
 
 ## Related pages
 
-The [Administration console how-to](/docs/operations/admin-console/README.md) describes the console's tabs and their actions. The [Administration backend](/docs/backend/interfaces/admin-backend.md) and [Administration console code](/docs/frontend/admin-console.md) pages describe the implementation. [Configuration](/docs/backend/configuration.md) states the settings composition, and [self-hosting](/docs/getting-started/self-hosting.md) states the deployment steps.
+The [Administration console](/docs/operations/admin-console/README.md) page describes the console's tabs and their actions. The [Administration backend](/docs/backend/interfaces/admin-backend.md) and [Administration console code](/docs/frontend/admin-console.md) pages describe the implementation. [Configuration](/docs/backend/configuration.md) states the settings composition, and [self-hosting](/docs/getting-started/self-hosting.md) states the deployment steps.

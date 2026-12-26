@@ -1,0 +1,15 @@
+{
+  "type": "line",
+  "title": "Current web memory at shared levels",
+  "description": "Current web cgroup memory in GB at levels from 10 to 750 users for this run and the October post-port run, in both profiles, with virtual users on a log scale. This run reaches 1.60 GB in light-only and 1.80 GB in mixed at 750, while October's mixed curve is 4.29 GB at both 500 and 750 users.",
+  "valueAxis": "Web current memory (GB)",
+  "xAxis": "Virtual users (log scale)",
+  "xScale": "log",
+  "x": [10, 20, 40, 60, 80, 100, 150, 200, 250, 300, 400, 500, 750],
+  "series": [
+    { "name": "This run, light only", "values": [0.77, 0.91, 0.99, 1.08, 1.15, 1.18, 1.29, 1.33, 1.44, 1.46, 1.52, 1.56, 1.6] },
+    { "name": "This run, mixed", "values": [0.78, 0.94, 1.03, 1.17, 1.2, 1.27, 1.43, 1.51, 1.61, 1.65, 1.68, 1.71, 1.8] },
+    { "name": "October, light only", "values": [0.68, 0.75, 0.88, 0.99, 1.11, 1.25, 1.47, 1.64, 1.78, 2.01, 2.21, 2.48, 2.8] },
+    { "name": "October, mixed", "values": [0.68, 0.78, 1.01, 1.2, 1.42, 1.61, 1.95, 2.17, 2.56, 2.89, 3.39, 4.29, 4.29] }
+  ]
+}

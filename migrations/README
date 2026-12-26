@@ -1,7 +1,7 @@
 Alembic owns all application schema changes.
 
 One migration chain under `migrations/versions` serves the configured database, the Selected dataset
-and the Working dataset. The single head is `20261109_0026`.
+and the Working dataset. The single head is `20261127_0028`.
 
 `uv run alembic upgrade head` applies the head to the database that the settings and the
 environment file name. `migrations/env.py` composes the tracked TOML and the environment file
@@ -19,7 +19,7 @@ Reverse one revision with `uv run alembic downgrade <revision>`. A downgrade tha
 retained evidence raises an error.
 
 The feedback application store has its own chain under `migrations_feedback/versions`, with the
-single head `20261103_feedback_0004`. Apply it with
+single head `20261127_feedback_0005`. Apply it with
 `uv run alembic -c alembic_feedback.ini upgrade head`, and `migrations_feedback/env.py` resolves the
 feedback database through `load_feedback_settings` with the same caller-owned connection hook.
 Every downgrade in that chain raises an error instead of dropping retained answers, attachments or

@@ -17,16 +17,20 @@ function report(
     module: {
       group_id: "module-root",
       source_version_id: sisuModuleId,
-      module_type: "Module",
+      module_type: "StudyModule",
       code: "ROOT",
       name_fi: null,
       name_en: "Root module",
+      credits_min: null,
+      credits_max: null,
     },
     target_credits_min: null,
     target_credits_max: null,
+    year_tag: null,
     rule: {
       node_type: "CourseUnitRule",
       sibling_position: 0,
+      local_id: null,
       require_min: null,
       require_max: null,
       all_mandatory: null,
@@ -55,6 +59,7 @@ function report(
     roots: [root],
     unavailable_root_group_ids: [],
     version_selection_required: [],
+    member_group_ids: { "module-root": ["course-group"] },
     dataset_identity: "dataset-one",
   };
 }
@@ -93,6 +98,10 @@ describe("selection-qualified structure reads", () => {
       "root-v1",
     );
     expect(firstRead.reports["module-root"].root.rule.course?.code).toBe("V1");
+    // The assembled per-root report carries the member identities of the served response.
+    expect(firstRead.reports["module-root"].member_group_ids).toEqual([
+      "course-group",
+    ]);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
 
     // The same selection reuses its own report without another request.

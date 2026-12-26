@@ -22,7 +22,7 @@ ADMIN_DATASET_DATABASE_PREFIX = "course_admin"
 ADMIN_WORKER_DATABASE_PREFIX = "course_admin_worker"
 ADMIN_DATABASE_OPERATION_TIMEOUT_SECONDS = 3600
 # The one shared local detached-lifecycle policy for both local admin stages: bounded startup
-# acknowledgement polls, the poll interval, and the checkpoint stop/acknowledgement timeout.
+# acknowledgment polls, the poll interval, and the checkpoint stop/acknowledgment timeout.
 # Portable and device-independent. Validated by LocalLifecycleSettings.
 ADMIN_STARTUP_ATTEMPTS = 120
 ADMIN_POLL_INTERVAL_SECONDS = 0.5

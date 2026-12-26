@@ -22,6 +22,10 @@ import { moduleVersionKey } from "./moduleVersions";
 import type { ExtraContent } from "./usePlacedContent";
 import { readProspectiveStructure } from "./structureReads";
 import type { DisplayLanguage } from "../../state/types";
+import { uiText, type UiTextKey } from "../../shared/wording";
+import { useUndo } from "../../shared/useUndo";
+import type { UndoLabel } from "../../state/history";
+import { moduleName } from "./presentation";
 
 /** The courses a holder addition, replacement or reset moves, for its confirmation. */
 export type ProgrammeMovePreview = {
@@ -54,6 +58,37 @@ function asError(caught: unknown): Error {
   return caught instanceof Error ? caught : new Error(String(caught));
 }
 
+/** The undo step label of a replace or a reset, which name no module. */
+const OPERATION_LABELS: Record<"replace" | "reset", UiTextKey> = {
+  replace: "Programme replaced",
+  reset: "Programme reset to its official contents",
+};
+
+/**
+ * The undo step label of one programme operation.
+ *
+ * An add or a delete names the module it changes, from the report the operation reads. The same
+ * text is the notice every programme operation shows.
+ */
+function operationLabel(
+  operation: ProgrammeOperation,
+  ctx: PlacedContent,
+): UndoLabel {
+  if (operation.kind === "replace" || operation.kind === "reset") {
+    const key = OPERATION_LABELS[operation.kind];
+    return (language) => uiText(language, key);
+  }
+  const report = ctx.reports[operation.groupId];
+  if (!report) throw new Error("Programme is unavailable");
+  const module = report.root.module;
+  const key =
+    operation.kind === "add"
+      ? "Added {name} as a programme"
+      : "Removed {name} from the programmes";
+  return (language) =>
+    uiText(language, key, { name: moduleName(module, language) });
+}
+
 /** Return the programme picker lifecycle and its operations. */
 export function useProgrammeActions(
   content: PlacedContent,
@@ -73,6 +108,7 @@ export function useProgrammeActions(
   error: Error | null;
 } {
   const cache = useReadCache();
+  const undo = useUndo();
   const { store } = useProfileSelector(
     (state) => state.structure.programmeGroupIds,
   );
@@ -312,15 +348,19 @@ export function useProgrammeActions(
               return false;
           }
         }
-        changeProgrammes(
-          store,
-          operation,
-          ctx,
-          removeCompletedCourses,
-          pulls,
-          moduleVersions,
-          reset,
+        const label = operationLabel(operation, ctx);
+        store.recordStep(label, () =>
+          changeProgrammes(
+            store,
+            operation,
+            ctx,
+            removeCompletedCourses,
+            pulls,
+            moduleVersions,
+            reset,
+          ),
         );
+        undo.show(label);
         return true;
       } catch (caught) {
         fail(caught, controller, profileId);

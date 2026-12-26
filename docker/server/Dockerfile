@@ -1,7 +1,8 @@
-# Build the site, administration and same-machine worker containers as images. Each target starts
-# from the locked Python environment built here and adds only the packages, tools and built frontend
-# it runs, so the site image carries no administration tooling. Configuration, runtime state, the
-# shared directory and the checkout arrive as mounts.
+# Build the site, administration and same-machine worker containers as images.
+#
+# Each target starts from the locked Python environment built here and adds only the packages,
+# tools and built frontend it runs, so the site image carries no administration tooling.
+# Configuration, runtime state, the shared directory and the checkout arrive as mounts.
 
 FROM python:3.14-slim-trixie AS python-runtime
 
@@ -42,6 +43,24 @@ FROM python-runtime AS python-dependencies
 
 COPY pyproject.toml uv.lock README.md LICENSE ./
 RUN uv sync --locked --no-dev --no-install-project --no-managed-python --python /usr/local/bin/python3
+
+# The feedback service stamps an admitted submission with this distribution's version, which
+# `importlib.metadata` reads from an installed metadata directory. The images install no project
+# modules, so this stage writes that one directory from the name and version `pyproject.toml` owns.
+RUN /app/.venv/bin/python - <<'PY'
+import pathlib
+import sysconfig
+import tomllib
+
+project = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+stem = project["name"].replace("-", "_")
+directory = pathlib.Path(sysconfig.get_paths()["purelib"]) / f"{stem}-{project['version']}.dist-info"
+directory.mkdir()
+(directory / "METADATA").write_text(
+    f"Metadata-Version: 2.1\nName: {project['name']}\nVersion: {project['version']}\n",
+    encoding="utf-8",
+)
+PY
 
 ENV PATH=/app/.venv/bin:$PATH
 

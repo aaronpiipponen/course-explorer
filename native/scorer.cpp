@@ -3,7 +3,8 @@
  * The caller marshals the prepared basis units, the trimmed basis profile and the candidate
  * descriptive chunks. The scorer recomputes each candidate's unit rows, cumulative dots, per-basis
  * coverage, near-duplicate test, score and ordering with float64 arithmetic. It reports a candidate
- * index, the meters and the two derived flags.
+ * index, the meters and the two derived flags. A second entry compares one unit query row with a
+ * matrix of unit rows and reports every row whose dot product reaches a minimum.
  */
 
 #include <algorithm>
@@ -62,7 +63,7 @@ double dot_product(const double *left, const double *right, int dim)
 }  // namespace
 
 extern "C" {
-const int32_t course_recommendation_version() { return 2; }
+const int32_t course_recommendation_version() { return 4; }
 
 const char *course_recommendation_last_error() { return tce::last_error.c_str(); }
 
@@ -174,10 +175,13 @@ int course_recommendation_score(const ScoreRequest *request, ScoreResult *result
             return -1;
         }
     }
-    std::vector<double> basis_copy;
-    if (request->basis_rows > 0)
-        basis_copy.assign(request->basis_units,
-                          request->basis_units + (size_t) request->basis_rows * dim);
+    const double *basis_units = request->basis_units;
+    if (request->basis_rows > 0) {
+        if (basis_units == nullptr) {
+            tce::set_error("null scorer basis units");
+            return -1;
+        }
+    }
     std::vector<int> course_start(request->basis_courses + 1, 0);
     for (int row = 0; row < request->basis_rows; ++row) {
         int course = request->basis_course_of_row[row];
@@ -198,6 +202,7 @@ int course_recommendation_score(const ScoreRequest *request, ScoreResult *result
     }
     std::vector<double> candidate_units;
     std::vector<double> point(dim);
+    std::vector<double> mean(dim);
     std::vector<double> dots;
     std::vector<ScoreResult> kept;
     kept.reserve(candidates);
@@ -212,7 +217,7 @@ int course_recommendation_score(const ScoreRequest *request, ScoreResult *result
         int chunks = end - begin;
         if (chunks == 0) continue;
         candidate_units.resize((size_t) chunks * dim);
-        std::vector<double> mean(dim, 0.0);
+        std::fill(mean.begin(), mean.end(), 0.0);
         bool uses_derived = false;
         int64_t total_characters = 0;
         for (int i = 0; i < chunks; ++i) {
@@ -238,7 +243,7 @@ int course_recommendation_score(const ScoreRequest *request, ScoreResult *result
             const double *unit = candidate_units.data() + (size_t) i * dim;
             double *row = dots.data() + (size_t) i * request->basis_rows;
             for (int b = 0; b < request->basis_rows; ++b) {
-                const double *basis = basis_copy.data() + (size_t) b * dim;
+                const double *basis = basis_units + (size_t) b * dim;
                 row[b] = dot_product(unit, basis, dim);
             }
         }
@@ -292,6 +297,55 @@ int course_recommendation_score(const ScoreRequest *request, ScoreResult *result
     });
     for (size_t i = 0; i < kept.size(); ++i) results[i] = kept[i];
     return (int) kept.size();
+}
+
+int course_recommendation_compare(const double *matrix, int32_t rows, int32_t dim,
+                                  const double *query, double min_score, int32_t *row_indices,
+                                  double *scores, int32_t capacity,
+                                  const int32_t *selected_rows, int32_t selected_count)
+{
+    if (rows == 0) return 0;
+    if (rows < 0 || dim <= 0) {
+        tce::set_error("invalid comparison dimensions or result capacity");
+        return -1;
+    }
+    int32_t positions = rows;
+    if (selected_rows == nullptr) {
+        if (selected_count != 0) {
+            tce::set_error("selected row count requires a selected row array");
+            return -1;
+        }
+        if (positions > capacity) {
+            tce::set_error("invalid comparison dimensions or result capacity");
+            return -1;
+        }
+    } else {
+        if (selected_count < 0 || selected_count > capacity) {
+            tce::set_error("invalid comparison dimensions or result capacity");
+            return -1;
+        }
+        positions = selected_count;
+        if (positions == 0) return 0;
+    }
+    if (matrix == nullptr || query == nullptr || row_indices == nullptr || scores == nullptr) {
+        tce::set_error("null comparison buffer");
+        return -1;
+    }
+    int count = 0;
+    for (int32_t position = 0; position < positions; ++position) {
+        int32_t row = selected_rows == nullptr ? position : selected_rows[position];
+        if (row < 0 || row >= rows) {
+            tce::set_error("comparison row index is out of range");
+            return -1;
+        }
+        double dot = dot_product(matrix + (size_t) row * dim, query, dim);
+        if (dot >= min_score) {
+            row_indices[count] = row;
+            scores[count] = dot;
+            ++count;
+        }
+    }
+    return count;
 }
 
 }  // extern "C"

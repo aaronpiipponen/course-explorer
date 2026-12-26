@@ -8,11 +8,29 @@ The curriculum tables are declared as SQLAlchemy models in the `course_explorer.
 
 `Base` in `src/course_explorer/db/models.py` is a `DeclarativeBase` carrying `NAMING_CONVENTION` on its `MetaData`, so a primary key, unique constraint, check constraint, foreign key, or index without an explicit name gets the conventional one. `FeedbackBase` in `src/course_explorer/feedback/models.py` declares the same convention values on its own `MetaData`.
 
-`_enum(enum_type, name)` stores the declared enum values in a text column with a check constraint (`native_enum=False`, `create_constraint=True`), and its `values_callable` stores each member's value, so the allowed values live in the constraint rather than in a PostgreSQL enum type. `_not_blank(column)` adds the standard `btrim(column) <> ''` check. Closed sets that are not enumerations, such as the processing cycle stage, the failure reason, and the operator disposition, carry a literal check of their own. Every SHA-256 column carries a `~ '^[0-9a-f]{64}$'` check, except `source_snapshots.source_hash`, which carries the non-blank check only, and `course_embedding_search_groups.representative_source_hash`, which carries no check of its own.
+Column checks keep stored values within the allowed set.
 
-Primary keys are `UUID` columns with a Python-side `uuid.uuid4` default, except `curriculum_periods.id`, which is the text identifier the source publishes, `official_course_texts`, keyed by `(course_version_id, field, language)`, `official_module_texts`, keyed by `(module_version_id, field, language)`, `inference_course_processing`, keyed by `course_id`, and the composite keys on `course_version_curriculum_periods`, `module_version_curriculum_periods`, `inference_processing_targets`, and `course_embedding_neighbors`, whose two UUID key columns carry no default. `course_embedding_centroids` is keyed by the text `group_id` that references `courses.group_id`, `course_embedding_search_groups` and `course_embedding_search_blocks` by their integer `group_no` and `block_no`, and `course_embedding_search_meta` by the boolean `one_row`.
+- `_enum(enum_type, name)` stores the declared enum values in a text column with a check constraint (`native_enum=False`, `create_constraint=True`). Its `values_callable` stores each member's value, so the allowed values live in the constraint rather than in a PostgreSQL enum type.
+- `_not_blank(column)` adds the standard `btrim(column) <> ''` check.
+- Closed sets that are not enumerations, such as the processing cycle stage, the failure reason, and the operator disposition, carry a literal check of their own.
+- Every SHA-256 column carries a `~ '^[0-9a-f]{64}$'` check. Two exceptions exist: `source_snapshots.source_hash` carries the non-blank check only, and `course_embedding_search_groups.representative_source_hash` carries no check of its own.
 
-Timestamps are `DateTime(timezone=True)`. The `created_at`, `published_at`, and `started_at` columns carry a `now()` server default, and a table whose rows are updated in place also carries `updated_at` with `onupdate=now()`. The remaining timestamp columns carry no default: `derived_course_texts.generated_at`, `inferred_prerequisite_sets.generated_at`, `inferred_equivalence_groups.generated_at`, `inference_model_attempts.finished_at`, `ingestion_runs.finished_at`, and `course_embedding_chunks.translation_generated_at` are written by the code.
+Primary keys are `UUID` columns with a Python-side `uuid.uuid4` default. These tables use another key:
+
+- `curriculum_periods.id` is the text identifier the source publishes.
+- `official_course_texts` is keyed by `(course_version_id, field, language)`.
+- `official_module_texts` is keyed by `(module_version_id, field, language)`.
+- `inference_course_processing` is keyed by `course_id`.
+- `course_version_curriculum_periods`, `module_version_curriculum_periods` and `inference_processing_targets` carry composite keys.
+- `course_embedding_centroids` is keyed by the text `group_id` that references `courses.group_id`.
+- `course_embedding_search_groups` and `course_embedding_search_blocks` are keyed by their integer `group_no` and `block_no`.
+- `course_embedding_search_meta` is keyed by the boolean `one_row`.
+
+Timestamps are `DateTime(timezone=True)`.
+
+The `created_at`, `published_at`, and `started_at` columns carry a `now()` server default, and a table whose rows are updated in place also carries `updated_at` with `onupdate=now()`.
+
+The remaining timestamp columns carry no default and are written by the code: `derived_course_texts.generated_at`, `inferred_prerequisite_sets.generated_at`, `inferred_equivalence_groups.generated_at`, `inference_model_attempts.finished_at`, `ingestion_runs.finished_at`, and `course_embedding_chunks.translation_generated_at`.
 
 ## Tables
 
@@ -38,11 +56,19 @@ A source snapshot is database provenance for a captured object, not stored raw e
 | `ModuleVersion` | `module_versions` | `id`, `module_id`, `source_version_id`, `module_type`, `code`, `target_credits_min`, `target_credits_max`, `document_state`, `validity_start`, `validity_end`, `source_revision`, `source_modification_ordinal`, `source_snapshot_id` | `source_version_id` and `source_snapshot_id` unique, `module_id` referencing `modules.id` and `source_snapshot_id` referencing `source_snapshots.id` with `RESTRICT`, `code`, `target_credits_min`, `target_credits_max`, `document_state`, `validity_start`, `validity_end`, `source_revision` and `source_modification_ordinal` nullable, target credits nonnegative and ordered, validity dates ordered |
 | `OfficialModuleText` | `official_module_texts` | `module_version_id`, `field`, `language`, `text` | `(module_version_id, field, language)` is the primary key, `module_version_id` references `module_versions.id` with `CASCADE`, `field` is `name`, and `language` matches the canonical lower-case language-code check |
 | `ModuleVersionCurriculumPeriod` | `module_version_curriculum_periods` | `module_version_id` and `curriculum_period_id` (composite primary key) | `module_version_id` referencing `module_versions.id` with `CASCADE`, `curriculum_period_id` referencing `curriculum_periods.id` with `RESTRICT` |
-| `ModuleRuleNode` | `module_rule_nodes` | `id`, `module_version_id`, `parent_node_id`, `sibling_position`, `local_id`, `node_type`, `require_min`, `require_max`, `all_mandatory`, `description`, `credits_min`, `credits_max`, `count_min`, `count_max`, `referenced_group_id` | `uq_module_rule_nodes_parent_sibling_position` on `(parent_node_id, sibling_position)`, `uq_module_rule_nodes_id_module_version_id` on `(id, module_version_id)` to back the parent reference, the partial unique index `uq_module_rule_nodes_root` on `module_version_id` where `parent_node_id IS NULL`, the composite foreign key `fk_module_rule_nodes_parent_same_module` from `(parent_node_id, module_version_id)` to `(id, module_version_id)` with `CASCADE`, `module_version_id` referencing `module_versions.id` with `CASCADE`, each bound pair nonnegative and ordered, and `referenced_group_id` present exactly on `CourseUnitRule` and `ModuleRule` nodes |
+| `ModuleRuleNode` | `module_rule_nodes` | `id`, `module_version_id`, `parent_node_id`, `sibling_position`, `local_id`, `node_type`, `require_min`, `require_max`, `all_mandatory`, `description`, `credits_min`, `credits_max`, `count_min`, `count_max`, `referenced_group_id` | Unique constraints on parent and sibling, identity and root position, and the parent and module foreign keys, detailed below |
 | `OfficialPrerequisiteOption` | `official_prerequisite_options` | `id`, `target_course_version_id`, `option_index`, `requirement_kind` | `uq_prerequisite_options_target_kind_position` on `(target_course_version_id, requirement_kind, option_index)`, `target_course_version_id` referencing `course_versions.id` with `CASCADE` |
 | `OfficialPrerequisiteOptionMember` | `official_prerequisite_option_members` | `id`, `prerequisite_option_id`, `member_index`, `member_type`, `referenced_group_id` | `uq_prerequisite_members_option_position` on `(prerequisite_option_id, member_index)`, `prerequisite_option_id` referencing `official_prerequisite_options.id` with `CASCADE` |
 | `OfficialSubstitutionOption` | `official_substitution_options` | `id`, `source_course_version_id`, `option_index` | `uq_substitution_options_source_position` on `(source_course_version_id, option_index)`, `source_course_version_id` referencing `course_versions.id` with `CASCADE` |
 | `OfficialSubstitutionOptionMember` | `official_substitution_option_members` | `id`, `substitution_option_id`, `member_index`, `course_group_id`, `credits` | `uq_substitution_members_option_position` on `(substitution_option_id, member_index)`, `substitution_option_id` referencing `official_substitution_options.id` with `CASCADE`, `credits` nonnegative when present |
+
+For `module_rule_nodes`, the unique constraints are:
+
+- `uq_module_rule_nodes_parent_sibling_position` on `(parent_node_id, sibling_position)`
+- `uq_module_rule_nodes_id_module_version_id` on `(id, module_version_id)`, to back the parent reference
+- the partial unique index `uq_module_rule_nodes_root` on `module_version_id` where `parent_node_id IS NULL`
+
+The composite foreign key `fk_module_rule_nodes_parent_same_module` runs from `(parent_node_id, module_version_id)` to `(id, module_version_id)` with `CASCADE`, and `module_version_id` references `module_versions.id` with `CASCADE`. Each bound pair is nonnegative and ordered, and `referenced_group_id` is present exactly on `CourseUnitRule` and `ModuleRule` nodes.
 
 ### Derived translations
 
@@ -54,12 +80,13 @@ A source snapshot is database provenance for a captured object, not stored raw e
 
 | Model | Table | Key columns | Unique constraints and foreign keys |
 |---|---|---|---|
-| `CourseEmbeddingChunk` | `course_embedding_chunks` | `id`, `course_version_id`, `field`, `language`, `chunk_index`, `text_origin`, `text`, `representative_source_hash`, `effective_text_hash`, `source_text_hash`, `chunk_text_hash`, `embedding_model`, `embedding_artifact_sha256`, `embedding_configuration_hash`, `translation_method`, `translation_model`, `translation_generated_at`, `status`, `embedding`, `updated_at` | `uq_course_embedding_chunks_version_field_language_index` on `(course_version_id, field, language, chunk_index)`, `language` a canonical lower-case code, the HNSW index `ix_course_embedding_chunks_embedding_hnsw` over `embedding` with `vector_cosine_ops` and `m` 16 and `ef_construction` 64, `embedding` a `Vector(1024)` column whose dimension is `COURSE_EMBEDDING_DIMENSION` in `src/course_explorer/constants.py`, `course_version_id` referencing `course_versions.id` with `CASCADE`, every hash a 64-character SHA-256, the origin provenance consistent with the translation columns, and the lifecycle consistent: `completed` carries a vector and `pending` and `failed` carry none |
-| `CourseEmbeddingNeighbor` | `course_embedding_neighbors` | `query_chunk_id`, `target_chunk_id`, `score` | `query_chunk_id` and `target_chunk_id` form the primary key, both chunk identities reference `course_embedding_chunks.id` with `CASCADE`, and `score` is a cosine in `[-1, 1]` |
+| `CourseEmbeddingChunk` | `course_embedding_chunks` | `id`, `course_version_id`, `field`, `language`, `chunk_index`, `text_origin`, `text`, `representative_source_hash`, `effective_text_hash`, `source_text_hash`, `chunk_text_hash`, `embedding_model`, `embedding_artifact_sha256`, `embedding_configuration_hash`, `translation_method`, `translation_model`, `translation_generated_at`, `status`, `embedding`, `updated_at` | `uq_course_embedding_chunks_version_field_language_index` on `(course_version_id, field, language, chunk_index)`, `language` a canonical lower-case code, `embedding` a `Vector(1024)` column whose dimension is `COURSE_EMBEDDING_DIMENSION` in `src/course_explorer/constants.py`, `course_version_id` referencing `course_versions.id` with `CASCADE`, every hash a 64-character SHA-256, the origin provenance consistent with the translation columns, and the lifecycle consistent: `completed` carries a vector and `pending` and `failed` carry none |
 | `CourseEmbeddingSearchGroup` | `course_embedding_search_groups` | `group_no`, `group_id`, `source_version_id`, `representative_source_hash` | `group_no` is the primary key and `(group_id, source_version_id, representative_source_hash)` is unique |
 | `CourseEmbeddingSearchBlock` | `course_embedding_search_blocks` | `block_no`, `n`, `groups`, `norms`, `vectors` | `block_no` is the primary key, `n` is from 1 to 128, and `vectors` uses external storage |
 | `CourseEmbeddingSearchMeta` | `course_embedding_search_meta` | `one_row`, `group_count` | `one_row` is the primary key and is true, and `group_count` is positive |
 | `CourseEmbeddingCentroid` | `course_embedding_centroids` | `group_id`, `source_version_id`, `representative_source_hash`, `embedding_configuration_hash`, `chunk_count`, `centroid`, `updated_at` | `group_id` is the primary key and references `courses.group_id` with `CASCADE`, `centroid` is a `bytea` of exactly 8192 bytes, `chunk_count` is positive, every hash is a 64-character SHA-256, and `source_version_id` is non-blank |
+
+In the packed search group table, groups of active courses hold the lowest group numbers, in one leading range that the active group scope counts.
 
 ### Inferred data
 
@@ -120,18 +147,28 @@ The module also declares `InferenceRunStatus` and `InferenceAttemptStatus`, and 
 
 ## The feedback application store schema
 
-The feedback application store schema lives in a separate database and owns two tables. `FeedbackBase` in `src/course_explorer/feedback/models.py` carries their metadata, and `alembic_feedback.ini` points its `script_location` at `migrations_feedback/`. The chain has the single head `20261103_feedback_0004`, and `require_feedback_schema` in `src/course_explorer/feedback/schema.py` refuses a database whose current heads differ from it or a repository that exposes more than one head.
+The feedback application store schema lives in a separate database and owns two tables. `FeedbackBase` in `src/course_explorer/feedback/models.py` carries their metadata, and `alembic_feedback.ini` points its `script_location` at `migrations_feedback/`. The chain has the single head `20261127_feedback_0005`. `require_feedback_schema` in `src/course_explorer/feedback/schema.py` refuses a database whose current heads differ from it or a repository that exposes more than one head.
 
 | Model | Table | Key columns | Constraints |
 |---|---|---|---|
-| `FeedbackSubmission` | `feedback_submissions` | `id`, `created_at`, `answers`, `public_issue`, `publication_state`, `issue_url`, `publication_failure` | `id` is the primary key, `created_at` carries a `now()` server default, `answers` is nonnull JSONB, `issue_url` and `publication_failure` are nullable text, and the named check `current_publication_state` permits `private` for an opted-out row and `pending`, `uncertain`, `published`, `partial` or `failed` for an opted-in row |
+| `FeedbackSubmission` | `feedback_submissions` | `id`, `created_at`, `answers`, `public_issue`, `publication_state`, `issue_url`, `publication_failure`, `package_version`, `dataset_identity` | `id` is the primary key, `created_at` carries a `now()` server default, `answers` is nonnull JSONB, `issue_url`, `publication_failure`, `package_version` and `dataset_identity` are nullable text, and the named check `current_publication_state` permits `private` for an opted-out row and `pending`, `uncertain`, `published`, `partial` or `failed` for an opted-in row |
 | `FeedbackAttachment` | `feedback_attachments` | `id`, `feedback_id`, `field_id`, `filename`, `mime_type` | `id` is the primary key, `feedback_id` references `feedback_submissions.id` with `CASCADE`, the named check `mime_type_valid` permits `image/png` and `image/jpeg`, and the named check `filename_present` requires a nonempty submitted filename |
 
-The Python service generates both identities before it writes, so the tables carry no identity default. `answers` holds only configured non-attachment field IDs and their stored string or null values. Attachment associations and their submitted filenames live in `feedback_attachments` alone. The extension revision backfills the filename of rows written before it from their generated identity. The submission row holds the explicit publication choice, its current state, the created issue link and one safe current failure. It carries no attempt history, claim token or dispatch field. A migration that changes the feedback application store schema is a revision in `migrations_feedback/versions/`.
+Both identities are generated by the Python service before it writes, so neither table carries an identity default.
 
-`FeedbackService.list_submissions` reads the current feedback definition and selects rows in PostgreSQL: each supplied select filter is one JSONB text predicate, every text and textarea field is one escaped case-insensitive containment predicate, and one CASE expression ranks the earliest matching field in definition order. The order continues by `created_at DESC, id DESC`, so a submission appears once and same-group ties are newest first. Attachment metadata for the selected identities is fetched in one scoped query, and `get` and the listing share one projection.
+`answers` holds only configured non-attachment field IDs and their stored string or null values. Attachment associations and their submitted filenames live in `feedback_attachments` alone. The extension revision backfills the filename of rows written before it from their generated identity.
 
-`read_attachment` requires both the submission and attachment identities and returns standard base64 of the stored bytes with no filesystem path. `delete` reads exactly the named submission and its metadata, removes the owned files through `AttachmentStore.discard_submission`, deletes the row in the same transaction and reports success after the commit. The field directory and the attachment root belong to the feedback application store, and every other submission is untouched. File removal and the database commit are not one transaction: a file failure can leave a partial removal, and a database failure after file removal can leave the row, so both failures propagate.
+A submission row holds the explicit publication choice, its current state, the created issue link, one safe current failure, the package version and the served dataset identity it was admitted under. It carries no attempt history, claim token or dispatch field.
+
+A migration that changes the feedback application store schema is a revision in `migrations_feedback/versions/`.
+
+`FeedbackService.list_submissions` reads the current feedback definition and selects rows in PostgreSQL. Each supplied select filter is one JSONB text predicate. Every text and textarea field is one escaped case-insensitive containment predicate. One CASE expression ranks the earliest matching field in definition order. The order continues by `created_at DESC, id DESC`, so a submission appears once and same-group ties are newest first. Attachment metadata for the selected identities is fetched in one scoped query, and `get` and the listing share one projection.
+
+`read_attachment` requires both the submission and attachment identities. It returns standard base64 of the stored bytes with no filesystem path.
+
+`delete` reads exactly the named submission and its metadata. It removes the owned files through `AttachmentStore.discard_submission`, deletes the row in the same transaction, and reports success after the commit. The field directory and the attachment root belong to the feedback application store, and every other submission is untouched.
+
+File removal and the database commit are not one transaction. A file failure can leave a partial removal, and a database failure after file removal can leave the row. Both failures propagate.
 
 Apply the chain to the database that `config/feedback.toml` names:
 
@@ -139,7 +176,15 @@ Apply the chain to the database that `config/feedback.toml` names:
 uv run python -m alembic -c alembic_feedback.ini upgrade head
 ```
 
-The revision `20261027_feedback_0001` creates the two tables and their constraints. The revision `20261027_feedback_0002` adds the nullable `issue_url` and `publication_failure` columns and replaces the initial-choice check with the current-state check, preserving every stored row. The revision `20261103_feedback_0003` backfills the submitted filename of the rows written before it from their generated identity. The revision `20261103_feedback_0004` drops the stored byte size column and its check, and its downgrade raises. Each downgrade raises a `RuntimeError` rather than dropping retained feedback.
+The chain has five revisions, oldest first:
+
+- `20261027_feedback_0001` creates the two tables and their constraints.
+- `20261027_feedback_0002` adds the nullable `issue_url` and `publication_failure` columns and replaces the initial-choice check with the current-state check, preserving every stored row.
+- `20261103_feedback_0003` backfills the submitted filename of the rows written before it from their generated identity.
+- `20261103_feedback_0004` drops the stored byte size column and its check, and its downgrade raises.
+- `20261127_feedback_0005` adds the nullable `package_version` and `dataset_identity` columns, so a stored row without a stamp is readable.
+
+Each downgrade raises a `RuntimeError` rather than dropping retained feedback.
 
 ## Curriculum migration chain
 
@@ -171,8 +216,10 @@ The revision `20261027_feedback_0001` creates the two tables and their constrain
 24. `20261106_0024` renames the exact source identity columns of `course_versions`, `course_embedding_centroids`, `course_embedding_search_groups` and `module_versions` to `source_version_id`, renames their source-name constraints to the metadata names, and makes `course_versions.credits_min` and both exact-version `document_state` columns nullable. It rewrites no value, and its downgrade refuses while a relaxed column holds a null.
 25. `20261108_0025` creates `official_course_texts` and `official_module_texts`, copies every retained non-null official name, content, outcome, prerequisite and additional-information value into its version, field and language cell, and then drops `course_texts` and the four exact-version name columns. Empty strings, whitespace and equal language values are copied byte for byte. Its downgrade cannot express arbitrary-language cells in fixed columns and raises.
 26. `20261109_0026` replaces the three fixed Finnish/English checks on `derived_course_texts.language`, `derived_course_texts.source_language` and `course_embedding_chunks.language` with canonical language-code checks and widens those columns to `TEXT`. Every retained row, vector, hash and marker keeps its value, and every unrelated constraint keeps its definition. Its downgrade cannot represent arbitrary codes under the old checks and raises.
+27. `20261127_0027` drops `course_embedding_neighbors`, the derived table of nearest descriptive-chunk targets of every query chunk. No read uses it: recommendation candidates come from one scan of the stored course centroids. Its downgrade recreates the empty table with its composite key `(query_chunk_id, target_chunk_id)`, its cosine score check and its two cascading chunk references.
+28. `20261127_0028` drops `ix_course_embedding_chunks_embedding_hnsw`, the cosine HNSW index over `course_embedding_chunks.embedding`. No read uses it: course semantic search scans the packed search blocks exactly, and recommendation candidates come from one scan of the stored course centroids. Its downgrade recreates the index with its `vector_cosine_ops` operator class, `m = 16` and `ef_construction = 64`.
 
-The curriculum head is `20261109_0026`. A revision that cannot restore the data it removes raises instead of dropping rows, so `20261008_0014`, `20261008_0015`, `20261025_0019`, `20261108_0025` and `20261109_0026` apply in one direction only.
+The curriculum head is `20261127_0028`. A revision that cannot restore the data it removes raises instead of dropping rows, so `20261008_0014`, `20261008_0015`, `20261025_0019`, `20261108_0025` and `20261109_0026` apply in one direction only.
 
 ## Adding a migration
 
@@ -198,12 +245,31 @@ The tests are marked `integration` and run against disposable `_test` databases.
 | File | Covers |
 |---|---|
 | `tests/db/_schema_support.py` | The `integrity_records` and `two_course_versions` fixtures and the `derived_text_row`, `embedding_chunk_row`, and `inferred_set_row` builders |
-| `tests/db/test_database_schema.py` | Table set parity with `Base.metadata.tables`, the installed `vector` extension, the additive column types and defaults, head reapplication that preserves markers, failures and decisions, the fresh chain built from `template0` over a supplied connection, the identity-column migration over populated results with its irreversible 0019 refusal, the 0025 official-text migration that copies every exact cell and refuses a downgrade, the 0026 preparation-language migration that preserves derived rows, vectors and processing state and accepts Swedish cells, and the commit and rollback contract of `session_scope` |
+| `tests/db/test_database_schema.py` | The schema chain, its migrations and the `session_scope` contract, detailed below |
 | `tests/embeddings/test_centroid_repository.py` | The complete replacement of the centroid set in one transaction, and the stored row's representative identity, configuration hash, chunk count and 8192-byte centroid |
 | `tests/feedback/conftest.py` | The feedback `_test` database migrated through `alembic_feedback.ini` and the temporary attachment root |
-| `tests/feedback/test_feedback_service.py` | The feedback-only table set, the feedback head, the absent `vector` extension and the curriculum-metadata disjointness in `test_feedback_schema_is_independent_of_curriculum`, the preserved rows and null new outcomes of the feedback revision, the stored submission round trip through a freshly composed service, the refusal of invalid answers with no row or file, the refusal of malformed, truncated, oversized and excess uploads with no row or file, configured text-order search without duplicates, combined filters over every select, and the scoped attachment read and named deletion of one submission |
+| `tests/feedback/test_feedback_service.py` | The feedback schema, revisions, service writes, search and attachments, detailed below |
 | `tests/db/test_curriculum_repository.py` | Normalization into the real schema and the catalogue read seam over it, including the unique source identity and the same-module parent rule |
 | `tests/db/test_inferred_schema.py` | The category migration and the inferred set constraints, including a refused downgrade beside a recommended occurrence |
 | `tests/db/test_teaching_embedding_schema.py` | The derived text provenance constraints, the chunk origin and lifecycle constraints, the vector dimension, and the cascade with a deleted course version |
+
+`tests/db/test_database_schema.py` covers:
+
+- table set parity with `Base.metadata.tables`, the installed `vector` extension, and the additive column types and defaults
+- head reapplication that preserves markers, failures and decisions
+- the fresh chain built from `template0` over a supplied connection
+- the identity-column migration over populated results with its irreversible 0019 refusal
+- the 0025 official-text migration that copies every exact cell and refuses a downgrade
+- the 0026 preparation-language migration that preserves derived rows, vectors and processing state and accepts Swedish cells
+- the commit and rollback contract of `session_scope`
+
+`tests/feedback/test_feedback_service.py` covers:
+
+- the feedback-only table set, the feedback head, the absent `vector` extension and the curriculum-metadata disjointness in `test_feedback_schema_is_independent_of_curriculum`
+- the preserved rows and null new outcomes of the feedback revision
+- the stored submission round trip through a freshly composed service
+- the refusal of invalid answers with no row or file
+- the refusal of malformed, truncated, oversized and excess uploads with no row or file
+- configured text-order search without duplicates, combined filters over every select, and the scoped attachment read and named deletion of one submission
 
 `tests/conftest.py` provides the `database` fixture (one migrated, truncated test database) and the `migration_config` fixture, which binds an Alembic config to a caller-owned connection so every in-test upgrade and downgrade reuses the credential that connection already resolved.

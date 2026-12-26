@@ -1,10 +1,12 @@
-/** Wiki header with native home/app links and the local docs search. */
+/** Wiki header with native home and app links and the local docs search. */
 import { useRef, type MouseEvent } from "react";
+import { docsAddress } from "../../../tools/wiki/address.mjs";
 import { DocsSearch } from "./DocsSearch";
 import { DOCS_REPOSITORY_URL } from "./repository";
 import { BrandMark } from "../../shared/BrandMark";
 import { GITHUB_MARK } from "../../shared/icons";
 import { useHeaderHeight } from "../../shared/useHeaderHeight";
+import { PAGE_PATH } from "../../app/usePage";
 
 /** Render the wiki header and its desktop search and repository controls. */
 export function DocsHeader({
@@ -32,25 +34,14 @@ export function DocsHeader({
     <header className="docs-header" ref={headerRef}>
       <div className="docs-header-start">
         <div className="docs-brand">
-          <a className="docs-logo" href="/" onClick={returnOnOrdinaryClick}>
+          <a
+            className="docs-logo"
+            href={PAGE_PATH.app}
+            onClick={returnOnOrdinaryClick}
+          >
             <BrandMark />
           </a>
-          <a
-            className="docs-home-link"
-            href="/docs#home"
-            onClick={(event) => {
-              if (
-                event.button !== 0 ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.altKey
-              )
-                return;
-              event.preventDefault();
-              window.location.hash = "home";
-            }}
-          >
+          <a className="docs-home-link" href={docsAddress("home")}>
             Docs
           </a>
         </div>
@@ -70,7 +61,7 @@ export function DocsHeader({
         )}
         <a
           className="docs-button primary"
-          href="/"
+          href={PAGE_PATH.app}
           onClick={returnOnOrdinaryClick}
         >
           Return to app

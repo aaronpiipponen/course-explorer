@@ -2,7 +2,7 @@
  * Confirmation proofs for the rebuild panel.
  *
  * Each invocation mounts the real component over a fetch boundary that answers both maintenance
- * routes and records them. It proves that a cancelled confirmation runs nothing and that a confirmed
+ * routes and records them. It proves that a canceled confirmation runs nothing and that a confirmed
  * one invokes only its own action, and that the administration action alone reports the completed
  * build to the shell.
  */
@@ -166,7 +166,7 @@ describe.each(CASES)("rebuild confirmation for the $name", (kase) => {
     );
     expect(calls).toEqual([]);
 
-    // The action's own confirmation is shown, and cancelling it runs nothing.
+    // The action's own confirmation is shown, and canceling it runs nothing.
     await act(async () => {
       buttonNamed(kase.label).click();
     });

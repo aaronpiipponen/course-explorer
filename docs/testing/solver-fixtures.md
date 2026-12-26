@@ -16,12 +16,13 @@ This page lists the seven generated solver JSON files of the TypeScript solver a
 
 The exporters import the real prerequisite builders and the real solver structures, so a fixture shows what the server writes for the named scenario.
 
-The satisfaction fixture holds the structures and node-state cases of the satisfaction tests. The route fixtures hold complete solver structures for the activity, approximation, contract, minimum, module-failure and module-shortfall scenarios, together with the drawing display where a scenario needs one. Several entries repeat one scenario under a different basis, mark set or module selection, and each entry is a complete structure. The files are serialized as indented JSON so a reader can compare two structures in a diff.
+The satisfaction fixture holds the structures and node-state cases of the satisfaction tests. The route fixtures hold complete solver structures for the activity, approximation, contract, minimum, module-failure and module-shortfall scenarios, together with the drawing display where a scenario needs one.
+
+Several entries repeat one scenario under a different basis, mark set or module selection, and each entry is a complete structure. The files are serialized as indented JSON so a reader can compare two structures in a diff.
 
 ## Regeneration
 
-The exporters build their structures through the test-only native projector, so build it once
-before the first run:
+The exporters build their structures through the test-only native projector, so build it once before the first run:
 
 ```bash
 ./.venv/bin/python scripts/build_native.py --fixtures
@@ -34,12 +35,9 @@ uv run python -m tests.prerequisite.export_solver_fixtures
 uv run python -m tests.prerequisite.export_route_fixtures
 ```
 
-The route exporter compiles its fixture catalogues through the native loader against a disposable
-database, so it refuses a configured database name without the `_test` suffix. The satisfaction
-exporter reads no database.
+The route exporter compiles its fixture catalogues through the native loader against a disposable database, so it refuses a configured database name without the `_test` suffix. The satisfaction exporter reads no database.
 
-The exporters write arrays one element per line, while the committed files use the web app's
-Prettier layout. Format the written files:
+The exporters write arrays one element per line, while the committed files use the web app's Prettier layout. Format the written files:
 
 ```bash
 npm --prefix web exec -- prettier --write "web/src/solver/fixtures/*.json"

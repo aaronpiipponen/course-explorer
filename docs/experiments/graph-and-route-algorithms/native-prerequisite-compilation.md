@@ -1,8 +1,10 @@
 # Native prerequisite compilation and identity
 
-This report measures five native prerequisite stages against the Python implementations they replaced.
+This log measures five native prerequisite stages against the Python implementations they replaced.
 
-**Evidence status:** Comparative. **Run dates:** 28 to 31 October 2026.
+**Development log.** Runs of 28 to 31 October 2026. The step tables are paired comparisons on one build step each, and the steps are not one series.
+
+**Outcome:** adopted. Every compared output was byte-identical. The native compile cost 0.0024 to 0.0513 core-seconds against 0.6083 to 2.0297 for the Python compile and evaluation, and the drawing endpoint fell 66.4 to 86.7 percent on the official targets.
 
 ## The question
 
@@ -16,19 +18,23 @@ A second question asked whether a drawing that the 500-element allowance refuses
 
 ## Method and setup
 
-The measurements ran on a disposable copy of the selected dataset, restored once into a disposable database from a 0.91 GB dump. The dataset holds 11,086 courses, 58,962 teaching-text chunks, 8,996 centroids and 4,709,120 stored neighbour rows. The server is an aarch64 Neoverse N1 machine with four logical cores and 24.1 GB of RAM. PostgreSQL is 18.6 with pgvector 0.8.6.
+The measurements ran on a disposable copy of the selected dataset, restored once into a disposable database from a 0.91 GB dump. The dataset holds 11,086 courses, 58,962 teaching-text chunks, 8,996 centroids and 4,709,120 stored neighbor rows. The server is an aarch64 Neoverse N1 machine with four logical cores and 24.1 GB of RAM. PostgreSQL is 18.6 with pgvector 0.8.6.
 
-An endpoint total is the process core-seconds of the application call plus the database container's cgroup delta. A stage value is inclusive process core-seconds inside that call, or an inner timer where the table says milliseconds. Every row is the median of three samples unless a table says otherwise, and every process ran with one BLAS thread. The two checkouts of a pair received the same request bodies, the same database and the same harness. The next-course report cache was cleared before every measured miss, and the supervisor's lookup projection was preloaded. The [runtime, storage and serving experiments](/docs/experiments/runtime-storage-and-serving/README.md) state the shared serving measurement method.
+An endpoint total is the process core-seconds of the application call plus the database container's cgroup delta. A stage value is inclusive process core-seconds inside that call, or an inner timer where the table says milliseconds.
+
+Every row is the median of three samples unless a table says otherwise, and every process ran with one BLAS thread. The two checkouts of a pair received the same request bodies, the same database and the same harness.
+
+The next-course report cache was cleared before every measured miss, and the supervisor's lookup projection was preloaded. The [runtime, storage and serving experiments](/docs/experiments/runtime-storage-and-serving/README.md) state the shared serving measurement method.
 
 Two fact inputs were measured. The compiler comparison read a recorded fact bundle per compilation, between 0.37 and 0.60 MB. The loader comparison read the same kind of facts from PostgreSQL through the native loader, 97 queries and 38,109 to 39,852 rows per scenario.
 
 The prototype is a separate experiment implementation, applied in the same process, route, database and harness as the product. Its compiler omitted the product's source-component index, its cycle-closing filter, its mandatory expansion pruning, its provenance facts and diagnostics, and its emitted structure bundle. The stage comparison therefore classifies each difference instead of treating the prototype as a target.
 
-The runs used one disposable dataset on one host. The [graph and route experiments overview](/docs/experiments/graph-and-route-algorithms/README.md#what-the-line-does-not-establish) states the limits the reports share, and these runs cover no browser render and no x86 host.
+The runs used one disposable dataset on one host. The [graph and route experiments overview](/docs/experiments/graph-and-route-algorithms/README.md#what-the-line-does-not-establish) states the limits the logs share, and these runs cover no browser render and no x86 host.
 
 ## The native boundary in the product
 
-The prerequisite library `libcourse_prerequisite.so` at format version 7 compiles the graph, hashes the calculation and display identities with SHA-256 over canonical JSON, projects the drawing and freezes the record view. The record view is the frozen C record array that the library exposes and Python materializes into DTOs. A missing or mismatched library raises one `ValueError` that names the build command. [Native libraries](/docs/architecture/native-libraries.md) lists the units and the build, and [Prerequisite compiler](/docs/backend/prerequisites/prerequisite-compiler.md#compiler-and-fact-loader) states what each unit does.
+The prerequisite library `libcourse_prerequisite.so` compiles the graph, hashes the calculation and display identities with SHA-256 over canonical JSON, projects the drawing and freezes the record view. The record view is the frozen C record array that the library exposes and Python materializes into DTOs. A missing or mismatched library raises one `ValueError` that names the build command. [Native libraries](/docs/architecture/native-libraries.md) lists the units and the build, and [Prerequisite compiler](/docs/backend/prerequisites/prerequisite-compiler.md#compiler-and-fact-loader) states what each unit does.
 
 Python loads the library, materializes the frozen DTOs and computes the drawing allowance from the native counts. One worker keeps one native fact handle, so a repeated request on the same database reads no prerequisite fact. The native code is therefore the authority for the compiler, the calculation identities, the projection and the record view, and Python holds one implementation of the DTO boundary.
 
@@ -50,7 +56,11 @@ The first comparison replayed the same recorded facts through the product Python
 
 Every value in the last five columns is core-seconds.
 
-On the four official scenarios the native compile cost 0.0024 to 0.0055 core-seconds against 0.6083 to 1.4575 for the Python compile and evaluation. The inferred scenario cost 0.0513 against 2.0297. Every candidate had an identical outcome presence, required coverage, recommended coverage and piece fingerprint. All five scenarios reported zero outcome mismatches, zero fingerprint mismatches and a maximum coverage delta of 0.0. The inferred scenario had 39 eligible candidates and 28 whose eligibility depends on an inferred contribution, and the native set matched the product set exactly.
+On the four official scenarios the native compile cost 0.0024 to 0.0055 core-seconds against 0.6083 to 1.4575 for the Python compile and evaluation. The inferred scenario cost 0.0513 against 2.0297.
+
+Every candidate had an identical outcome presence, required coverage, recommended coverage and piece fingerprint. All five scenarios reported zero outcome mismatches, zero fingerprint mismatches and a maximum coverage delta of 0.0.
+
+The inferred scenario had 39 eligible candidates and 28 whose eligibility depends on an inferred contribution. The native set matched the product set exactly.
 
 In this comparison the native side performed no JSON serialization, SHA-256 identity interning or diagnostic traversal. Part of the measured reduction is that bookkeeping, so this comparison bounds the calculation core and not the endpoint.
 
@@ -164,7 +174,9 @@ The zero-piece target falls from 0.1388 to 0.0185 core-seconds. The largest targ
 
 The matrix ran on a later build than the per-target step table above, so its product column is not that table's after column.
 
-The zero-piece increase in the step table appears in the native compile stage on an almost empty structure. The pass measured that stage at 4.2 ms and did not separate allocator or record-build cost inside it, so the increase is attributed to the observed stage share and not to a proved cause inside the stage. On the matched pair that still carried its 0.093 to 0.096 core-second database read, the same row read 0.1334 before and 0.1404 after, 5.2 percent higher, with 4.2 ms in native compile and the rest in the shared lookup and residual stages. The completed product serves the drawing from the worker's retained fact handle and the preloaded lookup projection, and the per-request database read that dominated that pair is gone. The local step increase and the matched pair increase therefore sit beside a whole-port decrease. The final product row falls from 0.1388 to 0.0185 core-seconds, 86.7 percent.
+The zero-piece increase in the step table appears in the native compile stage on an almost empty structure. The pass measured that stage at 4.2 ms and did not separate allocator or record-build cost inside it. The increase is therefore attributed to the observed stage share, not to a proved cause inside the stage.
+
+On the matched pair that still carried its 0.093 to 0.096 core-second database read, the same row read 0.1334 before and 0.1404 after, 5.2 percent higher. That row had 4.2 ms in native compile and the rest in the shared lookup and residual stages. The completed product serves the drawing from the worker's retained fact handle and the preloaded lookup projection, and the per-request database read that dominated that pair is gone. The local step increase and the matched pair increase therefore sit beside a whole-port decrease. The final product row falls from 0.1388 to 0.0185 core-seconds, 86.7 percent.
 
 ## The 500-element allowance
 
@@ -178,13 +190,22 @@ The zero-piece increase in the step table appears in the native compile stage on
 | 566 | no | 433 | 519 | 952 | 678 | 746 | 45 | 940 | 521 |
 | 567 | no | 458 | 582 | 1,040 | 679 | 842 | 51 | 1,152 | 584 |
 
-A denied response sets only `display` to null. The solver still carries every support binding with its `s:` support ID and its `course:` or `s:` node IDs, every projection context with its `c:` identity, owner, piece, ordered child context IDs and `m:` member IDs, every relationship member with its endpoints, and the projection root context ID. The report carries the four counts. Only the display node and edge arrays are absent.
+A denied response sets only `display` to null. The solver still carries:
+
+- every support binding, with its `s:` support ID and its `course:` or `s:` node IDs
+- every projection context, with its `c:` identity, owner, piece, ordered child context IDs and `m:` member IDs
+- every relationship member, with its endpoints
+- the projection root context ID
+
+The report carries the four counts. Only the display node and edge arrays are absent.
 
 ### Why the denied projection cannot be skipped
 
-The native projector builds the display graph before Python applies the allowance. A sampled call-tree profile of an earlier 567-piece drawing run attributed 27.06 percent of that request's samples to the `project_compilation` call tree, an inclusive call-tree share, and 11.52 percent to its dominant symbol, `append_json_string`, a self share. Those are sampled shares of that profile run's process samples, not measured CPU fractions of the final endpoint, and that run is separate from the stage table below, whose 567-piece row records 0.3457 core-seconds of web time and a 0.1412 core-second Python projection stage. The profile locates the projection work and is not a bound on what a skip could save.
+The native projector builds the display graph before Python applies the allowance. A sampled call-tree profile of an earlier 567-piece drawing run attributed 27.06 percent of that request's samples to the `project_compilation` call tree. That is an inclusive call-tree share. The same profile gave 11.52 percent to its dominant symbol, `append_json_string`, a self share.
 
-A limit-aware native projection that skips the denied display work is a failed candidate. The counts are the sizes of the projected node and edge arrays, so the node records must exist before the allowance can be computed. The binding stage filters the markable box IDs against the node records that were emitted, and the finalize pass reads node records to decide whether an annotation duplicates an emitted module card. The support bindings, contexts and relationship members that the denied body carries are produced by the same projector.
+Those are sampled shares of that profile run's process samples, not measured CPU fractions of the final endpoint. That run is separate from the stage table below, whose 567-piece row records 0.3457 core-seconds of web time and a 0.1412 core-second Python projection stage. The profile locates the projection work and is not a bound on what a skip could save.
+
+A limit-aware native projection that skips the denied display work is a failed candidate. The counts are the sizes of the projected node and edge arrays, so the node records must exist before the allowance can be computed. The binding stage filters the markable box IDs against the node records that were emitted. The finalize pass reads node records to decide whether an annotation duplicates an emitted module card. The support bindings, contexts and relationship members that the denied body carries are produced by the same projector.
 
 Three parts of the display records do not reach a denied body. Each display edge carries an `e:` digest, a copy of its member IDs and an `inferred_only` flag. The projector copies and sorts the node and edge records into its output. The record view copies every display node and edge into C record arrays. All three operate on results the projector already holds, so skipping them would save a copy and not the identity or grouping work that the response consumes.
 
@@ -231,7 +252,7 @@ The measured differences were classified against the product source.
 | The prototype has no source component index or cycle-closing filter | Experiment fault. The pre-port compiler computed strong components and cycle ancestors, and the product keeps both. |
 | The prototype has no mandatory expansion pruning | Experiment fault. The product keeps the mandatory head selection and the expansion pruning. |
 | The prototype emits no structure bundle, facts, uses or diagnostics | Experiment fault. The product still records node kinds and emits one candidate summary per compilation. |
-| The prototype fetches represented summaries in one query | Measurement and design difference. The prototype's database cost is higher and the product's decode is 4 to 5 ms, so the effect is neutral to slightly favourable to the product. |
+| The prototype fetches represented summaries in one query | Measurement and design difference. The prototype's database cost is higher and the product's decode is 4 to 5 ms, so the effect is neutral to slightly favorable to the product. |
 | The prototype compile omits the product's richer node fields | Experiment fault. Those fields feed drawing records and identity, and discovery keeps only the summary projection. |
 | The recorded 0.263 and 0.277 prototype totals against 0.323 and 0.341 current | Harness difference and experiment fault. Under the matched harness the same prototype costs 0.2885 and 0.2985 and the unoptimized product costs 0.3306 and 0.3476, so the recorded 23 percent is 14.6 to 16.4 percent under matching conditions. |
 
@@ -289,7 +310,9 @@ The per-request closure was seeded from every cached course. Stopping that seed 
 
 ## A replacement rule for a mapped library
 
-A running process executes the mapped code of the library it loaded. A replacement must therefore be written to a separate file and renamed over the library path. An in-place copy rewrites the mapped bytes under the process, and the first call into a changed page executes a mix of two builds. The product build stages each library and renames it into place, so a running service keeps the build it mapped until its processes restart. A measurement stack that replaces a library by copying over the mapped file can fail in its native call and record a fault that belongs to the replacement and not to the code under test.
+A running process executes the mapped code of the library it loaded. A replacement must therefore be written to a separate file and renamed over the library path. An in-place copy rewrites the mapped bytes under the process, and the first call into a changed page executes a mix of two builds.
+
+The product build stages each library and renames it into place, so a running service keeps the build it mapped until its processes restart. A measurement stack that replaces a library by copying over the mapped file can fail in its native call. That fault belongs to the replacement, not to the code under test.
 
 ## What the port costs
 
@@ -307,7 +330,7 @@ Native compilation adds 5.57 MB of resident memory at peak on the 60 inactive in
 
 The observations are these. Every prerequisite step returned byte-identical identities, bodies and coverage values. The native compiler and evaluator cost 0.0024 to 0.0513 and 0.0005 to 0.0060 core-seconds where the Python compiler and evaluation cost 0.6083 to 2.0297. The complete next-course endpoint is 3.57 to 5.62 times fewer core-seconds on the matched product pair. The identity, projection and record-view step is 32.3 to 40.0 percent cheaper on four non-empty drawing targets.
 
-The interpretation is that the compiler-only gain overstates the endpoint gain, because the native compiler skipped bookkeeping the product needs and the database read and serialization stay. The drawing endpoint's final reduction comes from removing the Python projection, the byte coder and the per-request fact read, not from the compile alone. The zero-piece increase is observed in the native compile stage on a structure with almost no work. The measurement does not separate the cause inside that stage, and the increase does not carry to the completed product, whose zero-piece row falls 86.7 percent.
+The interpretation is that the compiler-only gain overstates the endpoint gain. The native compiler skipped bookkeeping the product needs, and the database read and serialization stay. The drawing endpoint's final reduction comes from removing the Python projection, the byte coder and the per-request fact read, not from the compile alone. The zero-piece increase is observed in the native compile stage on a structure with almost no work. The measurement does not separate the cause inside that stage, and the increase does not carry to the completed product, whose zero-piece row falls 86.7 percent.
 
 ## Limitations
 
@@ -321,7 +344,7 @@ The first compiler comparison used recorded fact bundles and charged the unchang
 
 The prototype comparison's recorded 23 percent is 14.6 to 16.4 percent under matched conditions. A prototype total is therefore not a target.
 
-The [graph and route experiments overview](/docs/experiments/graph-and-route-algorithms/README.md#what-the-line-does-not-establish) states the limits the reports share. For this report, the native measurements establish no x86 result, and the compiler step tables remain paired comparisons at separate build steps rather than one series.
+The [graph and route experiments overview](/docs/experiments/graph-and-route-algorithms/README.md#what-the-line-does-not-establish) states the limits the logs share. For this log, the native measurements establish no x86 result, and the compiler step tables remain paired comparisons at separate build steps rather than one series.
 
 ## Baselines
 

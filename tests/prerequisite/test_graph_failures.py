@@ -44,7 +44,9 @@ pytestmark = pytest.mark.integration
 
 
 def test_compiler_drops_direct_self_occurrences_but_preserves_indirect_cycles(native_graph) -> None:
-    """A direct self occurrence disappears. Genuine indirect cycles keep their issues."""
+    """A direct self occurrence disappears. Genuine indirect cycles keep their issues and draw
+    their closing occurrence as a located box.
+    """
     # A compilable course whose only option is a self AND a real member drops the self occurrence.
     courses = (
         catalogue_course(
@@ -241,6 +243,24 @@ def test_compiler_drops_direct_self_occurrences_but_preserves_indirect_cycles(na
     indirect_issues = issues(indirect.solver)
     assert len(indirect_issues) == 1
     assert indirect_issues[0].kind == "course_cycle"
+    assert indirect.display is not None
+    cycle_boxes = [
+        node
+        for node in indirect.display.nodes
+        if node.kind == "unresolved" and node.reason == "course_cycle"
+    ]
+    assert len(cycle_boxes) == 1
+    assert cycle_boxes[0].referenced_group_id == "indirect-a"
+    assert {(edge.source_node_id, edge.target_node_id) for edge in indirect.display.edges} == {
+        ("course:indirect-a", "course:indirect-b"),
+        ("course:indirect-b", cycle_boxes[0].node_id),
+    }
+    assert not any(
+        edge.source_node_id == "course:indirect-b" and edge.target_node_id == "course:indirect-a"
+        for edge in indirect.display.edges
+    )
+    targets = {edge.target_node_id for edge in indirect.display.edges}
+    assert {node.node_id for node in indirect.display.nodes} - targets == {"course:indirect-a"}
 
     # A direct module `CourseUnitRule` naming its immediate owning course is dropped like a direct
     # self occurrence: no edge, issue, or equivalence read, and only the root's own inferred read.

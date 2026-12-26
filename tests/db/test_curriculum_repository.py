@@ -265,9 +265,46 @@ def test_module_lookup_identity_projection_matches_full_versions(normalized_curr
             assert projected_version.module_type == full_version.module_type
             assert projected_version.code == full_version.code
             assert projected_version.names == full_version.names
+            assert projected_version.target_credits_min == full_version.target_credits_min
+            assert projected_version.target_credits_max == full_version.target_credits_max
             assert projected_version.validity_start == full_version.validity_start
             assert projected_version.validity_end == full_version.validity_end
             assert projected_version.curriculum_periods == full_version.curriculum_periods
+
+
+def test_course_academic_years_and_courses_without_official_options(
+    normalized_curriculum,
+) -> None:
+    """The stored memberships and the official option rows answer the two filter reads."""
+    _, factory, repository = normalized_curriculum
+
+    # Every stored version's membership counts, so a group with versions in different years
+    # carries the sorted union and a group without membership carries no entry.
+    assert repository.list_course_academic_years() == {
+        "course-group-a": (2025, 2026, 2027),
+        "course-group-future": (2027,),
+        "course-group-inactive": (2020,),
+        "course-group-tie": (2020,),
+    }
+    # A course passes when its selected representative has no official options. Course A's older
+    # version carries options while its representative does not. The remaining courses hold no
+    # representative or no options on their representative.
+    assert repository.list_courses_without_official_prerequisite_options(active_only=False) == (
+        "course-group-a",
+        "course-group-future",
+        "course-group-inactive",
+        "course-group-tie",
+    )
+    # The activity condition follows the canonical course flag.
+    with factory() as session:
+        session.execute(
+            update(Course).where(Course.group_id == "course-group-tie").values(is_active=True)
+        )
+        session.commit()
+    assert repository.list_courses_without_official_prerequisite_options(active_only=True) == (
+        "course-group-a",
+        "course-group-tie",
+    )
 
 
 def test_teaching_inputs_match_scoped_representative_texts(normalized_curriculum) -> None:
@@ -496,8 +533,12 @@ def test_catalogue_command_uses_real_summary_projection(
         (ModuleType.DEGREE_PROGRAMME, "DP.A", "Degree")
     ]
     assert [candidate.code for candidate in modules["module-group-study"].candidates] == ["SM.A"]
-    # The grouping module's only version is tied to 2027, so it has no eligible 2026 candidate.
-    assert "module-group-grouping" not in modules
+    grouping = modules["module-group-grouping"].candidates
+    assert [
+        (candidate.module_type, candidate.code, candidate.name_en) for candidate in grouping
+    ] == [(ModuleType.GROUPING_MODULE, None, "Grouping")]
+    assert [candidate.source_version_id for candidate in grouping] == ["module-group-grouping-v1"]
+    assert all(candidate.selected_by_policy for candidate in grouping)
 
 
 def test_catalogue_summary_matches_sql_aggregates(normalized_curriculum) -> None:
@@ -652,29 +693,21 @@ def test_prerequisite_graph_expands_normalized_module_rules(
     drawn_courses = tuple(node for node in display.nodes if node.kind == "course")
     assert [node.course_group_id for node in drawn_courses] == ["course-group-a"]
     assert [node.is_root for node in drawn_courses] == [True]
-    ignored_nodes = tuple(node for node in display.nodes if node.kind == "ignored")
-    ignored_ids = {node.node_id for node in ignored_nodes}
-    base_edges = [
-        (edge.source_node_id, edge.target_node_id)
-        for edge in display.edges
-        if edge.target_node_id not in ignored_ids
-    ]
-    assert (f"course:{structure.root_group_id}", drawn_module.node_id) in base_edges
+    edges = [(edge.source_node_id, edge.target_node_id) for edge in display.edges]
+    assert (f"course:{structure.root_group_id}", drawn_module.node_id) in edges
     assert not any(
         edge.target_node_id == f"course:{structure.root_group_id}" for edge in display.edges
     )
     assert "node_states" not in display.model_dump()
 
-    # The two free-choice leaves are disclosed once and located on the drawn module.
-    assert {node.reason for node in ignored_nodes} == {"free_choice"}
-    assert {diagnostic_id for node in ignored_nodes for diagnostic_id in node.diagnostic_ids} == {
-        diagnostic.diagnostic_id for diagnostic in free_choice
-    }
-    assert all(
-        edge.source_node_id == drawn_module.node_id
-        for edge in display.edges
-        if edge.target_node_id in ignored_ids
-    )
+    # The two free-choice leaves are disclosed once in the located reasons and draw no box. The
+    # drawing holds only the course and the module box.
+    assert sorted({node.kind for node in display.nodes}) == ["course", "module"]
+    assert {
+        diagnostic.diagnostic_id
+        for diagnostic in structure.diagnostics
+        if diagnostic.kind == "free_choice"
+    } == {diagnostic.diagnostic_id for diagnostic in free_choice}
 
     # The real normalized module tree is unsatisfied: the surviving 5-credit numeric child exceeds the
     # inactive 3-credit member under all-courses scope, so ignoring the unrestricted positions is

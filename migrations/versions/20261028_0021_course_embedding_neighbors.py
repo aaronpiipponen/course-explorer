@@ -1,4 +1,4 @@
-"""Create the derived course embedding neighbour table.
+"""Create the derived course embedding neighbor table.
 
 Revision ID: 20261028_0021
 Revises: 20261027_0020
@@ -22,7 +22,7 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    """Create the derived neighbour table."""
+    """Create the derived neighbor table."""
     op.create_table(
         "course_embedding_neighbors",
         sa.Column("query_chunk_id", UUID(as_uuid=True), nullable=False),
@@ -54,5 +54,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Drop the derived neighbour table."""
+    """Drop the derived neighbor table."""
     op.drop_table("course_embedding_neighbors")

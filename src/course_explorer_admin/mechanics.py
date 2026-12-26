@@ -122,8 +122,8 @@ def owned_process_is_alive(record: OwnedProcessRecord) -> bool:
 
     A record from a previous boot, a dead PID, or an absent/empty command line means the process
     has exited and is not live. A live process whose nonempty argv differs from the recorded argv
-    has been reused: it fails loudly rather than being signalled. Only an exact argv match is live.
-    This call observes liveness only. Signalling the process is a separate operation.
+    has been reused: it fails loudly rather than being signaled. Only an exact argv match is live.
+    This call observes liveness only. Signaling the process is a separate operation.
     """
     if record.boot_id != current_boot_id():
         return False
@@ -463,7 +463,7 @@ def await_state[StateT](
     At most ``attempts`` reads run. Acceptance is checked first, then an optional expiry predicate.
     ``interval`` is slept only between reads. Exhaustion or expiry raises a fixed safe error rather
     than returning a stale last state, so a vanished or unacknowledged worker can never be reported
-    as a successful startup or acknowledgement.
+    as a successful startup or acknowledgment.
     """
     for attempt in range(attempts):
         state = read()

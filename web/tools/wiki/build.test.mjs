@@ -1,10 +1,19 @@
 /** buildWiki allowlist, link identity and sanitized-output contracts. */
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rm, stat, utimes, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  rm,
+  stat,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { buildWiki } from "./build.mjs";
+import { writeDocuments } from "./documents.mjs";
 
 async function selectedTree(t, { files, config }) {
   const root = await mkdtemp(join(tmpdir(), "wiki-build-test-"));
@@ -44,7 +53,8 @@ test("publishes only config-listed documents in navigation order", async (t) => 
     config: config(),
     files: {
       "docs/guide/home.md": "# Home\n\nWelcome.",
-      "docs/guide/page.md": "# Page\n\nListed text.",
+      "docs/guide/page.md":
+        "# Page\n\nListed text.\n\n> [!IMPORTANT]\n> Alert text.",
       "docs/guide/unlisted.md": "# Unlisted\n\nUnlisted text.",
     },
   });
@@ -55,6 +65,12 @@ test("publishes only config-listed documents in navigation order", async (t) => 
   assert.equal(registry.pages.home.summary, "Welcome.");
   assert.equal(registry.pages.page.text.includes("Listed text."), true);
   assert.equal(registry.pages.page.text.includes("Unlisted text"), false);
+  // The alert's marker is a label word in the search text, and no marker syntax survives.
+  assert.equal(
+    registry.pages.page.text.includes("IMPORTANT Alert text."),
+    true,
+  );
+  assert.equal(registry.pages.page.text.includes("[!"), false);
 
   const missing = config();
   missing.sections[0].page.path = "docs/guide/absent.md";
@@ -125,8 +141,8 @@ test("preserves Markdown cross-page and heading destinations", async (t) => {
   });
   const { registry } = await buildWiki({ repoRoot: root });
   const first = registry.pages.page;
-  assert.match(first.html, /href="\/docs#second\/two"/u);
-  assert.match(first.html, /href="\/docs#page\/two"/u);
+  assert.match(first.html, /href="\/docs\/second#two"/u);
+  assert.match(first.html, /href="\/docs\/page#two"/u);
   assert.match(
     first.html,
     /href="https:\/\/github\.com\/owner\/repo\/blob\/main\/docs\/guide\/unlisted\.md#part" target="_blank" rel="noopener noreferrer"/u,
@@ -240,7 +256,7 @@ test("resolves root-relative links and images from nested pages", async (t) => {
   });
   const { registry, assets } = await buildWiki({ repoRoot: root });
   const html = registry.pages.page.html;
-  assert.match(html, /href="\/docs#second\/two"/u);
+  assert.match(html, /href="\/docs\/second#two"/u);
   assert.match(
     html,
     /href="https:\/\/github\.com\/owner\/repo\/blob\/main\/docs\/guide\/unlisted\.md#part" target="_blank"/u,
@@ -253,7 +269,7 @@ test("resolves root-relative links and images from nested pages", async (t) => {
     html,
     /href="https:\/\/github\.com\/owner\/repo\/blob\/main\/config\/wiki\.json" target="_blank"/u,
   );
-  assert.match(html, /href="\/docs#page\/local"/u);
+  assert.match(html, /href="\/docs\/page#local"/u);
   assert.equal(Object.values(assets).length, 1);
   assert.match(Object.values(assets)[0], /docs[\\/]diagrams[\\/]flow\.svg$/u);
   assert.match(html, /__WIKI_ASSET_0__/u);
@@ -288,4 +304,123 @@ test("leaves external and protocol-relative destinations unchanged", async (t) =
   assert.match(html, /href="https:\/\/example\.com\/x"/u);
   assert.match(html, /href="mailto:a@example\.com"/u);
   assert.match(html, /href="\/\/example\.com\/x"/u);
+});
+
+test("writes one head-complete document per page with its article text and a page list", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "wiki-documents-test-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dist = join(root, "dist");
+  await mkdir(dist, { recursive: true });
+  await writeFile(
+    join(dist, "index.html"),
+    '<!doctype html><html lang="en"><head><title>course-explorer</title></head><body><div id="root"></div></body></html>',
+  );
+  const registry = {
+    repositoryUrl: "https://github.com/owner/repo",
+    pages: {
+      home: {
+        id: "home",
+        titleId: "home-title",
+        parent: null,
+        section: null,
+        headings: [],
+        updated: "2026-01-02",
+        readingMinutes: 1,
+        title: "Documentation",
+        nav: "Home",
+        summary: "The home sentence.",
+        html: "<p>Home body.</p>",
+        children: [],
+      },
+      guide: {
+        id: "guide",
+        titleId: "guide-title",
+        parent: null,
+        section: "Guides",
+        headings: [{ id: "first", title: "First part" }],
+        updated: "2026-01-02",
+        readingMinutes: 1,
+        title: "Guide",
+        nav: "Guides",
+        summary: "One guide summary.",
+        html: "<p>Guide body.</p>",
+        children: ["child"],
+      },
+      child: {
+        id: "child",
+        titleId: "child-title",
+        parent: "guide",
+        section: "Guides",
+        headings: [],
+        updated: "2026-01-02",
+        readingMinutes: 1,
+        title: "Child",
+        nav: "Child",
+        summary: "A child summary.",
+        html: "<p>Child body.</p>",
+        children: [],
+      },
+    },
+    sections: [{ title: "Guides", description: "Guides.", page: "guide" }],
+    order: ["guide", "child"],
+    popular: [],
+  };
+  await writeDocuments({
+    distDirectory: dist,
+    registry,
+    repositoryUrl: registry.repositoryUrl,
+  });
+
+  const home = await readFile(join(dist, "index.html"), "utf8");
+  assert.match(home, /<h1>course-explorer<\/h1>/u);
+  assert.match(home, /The home sentence\./u);
+  assert.match(home, /<a href="\/docs\/guide">Guides<\/a>/u);
+  assert.match(home, /<link rel="canonical" href="\/">/u);
+  assert.match(home, /application\/ld\+json/u);
+  assert.doesNotMatch(home, /noindex/u);
+
+  const guide = await readFile(
+    join(dist, "documents", "docs", "guide.html"),
+    "utf8",
+  );
+  assert.match(guide, /<title>Guide · course-explorer docs<\/title>/u);
+  assert.match(
+    guide,
+    /<meta name="description" content="One guide summary\.">/u,
+  );
+  assert.match(guide, /<link rel="canonical" href="\/docs\/guide">/u);
+  assert.match(guide, /<h1 id="guide-title">Guide<\/h1>/u);
+  assert.match(guide, /Guide body\./u);
+  // The document takes the layout classes of the interactive documentation, with the page's own
+  // section open, its headings listed and a link to the next page.
+  assert.match(guide, /<html lang="en" class="docs-active">/u);
+  assert.match(guide, /<div class="docs-layout"><nav class="docs-nav"/u);
+  assert.match(
+    guide,
+    /<div class="docs-subs open"><div><div><a data-depth="1" href="\/docs\/child">Child<\/a>/u,
+  );
+  assert.match(guide, /<a href="\/docs\/guide#first">First part<\/a>/u);
+  assert.match(guide, /<a class="next" href="\/docs\/child">/u);
+  assert.doesNotMatch(guide, /application\/ld\+json/u);
+
+  const homePage = await readFile(
+    join(dist, "documents", "docs", "home.html"),
+    "utf8",
+  );
+  assert.match(homePage, /<title>Docs · course-explorer<\/title>/u);
+
+  for (const name of ["feedback", "scan"]) {
+    const document = await readFile(
+      join(dist, "documents", `${name}.html`),
+      "utf8",
+    );
+    assert.match(document, /<meta name="robots" content="noindex">/u);
+    assert.match(document, /<meta name="description"/u);
+    assert.match(document, /<div id="root"><\/div>/u);
+  }
+
+  assert.deepEqual(
+    JSON.parse(await readFile(join(dist, "pages.json"), "utf8")),
+    { pages: ["home", "guide", "child"] },
+  );
 });

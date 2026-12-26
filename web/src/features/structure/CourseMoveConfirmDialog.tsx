@@ -1,14 +1,13 @@
 /** One confirmation that lists a module move and the courses an addition or a reset pulls. */
 import { useRef, useState } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
 import type { ModuleSummary } from "../../api/types";
 import type { DisplayLanguage } from "../../state/types";
 import { courseName } from "../../shared/course/presentation";
+import { Dialog, type DialogAction } from "../../shared/Dialog";
 import { ErrorNotice } from "../../shared/ErrorNotice";
 import { moduleName } from "./presentation";
 import type { PulledCourse, PulledModule } from "./edits";
 import { useWording } from "../../shared/useWording";
-import { usePhoneTabsOnClose } from "../../shared/usePhoneTabsOnClose";
 
 /** One later-addition or reset operation's holder, pulled courses and optional module source. */
 export type CourseMoveRequest = {
@@ -28,6 +27,9 @@ export type CourseMoveRequest = {
  * reset it, and `false` cancels the operation.
  */
 export type CourseMoveAnswer = boolean | "keep" | "reset" | "reset-all";
+
+/** One footer action's value. `confirm` answers `true`. */
+type CourseMoveValue = "keep" | "reset" | "reset-all" | "confirm";
 
 /** Return one pending course-move confirmation and the promise its answer resolves. */
 export function useCourseMoveConfirm(): {
@@ -105,7 +107,6 @@ export function CourseMoveConfirmDialog({
   returnFocus(): void;
 }) {
   const { language, t } = useWording();
-  usePhoneTabsOnClose(request !== null);
   const name = request ? moduleName(request.holder, language) : "";
   const pulls = request?.moves ?? [];
   const modules = request?.moduleMoves ?? [];
@@ -113,151 +114,93 @@ export function CourseMoveConfirmDialog({
   const moves = total > 0;
   const resetOptions = request?.resetOptions;
   const moduleFrom = request?.moduleFrom?.(language) ?? null;
+  const title = !moves
+    ? t("Move here?")
+    : modules.length === 0
+      ? t(
+          pulls.length === 1
+            ? "Move this course into {name}?"
+            : "Move these courses into {name}?",
+          { name },
+        )
+      : pulls.length === 0
+        ? t(
+            modules.length === 1
+              ? "Move this module into {name}?"
+              : "Move these modules into {name}?",
+            { name },
+          )
+        : t("Move these courses and modules into {name}?", { name });
+  const description = (
+    <>
+      {moduleFrom !== null &&
+        t("{name} is already in {place}. Move it here?", {
+          name,
+          place: moduleFrom,
+        })}
+      {moduleFrom !== null && moves && " "}
+      {resetOptions === "both" && (
+        <>
+          {" "}
+          {t(
+            "Move keeps the module's current content. Reset restores its official content. Reset all also clears its completions.",
+          )}
+        </>
+      )}
+      {resetOptions === "reset" && (
+        <>
+          {" "}
+          {t(
+            "Move keeps the module's current content. Reset restores its official content.",
+          )}
+        </>
+      )}
+      {resetOptions === "reset-all" && (
+        <>
+          {" "}
+          {t(
+            "Move keeps the module's current content. Reset all restores its official content and clears its completions.",
+          )}
+        </>
+      )}
+      {moves && (
+        <>
+          {t("Move them here, or keep them where they are now.")}
+          <PulledItemList moves={pulls} moduleMoves={modules} />
+        </>
+      )}
+    </>
+  );
+  const resetActions: DialogAction<CourseMoveValue>[] = [
+    ...(resetOptions === "reset" || resetOptions === "both"
+      ? [{ label: t("Reset"), value: "reset" as const }]
+      : []),
+    ...(resetOptions === "reset-all" || resetOptions === "both"
+      ? [{ label: t("Reset all"), value: "reset-all" as const }]
+      : []),
+  ];
+  const actions: DialogAction<CourseMoveValue>[] = moves
+    ? [
+        { label: t("Keep"), value: "keep" },
+        { label: t("Pull"), value: "confirm", tone: "primary" },
+      ]
+    : [
+        ...resetActions,
+        { label: t("Move"), value: "confirm", tone: "primary" },
+      ];
   return (
-    <Dialog.Root
+    <Dialog
       open={request !== null}
-      onOpenChange={(next) => {
-        if (!next) onAnswer(false);
-      }}
+      title={title}
+      description={description}
+      dismissLabel={t("Cancel")}
+      busy={busy}
+      actions={actions}
+      onDismiss={() => onAnswer(false)}
+      onChoose={(value) => onAnswer(value === "confirm" ? true : value)}
+      returnFocus={returnFocus}
     >
-      <Dialog.Portal>
-        <Dialog.Overlay className="dialog-scrim" />
-        <Dialog.Content
-          className="dialog-panel dialog-panel-compact"
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            returnFocus();
-          }}
-        >
-          <Dialog.Title>
-            {!moves
-              ? t("Move here?")
-              : modules.length === 0
-                ? t(
-                    pulls.length === 1
-                      ? "Move this course into {name}?"
-                      : "Move these courses into {name}?",
-                    { name },
-                  )
-                : pulls.length === 0
-                  ? t(
-                      modules.length === 1
-                        ? "Move this module into {name}?"
-                        : "Move these modules into {name}?",
-                      { name },
-                    )
-                  : t("Move these courses and modules into {name}?", {
-                      name,
-                    })}
-          </Dialog.Title>
-          <Dialog.Description>
-            {moduleFrom !== null &&
-              t("{name} is already in {place}. Move it here?", {
-                name,
-                place: moduleFrom,
-              })}
-            {moduleFrom !== null && moves && " "}
-            {resetOptions === "both" && (
-              <>
-                {" "}
-                {t(
-                  "Move keeps the module's current content. Reset restores its official content. Reset all also clears its completions.",
-                )}
-              </>
-            )}
-            {resetOptions === "reset" && (
-              <>
-                {" "}
-                {t(
-                  "Move keeps the module's current content. Reset restores its official content.",
-                )}
-              </>
-            )}
-            {resetOptions === "reset-all" && (
-              <>
-                {" "}
-                {t(
-                  "Move keeps the module's current content. Reset all restores its official content and clears its completions.",
-                )}
-              </>
-            )}
-            {moves && (
-              <>
-                {t("Move them here, or keep them where they are now.")}
-                <PulledItemList moves={pulls} moduleMoves={modules} />
-              </>
-            )}
-          </Dialog.Description>
-          {error && <ErrorNotice error={error} language={language} />}
-          <div className="dialog-foot dialog-foot-wrap">
-            <Dialog.Close asChild>
-              <button className="dialog-cancel" type="button" disabled={busy}>
-                {t("Cancel")}
-              </button>
-            </Dialog.Close>
-            {moves ? (
-              <>
-                <button
-                  className="dialog-cancel"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onAnswer("keep")}
-                >
-                  {t("Keep")}
-                </button>
-                <button
-                  className="dialog-confirm"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onAnswer(true)}
-                >
-                  {t("Pull")}
-                </button>
-              </>
-            ) : resetOptions !== undefined ? (
-              <>
-                {(resetOptions === "reset" || resetOptions === "both") && (
-                  <button
-                    className="dialog-cancel"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onAnswer("reset")}
-                  >
-                    {t("Reset")}
-                  </button>
-                )}
-                {(resetOptions === "reset-all" || resetOptions === "both") && (
-                  <button
-                    className="dialog-cancel"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onAnswer("reset-all")}
-                  >
-                    {t("Reset all")}
-                  </button>
-                )}
-                <button
-                  className="dialog-confirm"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onAnswer(true)}
-                >
-                  {t("Move")}
-                </button>
-              </>
-            ) : (
-              <button
-                className="dialog-confirm"
-                type="button"
-                disabled={busy}
-                onClick={() => onAnswer(true)}
-              >
-                {t("Move")}
-              </button>
-            )}
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      {error && <ErrorNotice error={error} language={language} />}
+    </Dialog>
   );
 }

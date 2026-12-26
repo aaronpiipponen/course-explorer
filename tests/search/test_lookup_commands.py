@@ -53,8 +53,37 @@ def test_catalogue_command_maps_minimal_projection_and_empty_summaries_shortcut(
                         CatalogueCurriculumPeriod(id="period-2026", academic_year_start=2026),
                     ),
                 ),
+                module_version(
+                    "module-a-v0",
+                    module_type=ModuleType.DEGREE_PROGRAMME,
+                    code="DP.A-OLD",
+                    name_fi="Vanha ohjelma",
+                    name_en="Old degree",
+                    curriculum_periods=(
+                        CatalogueCurriculumPeriod(id="period-2024", academic_year_start=2024),
+                    ),
+                ),
+            ),
+            # A module with no current-year version keeps its latest earlier version.
+            module_lookup(
+                "module-group-b",
+                module_version(
+                    "module-b-v1",
+                    module_type=ModuleType.DEGREE_PROGRAMME,
+                    code="DP.B",
+                    name_fi="Ohjelma B",
+                    name_en="Degree B",
+                    curriculum_periods=(
+                        CatalogueCurriculumPeriod(id="period-2024", academic_year_start=2024),
+                    ),
+                ),
             ),
         ),
+        course_academic_years={
+            "course-group-a": (2025, 2026),
+            "course-group-b": (2026,),
+            "course-group-elsewhere": (2024,),
+        },
     )
     settings = settings_factory(DatabaseSettings)
 
@@ -105,9 +134,45 @@ def test_catalogue_command_maps_minimal_projection_and_empty_summaries_shortcut(
                     "validity_start": None,
                     "validity_end": None,
                     "curriculum_periods": [{"id": "period-2026", "academic_year_start": 2026}],
+                    "selected_by_policy": True,
                 }
             ],
-        }
+        },
+        {
+            "group_id": "module-group-b",
+            "candidates": [
+                {
+                    "source_version_id": "module-b-v1",
+                    "module_type": "DegreeProgramme",
+                    "code": "DP.B",
+                    "name_fi": "Ohjelma B",
+                    "name_en": "Degree B",
+                    "validity_start": None,
+                    "validity_end": None,
+                    "curriculum_periods": [{"id": "period-2024", "academic_year_start": 2024}],
+                    "selected_by_policy": True,
+                }
+            ],
+        },
+    ]
+
+    assert payload["filter_options"] == {
+        "academic_year_start": 2026,
+        "course_academic_years": [2025, 2026],
+        "module_academic_years": [2024, 2026],
+        "course_credits_min": "5",
+        "course_credits_max": "5",
+        "module_credits_min": None,
+        "module_credits_max": None,
+        "credit_filter_step": "0.5",
+        "module_types": ["DegreeProgramme"],
+    }
+
+    full = command_module.run_catalogue_command(all_versions=True)
+    module_a = next(module for module in full.modules if module.group_id == "module-group-a")
+    assert [candidate.source_version_id for candidate in module_a.candidates] == [
+        "module-a-v1",
+        "module-a-v0",
     ]
 
     assert command_module.run_course_summaries_command(()).results == ()

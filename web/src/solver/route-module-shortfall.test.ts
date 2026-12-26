@@ -63,9 +63,10 @@ describe("route module shortfall", () => {
     expect(mixed.state).toBe("shortfall");
     expect(selectedGroupIds(mixed)).toEqual(["active-nested"]);
     expect(creditsOf(mixed.total_new_credits)).toBe(400);
+    // Both deficits anchor on the one drawn AND box, so the order falls to their support identity.
     expect(mixed.shortfalls.map((entry) => entry.kind)).toEqual([
-      "all_mandatory",
       "cardinality",
+      "all_mandatory",
     ]);
     expect(
       mixed.shortfalls.every(

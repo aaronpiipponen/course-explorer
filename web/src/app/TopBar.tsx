@@ -11,6 +11,7 @@ import { useWording } from "../shared/useWording";
 import { BrandMark } from "../shared/BrandMark";
 import { GITHUB_MARK } from "../shared/icons";
 import { useWebFeatures } from "./useWebFeatures";
+import { PAGE_PATH } from "./usePage";
 
 /** Render the application header and its navigation controls. */
 export function TopBar({
@@ -57,7 +58,7 @@ export function TopBar({
         </a>
         <a
           className="docs-link"
-          href="/feedback"
+          href={PAGE_PATH.feedback}
           onClick={(event) => {
             event.preventDefault();
             openFeedback();
@@ -67,7 +68,7 @@ export function TopBar({
         </a>
         <a
           className="docs-link"
-          href="/docs"
+          href={PAGE_PATH.docs}
           onClick={(event) => {
             event.preventDefault();
             openDocs();

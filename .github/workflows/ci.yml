@@ -105,6 +105,8 @@ jobs:
           docker run --rm --entrypoint python course-explorer-site:ci -c "import importlib.util, shutil, sys; sys.exit(0 if importlib.util.find_spec('course_explorer_admin') is None and not any(shutil.which(name) for name in ('docker', 'ssh', 'gh', 'git')) else 1)"
           docker run --rm --user 1000:1000 --entrypoint getent course-explorer-admin:ci passwd 1000
           docker image rm course-explorer-site:ci course-explorer-admin:ci course-explorer-worker:ci
+      - name: Web API types are current
+        run: uv run python scripts/generate_web_types.py --check
       - name: npm --prefix web run typecheck
         run: npm --prefix web run typecheck
       - name: npm --prefix web run test

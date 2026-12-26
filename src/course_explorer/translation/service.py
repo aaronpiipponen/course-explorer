@@ -54,6 +54,7 @@ from course_explorer.translation.provider import (
 )
 
 _SAFE_FAILURE_MESSAGE = re.compile(r"^[A-Za-z0-9_ /:().-]+$")
+_CHECKPOINT_FLUSH_INTERVAL = 25
 
 
 class _TranslationModel(BaseModel):
@@ -523,15 +524,15 @@ class TranslationWorkerService:
         before_pending_item: Callable[[], bool] | None = None,
         on_checkpoint: Callable[[int], None] | None = None,
     ) -> TranslationRunReport:
-        """Translate pending gaps, checkpoint each success, and return text-free counts.
+        """Translate pending gaps, publish output checkpoints in batches, and return text-free counts.
 
-        ``before_pending_item`` is consulted immediately before provider I/O for each
-        item without retained text. Returning ``False`` ends the run normally without calling
-        the provider for that item or subsequent items. ``on_checkpoint`` runs only after a
-        success has been atomically published and its matching failure sidecar removed,
-        with the number of output entries retained. Neither callback fires for
-        retained or completed entries, and the default ``None`` preserves the
-        caller contract.
+        ``before_pending_item`` is consulted immediately before provider I/O for each item without
+        retained text. Returning ``False`` ends the run normally without calling the provider for
+        that item or subsequent items. Completed cells are written atomically in batches and once
+        more when the run ends or fails, and the matching failure sidecar is removed on a successful
+        flush. ``on_checkpoint`` runs after each published flush with the number of output entries
+        retained. Neither callback fires for retained or completed entries, and the default
+        ``None`` preserves the caller contract.
         """
         if course_limit is not None and course_limit <= 0:
             raise ValueError("course_limit must be positive or None")
@@ -561,29 +562,47 @@ class TranslationWorkerService:
 
         output: dict[TranslationKey, DerivedTranslationInput] = dict(retained)
         generated_count = 0
-        for item in selection.items:
-            key = translation_key(item.source_version_id, item.field, item.language)
-            if key in output:
-                continue
-            if before_pending_item is not None and not before_pending_item():
-                break
-            try:
-                entry = self._translate_item(item, sidecar)
-            except RequestNotStarted:
-                # A pause/stop refusal ends the run at this durable boundary. The retained
-                # output is the partial report and no failure sidecar is fabricated.
-                break
-            output[key] = entry
-            generated_count += 1
+        pending_flush = 0
+
+        def flush(*, successful: bool) -> None:
+            nonlocal pending_flush
+            if pending_flush == 0:
+                return
             atomic_write_private_text(
                 output_path,
                 _entries_json(
                     [output[candidate_key] for candidate_key in order if candidate_key in output]
                 ),
             )
-            sidecar.unlink(missing_ok=True)
+            if successful:
+                sidecar.unlink(missing_ok=True)
+            pending_flush = 0
             if on_checkpoint is not None:
                 on_checkpoint(len(output))
+
+        try:
+            for item in selection.items:
+                key = translation_key(item.source_version_id, item.field, item.language)
+                if key in output:
+                    continue
+                if before_pending_item is not None and not before_pending_item():
+                    break
+                try:
+                    entry = self._translate_item(item, sidecar)
+                except RequestNotStarted:
+                    # A pause/stop refusal ends the run at this durable boundary. The retained
+                    # output is the partial report and no failure sidecar is fabricated.
+                    break
+                except Exception:
+                    flush(successful=False)
+                    raise
+                output[key] = entry
+                generated_count += 1
+                pending_flush += 1
+                if pending_flush >= _CHECKPOINT_FLUSH_INTERVAL:
+                    flush(successful=True)
+        finally:
+            flush(successful=True)
 
         reused_count = len(retained)
         output_count = len(output)

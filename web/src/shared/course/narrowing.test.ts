@@ -1,7 +1,11 @@
-/** Local narrowing proofs over the minimal official catalogue payload. */
+/** Local narrowing proofs over the full official catalogue payload. */
 import { describe, expect, it } from "vitest";
-import type { CatalogueCourse, CatalogueReport } from "../../api/types";
-import { narrowCourses, narrowModules } from "./narrowing";
+import type {
+  CatalogueCourse,
+  CatalogueReport,
+  ModuleType,
+} from "../../api/types";
+import { moduleGroup, narrowCourses, narrowModules } from "./narrowing";
 
 function course(
   groupId: string,
@@ -21,7 +25,7 @@ function course(
 }
 
 function version(
-  moduleType: string,
+  moduleType: ModuleType,
   code: string | null,
   names: { fi?: string | null; en?: string | null } = {},
   sisuModuleId = code ?? `${moduleType}-version`,
@@ -36,6 +40,7 @@ function version(
     validity_start: null,
     validity_end: null,
     curriculum_periods: periods,
+    selected_by_policy: true,
   };
 }
 
@@ -130,7 +135,7 @@ describe("local official narrowing", () => {
     expect(narrowCourses(courses, "   ", "fi", false)).toEqual([]);
   });
 
-  it("narrows eligible module groups in programme order without guessing a version", () => {
+  it("narrows module groups in programme order without guessing a version", () => {
     const modules: CatalogueReport["modules"] = [
       {
         group_id: "module-study",
@@ -207,7 +212,7 @@ describe("local official narrowing", () => {
         (item) => item.group_id,
       ),
     ).toEqual(["module-fallback"]);
-    // One row stands for the whole group and carries every eligible candidate of it.
+    // One row stands for the whole group and carries every stored candidate of it.
     const ambiguous = narrowModules(modules, "amb.1", "fi");
     expect(ambiguous.map((item) => item.group_id)).toEqual([
       "module-ambiguous",
@@ -229,15 +234,33 @@ describe("local official narrowing", () => {
     expect(
       tied[0].candidates.map((candidate) => candidate.source_version_id),
     ).toEqual(["tie-b", "tie-a"]);
-    // Different candidate keys order the display fields by name and then code.
+    // The first served candidate supplies the display fields. The remaining stored versions follow it.
     const display = narrowModules(modules, "näyttö", "fi");
     expect(display).toHaveLength(1);
-    expect(display[0].code).toBe("DIS.1");
-    expect(display[0].name_fi).toBe("Aalto näyttö");
+    expect(display[0].code).toBe("DIS.9");
+    expect(display[0].name_fi).toBe("Zulu näyttö");
     expect(display[0].candidates).toHaveLength(2);
     // A group the query does not touch never appears.
     expect(narrowModules(modules, "gamma", "fi")).toHaveLength(1);
     expect(narrowModules(modules, "no such module", "en")).toEqual([]);
     expect(narrowModules(modules, "  ", "en")).toEqual([]);
+  });
+
+  it("returns one module group by identity with every candidate, or null", () => {
+    const modules: CatalogueReport["modules"] = [
+      {
+        group_id: "module-display",
+        candidates: [
+          version("StudyModule", "DIS.9", { fi: "Zulu näyttö" }, "display-z"),
+          version("StudyModule", "DIS.1", { fi: "Aalto näyttö" }, "display-a"),
+        ],
+      },
+    ];
+    const group = moduleGroup(modules, "module-display");
+    expect(group?.code).toBe("DIS.9");
+    expect(
+      group?.candidates.map((candidate) => candidate.source_version_id),
+    ).toEqual(["display-z", "display-a"]);
+    expect(moduleGroup(modules, "unknown")).toBeNull();
   });
 });

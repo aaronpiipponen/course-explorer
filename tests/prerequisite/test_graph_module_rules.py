@@ -31,7 +31,6 @@ from tests.prerequisite._graph_support import (
     child_uses,
     course_nodes,
     fact_of,
-    ignored_nodes,
     ignored_parts,
     leaf_group_ids,
     module_nodes,
@@ -285,34 +284,12 @@ def test_compiler_expands_all_seven_module_rule_kinds_without_module_nodes(
     module_node = module_display["module-all"]
     assert module_node.module_group_id == "module-all"
     assert module_node.member_group_ids == ("c1", "c2", "nested-only", "shared")
-    base_edges = [
-        (edge.source_node_id, edge.target_node_id)
-        for edge in compilation.display.edges
-        if not edge.target_node_id.startswith("ignored:")
-    ]
+    base_edges = [(edge.source_node_id, edge.target_node_id) for edge in compilation.display.edges]
     assert ("course:root", module_node.node_id) in base_edges
-    # Every disclosure is drawn as one ignored annotation around the same compact module, with no
-    # standalone member course card.
-    assert len(ignored_nodes(compilation.display)) == len(ignored_parts(tree))
-    assert {part.diagnostic_id for part in ignored_parts(tree)} <= {
-        diagnostic_id
-        for node in ignored_nodes(compilation.display)
-        for diagnostic_id in node.diagnostic_ids
-    }
+    # Every disclosure stays in the located reasons alone: it draws no annotation and no standalone
+    # member course card.
+    assert sorted({node.kind for node in compilation.display.nodes}) == ["course", "module"]
     assert len(ignored_parts(tree)) == 3
-    ignored_ids = {node.node_id for node in ignored_nodes(compilation.display)}
-    ignored_edges = [
-        edge for edge in compilation.display.edges if edge.target_node_id in ignored_ids
-    ]
-    assert len(ignored_edges) == 3
-
-    facts = {fact.fact_id: fact for fact in compilation.solver.facts}
-    members = {member.member_id: member for member in compilation.solver.members}
-    assert all(
-        facts[members[member_id].fact_id].origin is PrerequisiteOrigin.OFFICIAL
-        for edge in ignored_edges
-        for member_id in edge.member_ids
-    )
     assert [part.kind for part in ignored_parts(tree)] == [
         "free_choice",
         "free_choice",
@@ -352,12 +329,14 @@ def test_module_version_selection_uses_root_year_and_reports_missing_or_ambiguou
             return child_uses(compilation.solver, root_use)[0]
         return root_use
 
-    # A version tied only to the 2027 period is the nearest fallback: the requested year 2026 has no
-    # strict candidate, so the single nearest year is selected and disclosed with its actual identity.
+    # A version tied only to the 2027 period is a fallback: the requested year 2026 has no strict
+    # candidate, so the earliest later version is selected and disclosed with its actual identity.
     other_year = module_version(
         "module-select-v2027",
         rule=module_rule(ModuleRuleType.COURSE_UNIT_RULE, referenced_group_id="selected-leaf"),
         curriculum_periods=(CatalogueCurriculumPeriod(id="period-2027", academic_year_start=2027),),
+        target_credits_min="25",
+        target_credits_max="30",
     )
     missing_year = compile_with_versions(other_year)
     result_use = inlined_use(missing_year)
@@ -367,10 +346,16 @@ def test_module_version_selection_uses_root_year_and_reports_missing_or_ambiguou
     assert result.course_group_id == "selected-leaf"
     missing_modules = {module.group_id: module for module in missing_year.solver.modules}
     assert missing_modules["module-select"].source_version_id == "module-select-v2027"
+    # The summary carries the selected version's official target credit range.
+    assert missing_modules["module-select"].credits_min == Decimal("25")
+    assert missing_modules["module-select"].credits_max == Decimal("30")
     assert [part.kind for part in ignored_parts(missing_year.solver)] == ["module_version_fallback"]
     assert ignored_parts(missing_year.solver)[0].detail == (
         "requested year 2026; selected module-select-v2027"
     )
+    # The display discloses the fallback as the module's selected year, not as an ignored node.
+    assert [node.fallback_year for node in module_nodes(missing_year.display)] == [2027]
+    assert sorted({node.kind for node in missing_year.display.nodes}) == ["course", "module"]
 
     # No versions at all resolves MISSING_MODULE too.
     no_versions = compile_with_versions()
@@ -419,8 +404,8 @@ def test_module_version_selection_uses_root_year_and_reports_missing_or_ambiguou
         "free_choice"
     ]
 
-    # A validity window that ended before the root year is the nearest fallback, disclosed with its
-    # actual selected version.
+    # A validity window that ended before the root year is a fallback, disclosed with its actual
+    # selected version.
     expired = module_version(
         "module-select-vexpired",
         rule=module_rule(ModuleRuleType.ANY_MODULE_RULE),
@@ -429,18 +414,16 @@ def test_module_version_selection_uses_root_year_and_reports_missing_or_ambiguou
     )
     expired_compilation = compile_with_versions(expired)
     assert inlined_use(expired_compilation) is None
-    # The ignored module leaves no calculation node, so no boundary occurrence holds. The
-    # fallback is attributed to its actual selected version in the disclosure.
-    assert [node.module_group_id for node in module_nodes(expired_compilation.display)] == [
-        "module-select"
-    ]
+    # The ignored module leaves no calculation node and draws no box. The fallback is attributed to
+    # its actual selected version in the disclosure.
+    assert module_nodes(expired_compilation.display) == ()
     assert sorted(part.kind for part in ignored_parts(expired_compilation.solver)) == [
         "free_choice",
         "module_version_fallback",
     ]
 
     # A selected version with no stored rule tree is a disappeared selected module: it records no
-    # calculation occurrence but keeps a childless display module with its selected identity.
+    # calculation occurrence and draws no box.
     ruleless = module_version(
         "module-select-vruleless",
         rule=None,
@@ -450,9 +433,7 @@ def test_module_version_selection_uses_root_year_and_reports_missing_or_ambiguou
     )
     ruleless_compilation = compile_with_versions(ruleless)
     assert inlined_use(ruleless_compilation) is None
-    assert [node.module_group_id for node in module_nodes(ruleless_compilation.display)] == [
-        "module-select"
-    ]
+    assert module_nodes(ruleless_compilation.display) == ()
     assert [part.kind for part in ignored_parts(ruleless_compilation.solver)] == [
         "unexpandable_content"
     ]
@@ -460,11 +441,9 @@ def test_module_version_selection_uses_root_year_and_reports_missing_or_ambiguou
         "module-select"
     ]
     assert ruleless_module.source_version_id == "module-select-vruleless"
-    assert [node.module_group_id for node in module_nodes(ruleless_compilation.display)] == [
-        "module-select"
-    ]
 
-    # The greatest preceding year wins over a following one. A following-only set takes the least following year.
+    # The earliest later version wins over an earlier one. A following-only set takes the least
+    # following year.
     earlier = module_version(
         "module-select-v2024",
         rule=module_rule(ModuleRuleType.COURSE_UNIT_RULE, referenced_group_id="selected-leaf"),
@@ -475,9 +454,9 @@ def test_module_version_selection_uses_root_year_and_reports_missing_or_ambiguou
         rule=module_rule(ModuleRuleType.COURSE_UNIT_RULE, referenced_group_id="selected-leaf"),
         curriculum_periods=(CatalogueCurriculumPeriod(id="period-2028", academic_year_start=2028),),
     )
-    earlier_selected = compile_with_versions(earlier, later)
-    assert {module.source_version_id for module in earlier_selected.solver.modules} == {
-        "module-select-v2024"
+    mixed_selected = compile_with_versions(earlier, later)
+    assert {module.source_version_id for module in mixed_selected.solver.modules} == {
+        "module-select-v2028"
     }
     later_only = module_version(
         "module-select-v2027b",
@@ -516,7 +495,7 @@ def test_module_version_selection_uses_root_year_and_reports_missing_or_ambiguou
     assert result.referenced_group_id == "module-select"
     assert module_nodes(ambiguous.display) == ()
 
-    # Direct-many returns the candidate's own summary at the same nearest fallback.
+    # Direct-many returns the candidate's own summary at the same fallback.
     direct = native_graph(
         FakeCurriculumRead((root, course), (catalogue_module("module-select", (other_year,)),)),
         RecordingInferredSetRead(),
@@ -618,15 +597,22 @@ def test_module_rule_supported_and_malformed_shapes_become_explicit_nodes(
     assert [part.kind for part in ignored_parts(blank.solver)] == ["unexpandable_content"]
 
     # A stored version with no rule tree is the same whole-module unexpandable shape, not a malformed
-    # rule: with whole-module target credits it is one childless opaque obligation. With no credits it
-    # is absent from calculation, disclosed, and kept as a childless display module.
+    # rule: with whole-module target credits it is one childless credit obligation, which draws no box.
+    # The module box itself stays, so the mark and the fallback keep their drawn anchor.
     empty_credits = compile_rule(None, target_credits_min="35")
     empty_inlined = inlined(None, target_credits_min="35")
     assert empty_inlined.kind == "opaque_credits"
     assert empty_inlined.credits_min == Decimal("35")
     assert [part.kind for part in ignored_parts(empty_credits.solver)] == ["unexpandable_content"]
     assert ignored_parts(empty_credits.solver)[0].module_group_id is not None
-    assert len(module_nodes(empty_credits.display)) == 1
+    assert [node.module_group_id for node in module_nodes(empty_credits.display)] == [
+        "module-malformed"
+    ]
+    assert not [
+        node
+        for node in empty_credits.display.nodes
+        if node.kind != "course" and node.kind != "module"
+    ]
     empty_no_credits = compile_rule(None)
     assert empty_no_credits.solver.root_use_id is None
     assert [part.kind for part in ignored_parts(empty_no_credits.solver)] == [
@@ -634,10 +620,7 @@ def test_module_rule_supported_and_malformed_shapes_become_explicit_nodes(
     ]
     display_part = ignored_parts(empty_no_credits.solver)[0]
     assert display_part.module_group_id == "module-malformed"
-    assert [node.module_group_id for node in module_nodes(empty_no_credits.display)] == [
-        "module-malformed"
-    ]
-    assert module_nodes(empty_no_credits.display)[0].member_group_ids == ()
+    assert module_nodes(empty_no_credits.display) == ()
 
     # A credit wrapper whose only content is the immediate owning course is a direct self
     # occurrence: it contributes nothing and creates no credit obligation.

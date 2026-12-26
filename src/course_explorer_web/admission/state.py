@@ -1,7 +1,7 @@
 """The front router's in-memory admission state: the load score meter, the user counters and the
 heavy queue.
 
-The score combines the whole host's CPU utilisation with the light and heavy activity counted in
+The score combines the whole host's CPU utilization with the light and heavy activity counted in
 the same window:
 
     score = cpu_weight * cpu_utilisation
@@ -22,7 +22,7 @@ from __future__ import annotations
 import asyncio
 import secrets
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 
 from course_explorer.config import AdmissionSettings
@@ -49,7 +49,7 @@ class _Identity:
 class AdmissionState:
     """Hold one process's admission counters and its heavy queue.
 
-    ``cores`` is the host's core count that the CPU utilisation divides by. Nothing here is
+    ``cores`` is the host's core count that the CPU utilization divides by. Nothing here is
     persisted or shared between processes.
 
     The light and heavy buckets advance on ``time.monotonic()`` milliseconds, while the identity
@@ -71,7 +71,7 @@ class AdmissionState:
         self._light_admitted: deque[float] = deque()
         self._heavy_started: deque[float] = deque()
         self._heavy_running: dict[str, float] = {}
-        self._identities: dict[str, _Identity] = {}
+        self._identities: OrderedDict[str, _Identity] = OrderedDict()
         self._waiting: list[str] = []
         self._running: set[str] = set()
         self._tickets: dict[str, str] = {}
@@ -87,12 +87,17 @@ class AdmissionState:
         """Return the heavy tickets that wait for a global slot."""
         return len(self._waiting)
 
+    async def notify_load_change(self) -> None:
+        """Wake queued heavy requests so they re-read the load-dependent slot count."""
+        async with self._condition:
+            self._condition.notify_all()
+
     def sample(self, busy_seconds: float, second: int) -> float:
         """Add one host busy interval and return the updated normalized load position.
 
         The interval is the growth of the host's cumulative busy time since the previous sample, so
         a repeated or decreasing reading stores zero. The first sample stores zero. Intervals older
-        than ``ADMISSION_LOAD_WINDOW_SECONDS`` leave the window, and the CPU utilisation divides the
+        than ``ADMISSION_LOAD_WINDOW_SECONDS`` leave the window, and the CPU utilization divides the
         window's core-seconds by the window length times the core count.
 
         The activity counts cover the same window. A light admission or a heavy start stays counted
@@ -155,17 +160,16 @@ class AdmissionState:
         identity.at_milliseconds = now
         ticket = secrets.token_hex(8)
         identity.running.add(ticket)
-        identity.last_used = time.time()
+        self._mark_used(cookie, identity)
         self._light_admitted.append(time.monotonic())
         return ticket
 
     def release_light(self, cookie: str, ticket: str) -> None:
-        """Drop one light concurrency ticket and the identity once it is stale and idle."""
+        """Drop one light concurrency ticket from its identity."""
         identity = self._identities.get(cookie)
         if identity is None:
             return
         identity.running.discard(ticket)
-        self._drop_if_stale(cookie, identity)
 
     async def admit_heavy(self, cookie: str, classification: Classification) -> str:
         """Charge one heavy request and take its global slot, or raise ``AdmissionRefused``.
@@ -173,19 +177,20 @@ class AdmissionState:
         The charge is the classification's cost, or the whole current budget when the cost is
         larger. A short balance refuses at once. A ticket waits for a slot without a time limit,
         keeps its place when the queue cap drops, and refunds its charge when the queue is at its
-        cap at the moment it joins. The returned ticket is released with ``release_heavy``, and a
-        request that takes its slot counts as heavy activity for the score window.
+        cap at the moment it joins or when the wait is canceled before the ticket takes its slot.
+        The returned ticket is released with ``release_heavy``, and a request that takes its slot
+        counts as heavy activity for the score window.
         """
         identity = self._identity(cookie)
         budget = policy.heavy_budget(self.load_position, self._settings)
         charge = min(classification.cost, budget)
         if not self._charge_heavy(identity, budget, charge):
             raise AdmissionRefused
-        identity.last_used = time.time()
+        self._mark_used(cookie, identity)
         ticket = secrets.token_hex(8)
         try:
             await self._acquire_slot(ticket, cookie)
-        except AdmissionRefused:
+        except AdmissionRefused, asyncio.CancelledError:
             self._charge_heavy(
                 identity,
                 policy.heavy_budget(self.load_position, self._settings),
@@ -206,9 +211,26 @@ class AdmissionState:
             self._condition.notify_all()
 
     def expire(self, second: int) -> None:
-        """Drop every identity that has been idle for its lifetime and holds no ticket."""
-        for cookie in list(self._identities):
-            self._drop_if_stale(cookie, self._identities[cookie], second=second)
+        """Drop every stale identity from the front of the last-used order that holds no ticket.
+
+        The walk stops at the first identity inside its idle lifetime. An expired identity that
+        holds a light or heavy ticket is passed over at the front and is dropped on the first call
+        after its ticket is released.
+        """
+        ttl = self._settings.admission_identity_ttl_seconds
+        front = next(iter(self._identities.values()), None)
+        if front is None or second - front.last_used < ttl:
+            return
+        heavy_cookies = set(self._tickets.values())
+        stale: list[str] = []
+        for cookie, identity in self._identities.items():
+            if second - identity.last_used < ttl:
+                break
+            if identity.running or cookie in heavy_cookies:
+                continue
+            stale.append(cookie)
+        for cookie in stale:
+            del self._identities[cookie]
 
     def _refresh_activity(self, window: int) -> None:
         """Expire the activity older than the window and count what stays inside it.
@@ -256,6 +278,11 @@ class AdmissionState:
             )
             self._identities[cookie] = identity
         return identity
+
+    def _mark_used(self, cookie: str, identity: _Identity) -> None:
+        """Record one identity's use time and move it to the end of the last-used order."""
+        identity.last_used = time.time()
+        self._identities.move_to_end(cookie)
 
     def _charge_heavy(self, identity: _Identity, budget: float, charge: float) -> bool:
         """Take one heavy charge from one identity's bucket, or return ``False``.
@@ -310,12 +337,3 @@ class AdmissionState:
 
     def _remove_ticket(self, ticket: str) -> None:
         self._tickets.pop(ticket, None)
-
-    def _drop_if_stale(
-        self, cookie: str, identity: _Identity, *, second: int | None = None
-    ) -> None:
-        now = time.time() if second is None else second
-        if identity.running or cookie in self._tickets.values():
-            return
-        if now - identity.last_used >= self._settings.admission_identity_ttl_seconds:
-            self._identities.pop(cookie, None)

@@ -10,7 +10,7 @@ import type {
 import { useReadCache } from "../../app/useReadCache";
 import { useCourseLookup } from "../../shared/course/useCourseLookup";
 import { useModuleLookup } from "./useModuleLookup";
-import { courseCredits, courseName } from "../../shared/course/presentation";
+import { creditsText, courseName } from "../../shared/course/presentation";
 import { readCachedCourseSummaries } from "../../shared/course/reads";
 import { moduleName } from "./presentation";
 import { ModuleVersionHandoff } from "./ModuleVersionHandoff";
@@ -22,6 +22,8 @@ import { useProfileSelector } from "../../state/useProfileSelector";
 import { useWording } from "../../shared/useWording";
 import { useModuleVersionHandoff } from "./useModuleVersionHandoff";
 import { useReducedMotion } from "../../shared/useReducedMotion";
+import { useMediaQuery } from "../../shared/useMediaQuery";
+import { PHONE_SHELL_QUERY } from "../../shared/viewport";
 
 type Filter = "all" | "course" | "module" | "programme";
 const FILTER_KEYS = {
@@ -77,6 +79,7 @@ export function DrawerSearch({
   );
   const { t } = useWording();
   const reducedMotion = useReducedMotion();
+  const phone = useMediaQuery(PHONE_SHELL_QUERY);
   const close = useCallback(() => {
     setQuery("");
     onOpenChange(false);
@@ -132,6 +135,10 @@ export function DrawerSearch({
   const showCourses = filter === "all" || filter === "course";
   const showModules =
     filter === "all" || filter === "module" || filter === "programme";
+  // A phone focus on the query field would raise the on-screen keyboard over the drawer.
+  const focusQuery = () => {
+    if (!phone) input.current?.focus({ preventScroll: true });
+  };
   /**
    * Resolve one explicit drawer course pick into its official summary, then add it.
    *
@@ -163,6 +170,7 @@ export function DrawerSearch({
         (item) => item.group_id === course.group_id,
       );
       if (!summary) throw new Error("Requested course summary is missing");
+      focusQuery();
       onAddCourse(summary, node);
       close();
     } catch (caught) {
@@ -198,14 +206,13 @@ export function DrawerSearch({
           ref={input}
           value={query}
           placeholder={t("Add a course, module or programme")}
-          onFocus={() => onOpenChange(true)}
+          onKeyUp={(event) => {
+            if (event.key === "Tab") onOpenChange(true);
+          }}
           onClick={() => onOpenChange(true)}
           onChange={(event) => {
             setQuery(event.target.value);
             onOpenChange(true);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") close();
           }}
         />
       </div>
@@ -240,7 +247,7 @@ export function DrawerSearch({
         )}
       </AnimatePresence>
       <div
-        className={`dres${open ? " open" : ""}`}
+        className={`dres floating-results${open ? " open" : ""}`}
         aria-hidden={!open}
         inert={!open}
       >
@@ -300,7 +307,7 @@ export function DrawerSearch({
                               {courseName(course, language)}
                             </span>
                             <span className="cr">
-                              {courseCredits(course, language)}
+                              {creditsText(course, language)}
                             </span>
                             <span className="add">{t("+ add")}</span>
                           </button>

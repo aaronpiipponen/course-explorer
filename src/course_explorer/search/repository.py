@@ -1,9 +1,9 @@
 """Exact-cosine read over the packed course embedding search relation.
 
 This is the sole search reader for the packing extension. It calls the installed scan function once
-with the hub-centred query and the build's group count, joins the returned group numbers to their
-canonical representative identities and the course activity state, applies the threshold, and
-returns every qualifying version ordered by canonical group and version.
+with the hub-centered query and the build's group scope, joins the returned group numbers to their
+canonical representative identities, applies the threshold, and returns every qualifying version
+ordered by canonical group and version.
 """
 
 from __future__ import annotations
@@ -22,9 +22,16 @@ from course_explorer.search.service import SemanticCourseScore
 class SemanticSearchRepository:
     """Read exact packed best-chunk cosine scores through the installed scan function."""
 
-    def __init__(self, factory: sessionmaker[Session], *, group_count: int) -> None:
+    def __init__(
+        self,
+        factory: sessionmaker[Session],
+        *,
+        group_count: int,
+        active_group_scope: int,
+    ) -> None:
         self._factory = factory
         self._group_count = group_count
+        self._active_group_scope = active_group_scope
 
     def search(
         self,
@@ -36,29 +43,30 @@ class SemanticSearchRepository:
     ) -> tuple[SemanticCourseScore, ...]:
         """Return every exact-version best-chunk score at or above the threshold, unfiltered by rank.
 
-        A build with zero retained groups returns no score before the hub subtraction, the SQL
-        binding and the packed scan. A negative group count is unsupported.
+        With ``include_inactive`` the scan scope covers every packed group. Without it, the scope is
+        the active group scope read when the artifacts opened. A scope of zero returns no score
+        before the hub subtraction, the SQL binding and the packed scan. A negative scope is
+        unsupported.
         """
-        if self._group_count == 0:
+        scope = self._group_count if include_inactive else self._active_group_scope
+        if scope == 0:
             return ()
         query_parameter = bindparam(
             "centred_query",
             value=list(subtract_hub(query_embedding, hub)),
             type_=Vector(COURSE_EMBEDDING_DIMENSION),
         )
-        active_filter = "" if include_inactive else "AND c.is_active"
         statement = text(
-            f"""
+            """
             SELECT g.group_id, g.source_version_id, g.representative_source_hash, s.score
             FROM course_embedding_search_scan(
                 'course_embedding_search_blocks'::regclass,
                 :centred_query,
                 inner_product(CAST(:centred_query AS vector), CAST(:centred_query AS vector)),
-                :group_count
+                :group_scope
             ) AS s
             JOIN course_embedding_search_groups AS g ON g.group_no = s.group_no
-            JOIN courses AS c ON c.group_id = g.group_id
-            WHERE s.score >= :min_score {active_filter}
+            WHERE s.score >= :min_score
             ORDER BY g.group_id, g.source_version_id
             """
         ).bindparams(query_parameter)
@@ -68,7 +76,7 @@ class SemanticSearchRepository:
                     statement,
                     {
                         "min_score": min_score,
-                        "group_count": self._group_count,
+                        "group_scope": scope,
                     },
                 )
             )

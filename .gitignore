@@ -50,6 +50,7 @@ htmlcov/
 
 # Native build output.
 /native/*.so
+/native/*.so.tmp
 
 # Frontend dependencies and build output.
 node_modules

@@ -38,16 +38,44 @@
   padding: 14px;
   border: 1px solid #b07be8;
   border-radius: 14px;
-  background: #0a0a0f;
+  background: var(--color-panel);
   box-shadow:
     0 30px 90px rgb(0 0 0 / 85%),
     0 0 60px -10px rgb(90 30 156 / 50%);
 }
 .root-picker-top {
   display: flex;
+  gap: 12px;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 10px;
+}
+.root-picker-top > .compare-eyebrow {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 16px;
+}
+.root-picker-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (min-width: 681px) {
+  /* The expanded list owns the card height, so its rows reach the bottom edge instead of
+     stopping at a content-sized maximum. */
+  .root-picker-card.expanded-list-picker {
+    display: flex;
+    height: min(78vh, 720px);
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .expanded-list-picker > .root-picker-top {
+    flex: none;
+  }
 }
 
 @media (max-width: 680px) {
@@ -67,6 +95,28 @@
   }
   .root-picker.open {
     transform: none;
+  }
+  .root-picker-top.has-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .root-picker-top.has-actions > .compare-eyebrow {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .root-picker-top.has-actions .root-picker-actions {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .root-picker-top.has-actions .root-picker-actions > .pill-btn:last-child {
+    flex: none;
   }
   .root-picker-card {
     display: flex;

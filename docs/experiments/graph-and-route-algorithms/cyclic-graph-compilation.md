@@ -1,8 +1,10 @@
 # Cyclic graph compilation cost
 
-This report records why four prerequisite graph roots could not be prepared inside 120 seconds or a 4.295 GB cap, and which cycle cut bounded the work.
+This log records why four prerequisite graph roots could not be prepared inside 120 seconds or a 4.295 GB cap, and which cycle cut bounded the work.
 
-**Evidence status:** Corrected. **Run dates:** 19 and 20 October 2026.
+**Development log.** Runs of 19 and 20 October 2026. The initial profile took one run and each root one timing run.
+
+**Outcome:** adopted. The dropped occurrence was selected and applied, and the four complete graph commands finished in 2.36 to 3.01 seconds. Six Inferred-off outputs were byte-identical, and 16 Inferred-on outputs kept their state and total new credits.
 
 The [Graph and route algorithm experiments](/docs/experiments/graph-and-route-algorithms/README.md) overview states the shared dataset, the fixed matrix of eleven courses and the measurement forms the whole folder uses. The [Prerequisite compiler](/docs/backend/prerequisites/prerequisite-compiler.md) describes the compiler as it stands, and [Native prerequisite compilation](/docs/experiments/graph-and-route-algorithms/native-prerequisite-compilation.md) covers the cost of the native compiler.
 
@@ -18,7 +20,7 @@ The measurement found that the compiler unfolds every acyclic path through one d
 
 ## Scope and fixed inputs
 
-The four graph roots are labelled Root A to Root D in the order of the final timing table. They are identified by canonical course identity, not by course code. Recommended and Inferred were on unless a row or a comparison states otherwise, and one table holds every fixed input.
+The four graph roots are labeled Root A to Root D in the order of the final timing table. They are identified by canonical course identity, not by course code. Recommended and Inferred were on unless a row or a comparison states otherwise, and one table holds every fixed input.
 
 | Item | Value |
 |---|---|
@@ -74,7 +76,11 @@ The initial profile ran the 10 listed codes with Active only on and off. It used
 | COMP.CS.200 | on | 0.23 | 0.56 | exact | 97 | 0.4 | 0.1 | 0.1 | 0.5 | 0.2 |
 | COMP.CS.200 | off | 0.23 | 0.23 | exact | 99 | 1.7 | 0.6 | 0.3 | 1.6 | 0.1 |
 
-The graph reads took 0.23 to 28.40 seconds and the route reads 0.23 to 30.34 seconds. On MATH.MA.725 with Active only off, the graph read took 28.40 seconds. In the in-process split, compilation took 7.609 seconds, projection and preparation 15.578 seconds, satisfaction 3.414 seconds and serialization 0.875 seconds. Projection was the largest single stage on that root. The route read took 30.34 seconds, and its solver alone took 6.479 seconds with 28.9 seconds of process CPU.
+The graph reads took 0.23 to 28.40 seconds and the route reads 0.23 to 30.34 seconds. On MATH.MA.725 with Active only off, the graph read took 28.40 seconds.
+
+In the in-process split for that root, compilation took 7.609 seconds, projection and preparation 15.578 seconds, satisfaction 3.414 seconds and serialization 0.875 seconds. Projection was the largest single stage on that root.
+
+The route read took 30.34 seconds, and its solver alone took 6.479 seconds with 28.9 seconds of process CPU.
 
 On MATH.MA.880 with Active only off, compilation took 4.395 seconds, projection and preparation 5.664 seconds and the solver 4.906 seconds. The small roots took 0.23 to 0.36 seconds per graph read and 0.23 to 0.56 seconds per route read.
 
@@ -82,7 +88,9 @@ The chart shows the stage measurements for the two largest courses with Active o
 
 ![Compile, projection and preparation, satisfaction and serialization times for MATH.MA.880 and MATH.MA.725 with Active only on and off, showing projection and preparation as the largest stage on both Active only off profiles.](/docs/charts/graph-cyclic-initial-stage-costs.svg)
 
-The graph responses were 0.004 to 92.98 MB uncompressed and 0.001 to 3.55 MB after local gzip compression. The server sent no compressed response, so the gzip values measure compressibility, not transfer size. The drawing limit of 500 elements refused the drawing on most large targets, including MATH.MA.880 with 1,805 and 14,217 elements and MATH.MA.725 with Active only off at 9,105 elements. The drawing was fully built, serialized and sent. The limit bounds what the browser may draw, not what the server computes.
+The graph responses were 0.004 to 92.98 MB uncompressed and 0.001 to 3.55 MB after local gzip compression. The server sent no compressed response, so the gzip values measure compressibility, not transfer size.
+
+The drawing limit of 500 elements refused the drawing on most large targets, including MATH.MA.880 with 1,805 and 14,217 elements and MATH.MA.725 with Active only off at 9,105 elements. The drawing was fully built, serialized and sent. The limit bounds what the browser may draw, not what the server computes.
 
 ### The abandoned YKT.SOA.303 request
 
@@ -92,7 +100,9 @@ In process, YKT.SOA.303 compiled in 18.5 seconds with Active only on and 41.1 se
 
 ## The blowup mechanism
 
-The four roots share one dense cluster. The request-local source index is an index of the courses and modules a root can reach, with one strongly connected component ID per source node. The index held 75 nodes. One component held 43 courses for one root, 42 for a second and 52 for a third. Across the roots the component held two inferred equivalence groups of 27 and 12 courses, 26 and 12, or 36 and 12, plus four single courses. The component held 940 equivalence edges, and 606 equivalence candidates lay outside it. Inner out-degree ran from one to 22.
+The four roots share one dense cluster. The request-local source index is an index of the courses and modules a root can reach, with one strongly connected component ID per source node. The index held 75 nodes.
+
+One component held 43 courses for one root, 42 for a second and 52 for a third. Across the roots, that component held two inferred equivalence groups of 27 and 12 courses, 26 and 12, or 36 and 12, plus four single courses. It held 940 equivalence edges, and 606 equivalence candidates lay outside it. Inner out-degree ran from one to 22.
 
 | Observation | Value |
 |---|---:|
@@ -145,11 +155,17 @@ The first prototype patched the compiler in memory and changed nothing in the tr
 
 The four roots built in 0.8 to 1.6 seconds each at 107 to 114 MB resident. These are in-process build times and resident memory values, not complete command times.
 
-The rule was not confined to cyclic clusters. The structure changed in 13 of 22 matrix scenarios, including scenarios with Recommended off. The route solver treats any viable cycle leaf as unresolved. Closing as a cycle-closing leaf changed routes from exact to unresolved in five of the 16 route scenarios tried. The affected scenarios were PSY.324, KAT.MARK.310, KAT.MARK.304 and KIE.SUY.420 with Inferred on. KIE.SUY.420 went from 35 credits to unresolved. All four roots that failed preparation came out unresolved. The prototype was rejected.
+The rule was not confined to cyclic clusters. The structure changed in 13 of 22 matrix scenarios, including scenarios with Recommended off.
+
+The route solver treats any viable cycle leaf as unresolved. Closing as a cycle-closing leaf changed routes from exact to unresolved in five of the 16 route scenarios tried. The affected scenarios were PSY.324, KAT.MARK.310, KAT.MARK.304 and KIE.SUY.420 with Inferred on. KIE.SUY.420 went from 35 credits to unresolved.
+
+All four roots that failed preparation came out unresolved, so the prototype was rejected.
 
 ### The dropped occurrence
 
-The alternative dropped the occurrence, as a direct self occurrence is dropped. It produced no piece, no diagnostic and no cycle marker. In the prototype comparison it kept all 16 route runs equal to the routes measured before the cut, with the same state, credits and route courses. Three of the four roots that failed preparation returned `exact` at six, zero and zero new credits, and the fourth returned `unresolved`. The three totals are not attributed to individual roots. In principle it can under-count when an equivalent's own prerequisites cost more than the dropped branch saves.
+The alternative dropped the occurrence, as a direct self occurrence is dropped. It produced no piece, no diagnostic and no cycle marker.
+
+In the prototype comparison, it kept all 16 route runs equal to the routes measured before the cut, with the same state, credits and route courses. Three of the four roots that failed preparation returned `exact` at six, zero and zero new credits, and the fourth returned `unresolved`. The three totals are not attributed to individual roots. In principle the rule can under-count when an equivalent's own prerequisites cost more than the dropped branch saves.
 
 This cycle cut was selected and applied. The final comparison narrowed that route claim in two approximate cases, described below.
 
@@ -195,7 +211,9 @@ The parity check compares the Python and Node route solvers on the same prepared
 
 ## The rule applied in the product
 
-The selected rule is part of the compiler, which runs in native code. An occurrence that is offered equivalences is dropped when one of its offered equivalents already sits on the ancestor path, with the root counted as an ancestor. The drop leaves no piece, diagnostic or cycle marker. A course that is itself an ancestor keeps its cycle-closing course piece and its course-cycle diagnostic. The check runs only with Inferred on and the occurrence offered equivalences. The source index records the reverse edge of every offered equivalence so a course and its offered equivalents share a component.
+The selected rule is part of the compiler, which runs in native code. An occurrence that is offered equivalences is dropped when one of its offered equivalents already sits on the ancestor path, with the root counted as an ancestor. The drop leaves no piece, diagnostic or cycle marker. A course that is itself an ancestor keeps its cycle-closing course piece and its course-cycle diagnostic.
+
+The check runs only with Inferred on and the occurrence offered equivalences. The source index records the reverse edge of every offered equivalence so a course and its offered equivalents share a component.
 
 The order of those checks decides what a cyclic occurrence produces.
 
@@ -213,7 +231,9 @@ The applied rule and its interaction with self occurrences are described in [Pre
 
 ## Interpretation
 
-Observed: the exponential cost sat in the compiler before the drawing projection. The four failed roots did not complete preparation, so neither the projection nor the route solver supplied a result for them. The initial profile also shows that projection can be the largest stage on large roots that do complete, so compile and projection have to be reported separately. The route solver is a separate cost and did not cause the four preparation failures.
+Observed: the exponential cost sat in the compiler before the drawing projection. The four failed roots did not complete preparation, so neither the projection nor the route solver supplied a result for them. The initial profile also shows that projection can be the largest stage on large roots that do complete, so compile and projection have to be reported separately.
+
+The route solver is a separate cost and did not cause the four preparation failures.
 
 Observed: the boundary key preserved 18 scenarios byte for byte, but it did not stop the growth on the slow root. The distinct trees, not the hash or the memo constant, are the cause.
 

@@ -36,12 +36,7 @@ const displayNode = (node: Partial<GraphDisplayNode>): GraphDisplayNode => ({
   owner_group_id: "root",
   course_group_id: null,
   module_group_id: null,
-  require_min: null,
-  require_max: null,
-  credits_min: null,
-  credits_max: null,
-  count_min: null,
-  count_max: null,
+  fallback_year: null,
   referenced_group_id: null,
   reason: null,
   detail: null,
@@ -188,14 +183,11 @@ describe("minimum-route projection", () => {
       const model = buildGraphModel(graph, language, []);
       const summary = buildRouteSummary(graph, route, language);
       const view = buildRouteView(route, model, summary);
-      expect([...view.lit.edges]).toEqual([
-        "e:root-or",
-        "e:or-new",
-        "e:or-covered",
-      ]);
+      expect([...view.lit.edges]).toEqual(["e:root-or", "e:or-new"]);
       expect(view.lit.nodes).toEqual(
-        new Set(["course:root", orNode, "course:new", "course:covered"]),
+        new Set(["course:root", orNode, "course:new"]),
       );
+      expect(view.lit.edges.has("e:or-covered")).toBe(false);
       expect(view.lit.edges.has("e:or-unused")).toBe(false);
       expect(view.lit.levels.get("course:new")).toBe(2);
       expect(view.newCredits).toBe(
@@ -206,13 +198,8 @@ describe("minimum-route projection", () => {
       );
       expect(view.usesAssumedCredits).toBe(true);
       expect(
-        view.rows.map(
-          (row) => row.kind === "course" && [row.course.group_id, row.covered],
-        ),
-      ).toEqual([
-        ["new", false],
-        ["covered", true],
-      ]);
+        view.rows.map((row) => row.kind === "course" && row.course.group_id),
+      ).toEqual(["new"]);
       // A refused drawing still produces the identical totals, rows and titles.
       const refused = {
         ...graphReport(["m:first"], false),
@@ -245,9 +232,277 @@ describe("minimum-route projection", () => {
     expect(model.edges.filter((edge) => edge.id === "e:or-new")).toHaveLength(
       1,
     );
-    expect(build(["m:first"]).lit.edges.has("e:or-new")).toBe(true);
-    expect(build(["m:second"]).lit.edges.has("e:or-new")).toBe(true);
-    expect(build([]).lit.edges.has("e:or-new")).toBe(false);
+    expect(build(["m:root", "m:first"]).lit.edges.has("e:or-new")).toBe(true);
+    expect(build(["m:root", "m:second"]).lit.edges.has("e:or-new")).toBe(true);
+    expect(build(["m:root"]).lit.edges.has("e:or-new")).toBe(false);
+  });
+
+  it("lights every terminal on a selected path and never a completed box", () => {
+    const firstOr = "s:root:d:aaaaaaaaaaaaaaaaaaaaaaaa";
+    const secondOr = "s:root:d:bbbbbbbbbbbbbbbbbbbbbbbb";
+    const edge = (
+      id: string,
+      source: string,
+      target: string,
+      members: string[],
+    ) => ({
+      edge_id: id,
+      source_node_id: source,
+      target_node_id: target,
+      member_ids: members,
+      inferred_only: false,
+    });
+    const graph: PrerequisiteGraphReport = {
+      drawing: {
+        allowed: true,
+        limit: 200,
+        course_count: 4,
+        node_count: 7,
+        edge_count: 6,
+        element_count: 13,
+      },
+      dataset_identity: "synthetic-dataset",
+      assumed_course_credits: "5",
+      max_compact_nodes: 10000,
+      solver: {
+        root_group_id: "root",
+        academic_year_start: 2026,
+        root_use_id: null,
+        pieces: [],
+        uses: [],
+        facts: [],
+        diagnostics: [],
+        root_diagnostic_ids: [],
+        courses: [
+          course("root", "5"),
+          course("fresh", "3"),
+          course("spent", "4"),
+          course("idle", "8"),
+        ],
+        modules: [],
+        include_recommended: false,
+        include_inferred: false,
+        active_only: false,
+        inferred_coverage: [],
+        excluded_group_ids: [],
+        completed_node_keys: [],
+        excluded_node_keys: [],
+        bindings: [],
+        projection_root_context_id: null,
+        projection_contexts: [],
+        members: [],
+      },
+      display: {
+        nodes: [
+          courseNode("root", true),
+          displayNode({ node_id: firstOr }),
+          displayNode({ node_id: secondOr }),
+          courseNode("fresh"),
+          courseNode("spent"),
+          courseNode("idle"),
+        ],
+        edges: [
+          edge("e:root-a", "course:root", firstOr, ["m:root"]),
+          edge("e:a-spent", firstOr, "course:spent", ["m:spent"]),
+          edge("e:a-fresh", firstOr, "course:fresh", ["m:fresh"]),
+          edge("e:root-b", "course:root", secondOr, ["m:b"]),
+          edge("e:b-idle", secondOr, "course:idle", ["m:idle"]),
+        ],
+      },
+    } as unknown as PrerequisiteGraphReport;
+    const model = buildGraphModel(graph, "en", []);
+    const build = (route: PrerequisitePath) =>
+      buildRouteView(route, model, buildRouteSummary(graph, route, "en"));
+    const view = build(
+      path("exact", {
+        new_courses: [
+          { course: course("fresh", "3"), node_ids: ["course:fresh"] },
+        ],
+        total_new_credits: "3",
+        covered_courses: [course("spent", "4")],
+        lit_members: ["m:root", "m:spent", "m:fresh", "m:b", "m:idle"],
+      }),
+    );
+    expect(view.lit.nodes).toEqual(
+      new Set(["course:root", firstOr, "course:fresh"]),
+    );
+    expect([...view.lit.edges].sort()).toEqual(["e:a-fresh", "e:root-a"]);
+    expect(
+      view.rows.map((row) => row.kind === "course" && row.course.group_id),
+    ).toEqual(["fresh"]);
+    expect(view.fullCredits).toBe(uiText("en", "{value} cr", { value: 7 }));
+    // A chosen path with no new course lights the root alone.
+    const idle = build(
+      path("exact", {
+        lit_members: ["m:root", "m:b"],
+      }),
+    );
+    expect(idle.lit.nodes).toEqual(new Set(["course:root"]));
+    expect([...idle.lit.edges]).toEqual([]);
+    // A credit obligation draws no box, so it lights nothing. The panel row states it.
+    const obligation = build(
+      path("exact", {
+        new_opaque_work: [
+          { work_key: "w:other", credits_min: "5", node_ids: [] },
+        ] as PrerequisitePath["new_opaque_work"],
+        lit_members: ["m:root", "m:b"],
+      }),
+    );
+    expect(obligation.lit.nodes).toEqual(new Set(["course:root"]));
+    expect([...obligation.lit.edges]).toEqual([]);
+    expect(obligation.rows.map((row) => row.kind)).toEqual(["opaque"]);
+    // A listed course whose only drawn connection runs through a completed course stays dim,
+    // because nothing lit floats alone, and its row still appears in the list.
+    const chain: PrerequisiteGraphReport = {
+      ...graph,
+      display: {
+        nodes: [
+          courseNode("root", true),
+          courseNode("spent"),
+          courseNode("fresh"),
+        ],
+        edges: [
+          edge("e:root-spent", "course:root", "course:spent", ["m:root"]),
+          edge("e:spent-fresh", "course:spent", "course:fresh", ["m:fresh"]),
+        ],
+      },
+    } as unknown as PrerequisiteGraphReport;
+    const chainModel = buildGraphModel(chain, "en", []);
+    const behind = path("exact", {
+      new_courses: [
+        { course: course("fresh", "3"), node_ids: ["course:fresh"] },
+      ],
+      total_new_credits: "3",
+      covered_courses: [course("spent", "4")],
+      lit_members: ["m:root", "m:fresh"],
+    });
+    const behindView = buildRouteView(
+      behind,
+      chainModel,
+      buildRouteSummary(chain, behind, "en"),
+    );
+    expect(behindView.lit.nodes).toEqual(new Set(["course:root"]));
+    expect([...behindView.lit.edges]).toEqual([]);
+    expect(
+      behindView.rows.map(
+        (row) => row.kind === "course" && row.course.group_id,
+      ),
+    ).toEqual(["fresh"]);
+    // A still-to-be-completed course drawn only as a hidden module member lights its module box,
+    // and its own outside box stays dim because nothing lit floats alone.
+    const moduleBox = "s:root:d:dddddddddddddddddddddddd";
+    const hiddenReport: PrerequisiteGraphReport = {
+      ...graph,
+      solver: {
+        ...graph.solver,
+        courses: [course("root", "5"), course("hidden", "3")],
+        modules: [
+          {
+            group_id: "mod",
+            source_version_id: "version",
+            module_type: "study_module",
+            code: null,
+            name_fi: null,
+            name_en: "Hidden module",
+          },
+        ],
+      },
+      display: {
+        nodes: [
+          courseNode("root", true),
+          displayNode({
+            node_id: moduleBox,
+            kind: "module",
+            module_group_id: "mod",
+            member_group_ids: ["hidden"],
+          }),
+        ],
+        edges: [edge("e:root-mod", "course:root", moduleBox, ["m:root"])],
+      },
+    } as unknown as PrerequisiteGraphReport;
+    const hiddenModel = buildGraphModel(hiddenReport, "en", []);
+    const hidden = path("exact", {
+      new_courses: [{ course: course("hidden", "3"), node_ids: [moduleBox] }],
+      total_new_credits: "3",
+      lit_members: ["m:root", "m:hidden"],
+    });
+    const hiddenView = buildRouteView(
+      hidden,
+      hiddenModel,
+      buildRouteSummary(hiddenReport, hidden, "en"),
+    );
+    expect(hiddenView.lit.nodes).toEqual(new Set(["course:root", moduleBox]));
+    expect([...hiddenView.lit.edges]).toEqual(["e:root-mod"]);
+    // A module the chosen basis already fulfills, or one carrying the saved Complete mark, counts
+    // as completed: it is not lit and it stops the lighting like a completed course.
+    const moduleState = (nodeId: string, completed: boolean) => ({
+      node_id: nodeId,
+      is_excluded: false,
+      manually_completed: completed,
+      completed_by_courses: false,
+      satisfied_by_basis: completed,
+    });
+    const states = [moduleState(moduleBox, true)];
+    const completedModule = buildGraphModel(hiddenReport, "en", states);
+    const underModule = buildRouteView(
+      hidden,
+      completedModule,
+      buildRouteSummary(hiddenReport, hidden, "en"),
+    );
+    expect(underModule.lit.nodes).toEqual(new Set(["course:root"]));
+    expect([...underModule.lit.edges]).toEqual([]);
+    // An opened course the chosen basis already covers lights nothing, not even the root.
+    const completedRoot = buildGraphModel(graph, "en", [
+      {
+        node_id: "course:root",
+        is_excluded: false,
+        manually_completed: false,
+        completed_by_courses: true,
+        satisfied_by_basis: true,
+      },
+    ]);
+    const overRoot = buildRouteView(
+      path("exact", {
+        new_courses: [
+          { course: course("fresh", "3"), node_ids: ["course:fresh"] },
+        ],
+        total_new_credits: "3",
+        lit_members: ["m:root", "m:fresh"],
+      }),
+      completedRoot,
+      buildRouteSummary(graph, path("exact"), "en"),
+    );
+    expect(overRoot.lit.nodes).toEqual(new Set());
+    expect([...overRoot.lit.edges]).toEqual([]);
+    // A problem box that is completed is dim like any other completed box.
+    const noSolution = path("no_solution", {
+      problems: [
+        {
+          node_id: "course:spent",
+          support_id: null,
+          fact_id: null,
+          state: "no_solution",
+          reason: "excluded_node",
+          detail: null,
+          referenced_group_id: "spent",
+        },
+      ],
+    });
+    const underProblem = buildRouteView(
+      noSolution,
+      buildGraphModel(graph, "en", [
+        {
+          node_id: "course:spent",
+          is_excluded: false,
+          manually_completed: false,
+          completed_by_courses: true,
+          satisfied_by_basis: true,
+        },
+      ]),
+      buildRouteSummary(graph, noSolution, "en"),
+    );
+    expect(underProblem.lit.nodes).toEqual(new Set(["course:root"]));
+    expect([...underProblem.lit.edges]).toEqual([]);
   });
 
   it("presents each of the six path states with its own rows, problems and missing course ids", () => {
@@ -350,6 +605,7 @@ describe("minimum-route projection", () => {
                   fi: "Lähdemerkintä",
                 },
                 assumed_course_credits: "5",
+                instance_key: "test-site",
                 study_plan_script: null,
                 study_plan_formats: [],
               },

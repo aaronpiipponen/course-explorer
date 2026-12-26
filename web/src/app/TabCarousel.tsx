@@ -41,7 +41,7 @@ const PANES: Record<TabId, ComponentType> = {
 // A touch gesture starts as a swipe only after this much travel and with this horizontal dominance.
 const SWIPE_TRAVEL = 8;
 const SWIPE_DOMINANCE = 1.5;
-// A release travels this far to select the neighbouring tab.
+// A release travels this far to select the neighboring tab.
 const SWIPE_DISTANCE = 48;
 
 type Swipe = {
@@ -85,6 +85,7 @@ export function TabCarousel() {
     runAction(() =>
       setActiveTab(visible[(index + visible.length) % visible.length].id),
     );
+  const frame = useRef<HTMLElement>(null);
   const swipe = useRef<Swipe | null>(null);
   const committed = useRef(false);
   const releaseSwipe = (target: HTMLDivElement | null) => {
@@ -200,9 +201,30 @@ export function TabCarousel() {
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
   }, [active, visible]);
+  useEffect(() => {
+    const arrows =
+      frame.current!.querySelectorAll<HTMLElement>(".carousel-arrow");
+    // The arrows are fixed outside the pane, so the browser finds no page to scroll under them.
+    const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return;
+      const pane = frame.current!.querySelector(".tab-pane:not(.exiting)")!;
+      const top = pane.scrollTop;
+      pane.scrollTop += event.deltaY;
+      if (pane.scrollTop !== top) event.preventDefault();
+    };
+    for (const arrow of arrows)
+      arrow.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      for (const arrow of arrows) arrow.removeEventListener("wheel", wheel);
+    };
+  }, []);
   return (
     <SearchSessionProvider>
-      <section className="carousel-frame" aria-label={t("Course tools")}>
+      <section
+        ref={frame}
+        className="carousel-frame"
+        aria-label={t("Course tools")}
+      >
         <div className="carousel">
           <div
             className="carousel-window"
@@ -251,7 +273,7 @@ export function TabCarousel() {
         {error && <ErrorNotice error={error} language={language} />}
       </section>
       {/* The notices are anchored to the window, so they live beside the carousel instead of
-          inside a pane whose slide would re-anchor them; the stack rides the same slide. */}
+          inside a pane whose slide would re-anchor them. The stack rides the same slide. */}
       <AnimatePresence initial={false} custom={presentation.direction}>
         <NoticeStack
           key={presentation.tab}

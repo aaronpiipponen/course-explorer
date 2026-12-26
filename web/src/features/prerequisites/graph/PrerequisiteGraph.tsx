@@ -35,10 +35,9 @@ import { NODE_SIZES } from "./sizes";
 import { CourseNode, type GraphNodeData } from "./CourseNode";
 import { ModuleNode } from "./ModuleNode";
 import { ConnectorNode } from "./ConnectorNode";
-import { IgnoredNode } from "./IgnoredNode";
 import { PrerequisiteEdge } from "./PrerequisiteEdge";
-import { MemberPanel } from "./MemberPanel";
 import { ErrorNotice } from "../../../shared/ErrorNotice";
+import { ModuleStructureHost } from "../../structure/ModuleStructureHost";
 import { buildRouteView, type RouteSummary } from "../route/route";
 import { RouteControl } from "../route/RouteControl";
 import { RoutePanel } from "../route/RoutePanel";
@@ -49,12 +48,11 @@ const nodeTypes = {
   course: CourseNode,
   module: ModuleNode,
   connector: ConnectorNode,
-  ignored: IgnoredNode,
 };
 const edgeTypes = { prereq: PrerequisiteEdge };
 // The phone overview keeps a readable course title and never magnifies past the base size.
 const PHONE_FIT_MIN_ZOOM = 0.6;
-/** One phone sheet fold, shared by its rectangle and the content it crossfades. */
+/** One phone sheet fold, shared by its rectangle. */
 const SHEET_FOLD_MS = 340;
 const PHONE_ROOT_TOP = 72;
 
@@ -79,6 +77,7 @@ function GraphCanvas({
   route,
   summary,
   graphLoading,
+  onModuleMenuOpen,
 }: {
   report: PrerequisiteGraphReport;
   nodeStates: readonly GraphNodeState[];
@@ -86,6 +85,8 @@ function GraphCanvas({
   route: MinimumRouteSession;
   summary: RouteSummary | null;
   graphLoading: boolean;
+  /** Called when a module menu opens, so the structure host mounts on the first one. */
+  onModuleMenuOpen: () => void;
 }) {
   const { value: language } = useProfileSelector((state) => state.language);
   const { t } = useWording();
@@ -116,14 +117,29 @@ function GraphCanvas({
   const { phone, heights, onNodeHeight } = usePhoneGraphSizes(contentKey);
   const targetModel = useMemo(() => {
     if (!phone) return baseModel;
+    const kindHeights = new Map<string, number>();
+    for (const node of baseModel.nodes) {
+      const height = heights.get(node.id);
+      if (
+        height !== undefined &&
+        (node.kind === "course" || node.kind === "module")
+      )
+        kindHeights.set(
+          node.kind,
+          Math.max(kindHeights.get(node.kind) ?? 0, height),
+        );
+    }
     return {
       ...baseModel,
       nodes: baseModel.nodes.map((node) =>
         (node.kind === "course" || node.kind === "module") &&
-        heights.has(node.id)
+        kindHeights.has(node.kind)
           ? {
               ...node,
-              size: { width: node.size.width, height: heights.get(node.id)! },
+              size: {
+                width: node.size.width,
+                height: kindHeights.get(node.kind) ?? node.size.height,
+              },
             }
           : node,
       ),
@@ -146,7 +162,6 @@ function GraphCanvas({
   const { setViewport, zoomIn, zoomOut } = useReactFlow();
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
-  const [panelId, setPanelId] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const stackRef = useRef<HTMLDivElement>(null);
   // The phone sheet changes from the bottom strip to the inset sheet in one layout, so the
@@ -158,21 +173,8 @@ function GraphCanvas({
   // A fold started by a control holds its rectangle until that control commits the new layout,
   // so the open content stays laid out and is clipped by the shrinking sheet instead of snapping.
   const heldSheet = useRef(false);
-  const contentAnimation = useRef<Animation | null>(null);
-  // The open content keeps its place through the fold and fades only as the sheet reaches its end.
-  const startContentFade = useCallback((element: HTMLElement) => {
-    contentAnimation.current?.cancel();
-    contentAnimation.current =
-      element.querySelector<HTMLElement>(".route-panel")?.animate(
-        [
-          { opacity: 1, offset: 0 },
-          { opacity: 1, offset: 0.8, easing: "ease-in" },
-          { opacity: 0, offset: 1 },
-        ],
-        { duration: SHEET_FOLD_MS, easing: "linear", fill: "forwards" },
-      ) ?? null;
-  }, []);
   const settleSheet = useCallback((element: HTMLElement) => {
+    element.classList.remove("sheet-folding");
     element.style.top = "";
     element.style.left = "";
     element.style.right = "";
@@ -182,22 +184,10 @@ function GraphCanvas({
     element.style.overflow = "";
     element.style.transform = "";
   }, []);
-  /** Release the held rectangle and bring back content a fold faded out. */
+  /** Release the held rectangle. */
   const releaseSheet = useCallback(
     (element: HTMLElement) => {
       settleSheet(element);
-      const faded = contentAnimation.current;
-      if (faded === null) return;
-      contentAnimation.current = null;
-      faded.cancel();
-      // Only a sheet that stays on screen brings its compact content back.
-      if (element.querySelector(".route-panel.open") === null) return;
-      element
-        .querySelector<HTMLElement>(".route-panel")
-        ?.animate([{ opacity: 0 }, { opacity: 1 }], {
-          duration: 120,
-          easing: "ease-out",
-        });
     },
     [settleSheet],
   );
@@ -209,6 +199,7 @@ function GraphCanvas({
       to: { top: number; left: number; width: number; height: number },
       settle: boolean,
     ) => {
+      element.classList.add("sheet-folding");
       sheetAnimation.current?.cancel();
       // The inline rectangle is the target, so releasing the animation keeps the folded box.
       // The keyframes below carry the motion from the old rectangle.
@@ -320,9 +311,8 @@ function GraphCanvas({
     const from = element.getBoundingClientRect();
     if (Math.abs(from.height - target.height) < 2) return;
     heldSheet.current = true;
-    startContentFade(element);
     await runSheetMotion(element, from, target, false);
-  }, [phone, reducedMotion, runSheetMotion, startContentFade]);
+  }, [phone, reducedMotion, runSheetMotion]);
   /** Fold the open phone sheet away entirely, and let the caller drop the route it shows. */
   const sheetExit = useCallback(async () => {
     const element = stackRef.current;
@@ -330,14 +320,11 @@ function GraphCanvas({
     const from = element.getBoundingClientRect();
     if (from.height < 2) return;
     heldSheet.current = true;
-    startContentFade(element);
-    // The leaving sheet folds to the same strip a collapse folds to, so the rows travel the
-    // same distance at the same speed.
-    const target = compactRect.current;
+    // The leaving sheet folds to the route stack's bottom floor, not the compact strip.
     await runSheetMotion(
       element,
       from,
-      target ?? {
+      {
         top: from.top + from.height,
         left: from.left,
         width: from.width,
@@ -345,23 +332,21 @@ function GraphCanvas({
       },
       false,
     );
-  }, [phone, reducedMotion, runSheetMotion, startContentFade]);
-  // A card action can remove the node under an open menu or panel, or the new structure can
+  }, [phone, reducedMotion, runSheetMotion]);
+  // A card action can remove the node under an open menu or hover, or the new structure can
   // replace it, so a highlight that names a node the model no longer has is dropped.
   useEffect(() => {
     const ids = new Set(model.nodes.map((node) => node.id));
     if (menuId !== null && !ids.has(menuId)) setMenuId(null);
-    if (panelId !== null && !ids.has(panelId)) setPanelId(null);
     if (hoverId !== null && !ids.has(hoverId)) setHoverId(null);
-  }, [model, menuId, panelId, hoverId]);
+  }, [model, menuId, hoverId]);
   // A structure change makes a card menu's action stale even when the card stays drawn, so an
   // open menu and its chain highlight close with that change.
   useEffect(() => {
     setMenuId(null);
-    setPanelId(null);
     setHoverId(null);
   }, [report, route.result]);
-  const highlightId = menuId ?? panelId ?? hoverId;
+  const highlightId = menuId ?? hoverId;
   const chain = routing
     ? null
     : highlightId
@@ -392,17 +377,17 @@ function GraphCanvas({
                 onNodeHeight,
                 timeout:
                   view?.state === "approximation_failed" && Boolean(item.root),
-                onMembers: setPanelId,
                 onCourseExclude: (id: string) =>
                   toggleExcludedCourse(store, id),
                 onNodeOpen: (id: string, open: boolean) => {
                   setMenuId(open ? id : null);
+                  if (open && item.kind === "module") onModuleMenuOpen();
                   // The menu itself lights the chain. A rest hover would outlive it after a touch.
                   if (open) setHoverId(null);
                 },
                 interactionDisabled: exiting || layouting || graphLoading,
               },
-              className: `${related ? "" : "dim"}${litNode ? " rt" : ""}${!routing && (item.id === hoverId || item.id === panelId || item.id === menuId) ? " hot" : ""}`,
+              className: `${related ? "" : "dim"}${litNode ? " rt" : ""}${!routing && (item.id === hoverId || item.id === menuId) ? " hot" : ""}`,
               style: {
                 opacity:
                   opacity *
@@ -428,7 +413,6 @@ function GraphCanvas({
       frame,
       chain,
       hoverId,
-      panelId,
       menuId,
       store,
       routing,
@@ -438,6 +422,7 @@ function GraphCanvas({
       graphLoading,
       phone,
       onNodeHeight,
+      onModuleMenuOpen,
     ],
   );
   const edges = useMemo<Edge[]>(
@@ -564,22 +549,8 @@ function GraphCanvas({
   useEffect(() => {
     if (menuId && !targetModel.nodes.some((node) => node.id === menuId))
       setMenuId(null);
-    if (panelId && !targetModel.nodes.some((node) => node.id === panelId))
-      setPanelId(null);
-  }, [targetModel, menuId, panelId]);
-  useEffect(() => {
-    if (layouting) setPanelId(null);
-  }, [layouting]);
-  useEffect(() => {
-    if (!panelId) return;
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setPanelId(null);
-    };
-    document.addEventListener("keydown", escape);
-    return () => document.removeEventListener("keydown", escape);
-  }, [panelId]);
+  }, [targetModel, menuId]);
   if (error) return <ErrorNotice error={error} language={language} />;
-  const panelNode = model.nodes.find((node) => node.id === panelId) ?? null;
   return (
     <div className={`graph-stage${chain ? " hl" : ""}`}>
       <RouteControl
@@ -601,13 +572,13 @@ function GraphCanvas({
           panOnDrag
           zoomOnScroll
           zoomOnPinch
+          zoomOnDoubleClick={false}
           minZoom={0.15}
           maxZoom={2.2}
           onNodeMouseEnter={(_, node) => {
             if (canHover) setHoverId(node.id);
           }}
           onNodeMouseLeave={() => setHoverId(null)}
-          onPaneClick={() => setPanelId(null)}
           proOptions={{ hideAttribution: true }}
         />
       </div>
@@ -634,14 +605,15 @@ function GraphCanvas({
           −
         </button>
       </div>
-      <div className="route-stack" ref={stackRef}>
-        <RoutePanel
-          view={summary}
-          route={route}
-          sheetCollapse={phone ? sheetCollapse : undefined}
-          sheetExit={phone ? sheetExit : undefined}
-        />
-        <MemberPanel node={panelNode} onClose={() => setPanelId(null)} />
+      <div className="route-frame">
+        <div className="route-stack" ref={stackRef}>
+          <RoutePanel
+            view={summary}
+            route={route}
+            sheetCollapse={phone ? sheetCollapse : undefined}
+            sheetExit={phone ? sheetExit : undefined}
+          />
+        </div>
       </div>
     </div>
   );
@@ -663,16 +635,22 @@ export function PrerequisiteGraph({
   summary: RouteSummary | null;
   graphLoading: boolean;
 }) {
+  // The structure session mounts after the first module menu opens and stays for the drawing.
+  const [structureWanted, setStructureWanted] = useState(false);
+  const wantStructure = useCallback(() => setStructureWanted(true), []);
   return (
     <ReactFlowProvider>
-      <GraphCanvas
-        report={report}
-        nodeStates={nodeStates}
-        recenterRef={recenterRef}
-        route={route}
-        summary={summary}
-        graphLoading={graphLoading}
-      />
+      <ModuleStructureHost wanted={structureWanted}>
+        <GraphCanvas
+          report={report}
+          nodeStates={nodeStates}
+          recenterRef={recenterRef}
+          route={route}
+          summary={summary}
+          graphLoading={graphLoading}
+          onModuleMenuOpen={wantStructure}
+        />
+      </ModuleStructureHost>
     </ReactFlowProvider>
   );
 }

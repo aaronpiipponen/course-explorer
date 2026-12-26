@@ -112,6 +112,9 @@ class WebSettings(WebAppSettings, InstanceSettings):
     prerequisite_graph_max_elements: int = Field(
         validation_alias="PREREQUISITE_GRAPH_MAX_ELEMENTS", gt=0
     )
+    prerequisite_graph_max_compiled_pieces: int = Field(
+        validation_alias="PREREQUISITE_GRAPH_MAX_COMPILED_PIECES", gt=0
+    )
     embeddings_enabled: bool = Field(validation_alias="WEB_EMBEDDINGS_ENABLED")
     inference_enabled: bool = Field(validation_alias="WEB_INFERENCE_ENABLED")
     prerequisites_enabled: bool = Field(validation_alias="WEB_PREREQUISITES_ENABLED")
@@ -153,7 +156,7 @@ class AdmissionSettings(ConfiguredSettings):
 
     Every cost value is total server core-seconds, covering the serving process, the database and
     the embedding service, and a graph's cost is its measured elapsed seconds. The load regime
-    follows one score over the configured window: the sum of the whole host's CPU utilisation
+    follows one score over the configured window: the sum of the whole host's CPU utilization
     times its weight and the light and heavy admissions counted in that window times their
     weights. The ``web_workers`` field reads the same ``WEB_WORKERS`` value as the web settings,
     and the policy caps the heavy slots at one fewer than it. The router holds the policy's
@@ -161,7 +164,7 @@ class AdmissionSettings(ConfiguredSettings):
     lifetime is the seconds of idleness after which one cookie's light and heavy counters become
     removable, while the cookie's own max-age is a separate value. A cookie that runs a request or
     holds a ticket keeps its counters past that mark, and the front router sweeps the counters for
-    expiry once per lifetime.
+    expiry once a second, beside its load sample.
     """
 
     model_config = SettingsConfigDict(extra="ignore", env_prefix="")

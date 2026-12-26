@@ -1,4 +1,4 @@
-"""Minimal official catalogue: canonical courses and eligible module identities as one JSON report.
+"""Full official catalogue: canonical courses and every stored module version as one JSON report.
 
 Usage:
     uv run python scripts/catalogue.py
@@ -17,7 +17,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.parse_args(argv)
-    report = run_catalogue_command()
+    report = run_catalogue_command(all_versions=True)
     print(report.model_dump_json())
     return 0
 

@@ -2,7 +2,7 @@
 
 This module owns the one server-side remote algorithm the translation and inference stages share.
 Each adapter extends the shared five-action lifecycle core with a worker bring-up (keepalive, owned
-Compose ``db``, remote session directory, the three uploads and the prepared acknowledgement), a
+Compose ``db``, remote session directory, the three uploads and the prepared acknowledgment), a
 detached worker-run launch, a progress poll that forwards no control, a foreground release hook for
 pause and a foreground finalize hook for stop. The whole worker database is returned, verified and
 published as Working through the dataset owner, then dropped only after the server receipt exists.
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import os
 import shlex
+import sys
 import time
 import uuid
 from collections.abc import Callable
@@ -275,7 +276,7 @@ def _ensure_keepalive(
     if observe(candidate):
         return candidate
     if candidate.keepalive_pid is not None:
-        # A dead or foreign-boot record is not ownership: clear it without signalling and let the
+        # A dead or foreign-boot record is not ownership: clear it without signaling and let the
         # exact session-named remote orphan be terminated by the idempotent owner.
         candidate = candidate.model_copy(update={"keepalive_pid": None, "keepalive_boot_id": None})
         context.record_worker(candidate)
@@ -1214,8 +1215,6 @@ def run_inference_lifecycle_command(
 def resume_reboot_interrupted_stages(
     *,
     runner: mechanics.ProcessRunner,
-    clock: Callable[[], datetime] = utc_now,
-    sleep: Callable[[float], None] = time.sleep,
 ) -> tuple[str, ...]:
     """Resume the remote stages a same-machine host reboot interrupted.
 
@@ -1223,19 +1222,18 @@ def resume_reboot_interrupted_stages(
     session that waits for it. A stage is resumed only when its current state is a ``starting`` or
     ``running`` run whose recorded process belongs to an earlier boot and the operator's requested
     action is ``run``. A pending pause or stop, a fresh state, a same-boot process and a remote
-    worker are not resumed. The resume action takes the stage's reservations and launches its
-    detached child. The returned names are the resumed stages in stage order.
+    worker are not resumed. The resume action runs the checkout's ``scripts/admin.py`` wrapper,
+    which owns the stage factory and takes the stage's reservations and launches its detached
+    child. The returned names are the resumed stages in stage order.
     """
     connection = load_worker_connection_settings()
     if connection.host_kind != "same-machine":
         return ()
     boot_id = mechanics.current_boot_id()
     resumed: list[str] = []
-    stages: tuple[tuple[StageName, Callable[..., LifecycleStatus]], ...] = (
-        ("translation", run_translation_lifecycle_command),
-        ("inference", run_inference_lifecycle_command),
-    )
-    for name, command in stages:
+    stages: tuple[StageName, ...] = ("translation", "inference")
+    root = administration.repository_root()
+    for name in stages:
         state = read_lifecycle_state(stage_state_root(name))
         if state is None:
             continue
@@ -1245,6 +1243,9 @@ def resume_reboot_interrupted_stages(
             continue
         if state.process is None or state.process.boot_id == boot_id:
             continue
-        command("resume", runner=runner, clock=clock, sleep=sleep)
+        runner.run(
+            (sys.executable, str(root / "scripts" / "admin.py"), name, "resume"),
+            cwd=root,
+        )
         resumed.append(name)
     return tuple(resumed)

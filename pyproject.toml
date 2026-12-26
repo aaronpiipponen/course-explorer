@@ -2,7 +2,7 @@
 
 [project]
 name = "course-explorer"
-version = "0.1.0"
+version = "0.2.0"
 description = "University curriculum ingestion and course exploration services."
 readme = "README.md"
 license = "MIT"

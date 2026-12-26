@@ -39,7 +39,11 @@ def test_structure_command_validates_input_and_forwards_version_selection(monkey
             service_calls.append(
                 (tuple(root_group_ids), allow_unavailable, dict(module_versions or {}))
             )
-            return StudyStructureBatch(roots=(), unavailable_root_group_ids=())
+            return StudyStructureBatch(
+                roots=(),
+                unavailable_root_group_ids=(),
+                member_group_ids={"module-group-x": ("course-group-x",)},
+            )
 
     monkeypatch.setattr(command_module, "StudyStructureService", _Service)
     monkeypatch.setattr(
@@ -54,8 +58,9 @@ def test_structure_command_validates_input_and_forwards_version_selection(monkey
         lambda: SimpleNamespace(current_academic_year_start=2026),
     )
     monkeypatch.setattr(command_module, "load_database_settings", lambda: object())
-    command_module.run_study_structures_command(
+    report = command_module.run_study_structures_command(
         ("module-group-x",),
         module_versions={"module-group-x": "module-group-x-v1"},
     )
     assert service_calls == [(("module-group-x",), False, {"module-group-x": "module-group-x-v1"})]
+    assert report.member_group_ids == {"module-group-x": ("course-group-x",)}

@@ -4,15 +4,17 @@ The getting-started pages install a copy, fill its database and prepare a worker
 
 ## The quick path
 
-A newcomer clones the checkout, runs `scripts/self-host.sh example`, and opens the address the run prints. The workflow asks for a shared directory and a university instance, writes the working configuration, builds the images and starts the stack, and the served site presents the invented example dataset. [Installation](/docs/getting-started/installation.md) states the requirements, the two commands and the stop and start commands.
+A newcomer clones the checkout, runs `scripts/self-host.sh example`, and opens the address the run prints.
+
+The workflow asks for a shared directory and a university instance. It writes the working configuration, builds the images and starts the stack. The served site presents the invented example dataset. [Installation](/docs/getting-started/installation.md) states the requirements, the two commands and the stop and start commands.
 
 ## The worker is optional
 
-The worker is optional: ingestion and embedding run on the server, and [Installation](/docs/getting-started/installation.md#the-worker-is-optional) states what a site without a worker serves and how the three feature switches decide its features.
+Ingestion and embedding run on the server. A copy reaches a served site without a worker, and [Installation](/docs/getting-started/installation.md#the-worker-is-optional) states what a site without a worker serves and how the three feature switches decide its features.
 
 ## Model presets
 
-The worker install offers three model presets, and [Model presets](/docs/getting-started/model-presets.md) lists each preset's files, contexts and card size.
+The worker install offers three model presets. [Model presets](/docs/getting-started/model-presets.md) lists each preset's files, contexts and card size.
 
 ## Tested hardware and presets
 
@@ -20,7 +22,7 @@ The table names the hardware and worker combinations that a run exercises, and t
 
 | Area | What it covers |
 |---|---|
-| Server containers | Both image builds run on an ARM64 server and on an x86-64 Linux Mint 22 virtual machine. The example setup runs on the ARM64 server. The example setup from a fresh clone, and two instances side by side, run on the x86-64 virtual machine. The machine-wide site proxy runs on the x86-64 virtual machine. A site that serves real university data runs on the ARM64 server. |
+| Server containers | The image builds, the example setup, two side-by-side instances, the site proxy and a real-data site |
 | WSL and ROCm | RX 9070 XT: the worker preflight, one translation slice, a Windows reboot and resume, and an install on a fresh WSL distribution. |
 | WSL and CUDA | RTX 3060: the worker preflight and one translation slice. |
 | Native Linux and ROCm | RX 9070 XT: the worker preflight, one translation slice, a remote reboot and resume, and an install in a fresh account. |
@@ -30,9 +32,26 @@ The table names the hardware and worker combinations that a run exercises, and t
 | Same-machine CUDA | RTX 3060: one translation slice and the worker preflight. |
 | 12 GB preset | The preset is measured and run on the RTX 3060. |
 | 8 GB preset | The preset is measured on the RTX 3060. |
-| 16 GB preset | Its main key is the key the example configuration carries. Its translation file is the published Q5_K_M conversion of the same TranslateGemma 12B model that the stored translations name. Its fallback is the 12 GB preset's main file. Its main key and its fallback each return the stage's result format on the RX 9070 XT, and its install passes a worker preflight. |
+| 16 GB preset | The preset's main and fallback keys on the RX 9070 XT. |
 
-The untested combinations are an 8 GB card, a machine with 16 GB of system RAM, a second NVIDIA card index on one host, a second GPU target on one backend, another Ubuntu-based distribution, and a WSL distribution without systemd.
+| What runs | Where it runs |
+|---|---|
+| Both image builds | An ARM64 server and an x86-64 Linux Mint 22 virtual machine |
+| The example setup | The ARM64 server |
+| The example setup from a fresh clone, and two instances side by side | The x86-64 virtual machine |
+| The machine-wide site proxy | The x86-64 virtual machine |
+| A site that serves real university data | The ARM64 server |
+
+The main key of the 16 GB preset is the key the example configuration carries. Its translation file is the published Q5_K_M conversion of the TranslateGemma 12B model, and its fallback is the 12 GB preset's main file. On the RX 9070 XT, its main key and its fallback each return the stage's result format. Its install passes a worker preflight.
+
+The untested combinations are:
+
+- an 8 GB card
+- a machine with 16 GB of system RAM
+- a second NVIDIA card index on one host
+- a second GPU target on one backend
+- another Ubuntu-based distribution
+- a WSL distribution without systemd
 
 ## In reading order
 

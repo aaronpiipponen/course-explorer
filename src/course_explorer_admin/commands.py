@@ -616,8 +616,8 @@ def run_administrative_serving_artifacts(
     A build writes every artifact file first, opens the study-fragment store and, on a site that
     serves the embedding features, the shared stores, then replaces the derived tables that site
     serves and switches ``current`` last. A site with the embedding features off writes the
-    catalogue and study-fragment files alone and replaces no table. A named ``dataset_id`` targets
-    an in-pipeline dataset. The selected dataset or the configured raw database is the default.
+    catalogue, filter-options and plan-key artifacts and the study fragments alone and replaces no
+    table. A named ``dataset_id`` targets an in-pipeline dataset. The selected dataset or the configured raw database is the default.
     ``prune`` is a separate housekeeping action. It builds nothing, changes no table or ``current``
     target, and removes the target database namespace's obsolete builds, the embedding directories
     of other embedding configurations with their staging and replaced copies, the builds of other
@@ -783,7 +783,8 @@ def operator_guidance(
         return (
             "complete the embedding stage on the served dataset, ensure the server db is running, "
             "then retry and re-create the site container with the App rebuild or `rebuild` after a "
-            "successful build"
+            "successful build; if a module has more courses than `WEB_REQUEST_MAX_COURSE_ITEMS` in "
+            "`config/web.toml`, raise that value first"
         )
     if operation == "dataset-cleanup":
         return (

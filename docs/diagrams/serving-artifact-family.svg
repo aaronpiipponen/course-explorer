@@ -31,12 +31,12 @@
   <rect x="340" y="216" width="280" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
   <text x="480" y="242" text-anchor="middle" font-size="16" fill="#ececf2">Embedding directory</text>
-  <text x="480" y="264" text-anchor="middle" font-size="14" fill="#a3a4b8">hub pair, centroids, chunks</text>
+  <text x="480" y="264" text-anchor="middle" font-size="14" fill="#a3a4b8">hub pair and vector stores</text>
 
   <rect x="640" y="216" width="280" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
   <text x="780" y="242" text-anchor="middle" font-size="16" fill="#ececf2">Derived tables</text>
-  <text x="780" y="264" text-anchor="middle" font-size="14" fill="#a3a4b8">packed groups and neighbours</text>
+  <text x="780" y="264" text-anchor="middle" font-size="14" fill="#a3a4b8">packed search groups</text>
 
   <rect x="340" y="328" width="280" height="64" rx="8"
         fill="#2e3045" stroke="#a98ae0" stroke-width="1.5"/>

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 508" role="img"
+     aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">Generic module rows by search depth under baseline and module-side centering</title>
+  <desc id="d">Generic rows within the first 10, 20, 50, 100, 200 and 500 search results over 21 calibration queries under the baseline and the module-side-only centered pairing.</desc>
+  <rect width="960" height="508" rx="12" fill="#232434"/>
+  <rect x="61" y="33" width="14" height="14" fill="#c4a0ff" stroke="none" stroke-width="1.5"/>
+  <text x="96" y="45" font-size="14" fill="#a3a4b8">Baseline</text>
+  <rect x="200.2" y="33" width="14" height="14" fill="#35d9f1" stroke="none" stroke-width="1.5"/>
+  <text x="235.2" y="45" font-size="14" fill="#a3a4b8">Module-side centering</text>
+  <line x1="139.6" y1="72" x2="139.6" y2="432" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="139.6" y="454" text-anchor="middle" font-size="14" fill="#a3a4b8">0</text>
+  <line x1="377.7" y1="72" x2="377.7" y2="432" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="377.7" y="454" text-anchor="middle" font-size="14" fill="#a3a4b8">500</text>
+  <line x1="615.9" y1="72" x2="615.9" y2="432" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="615.9" y="454" text-anchor="middle" font-size="14" fill="#a3a4b8">1,000</text>
+  <line x1="854" y1="72" x2="854" y2="432" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="854" y="454" text-anchor="middle" font-size="14" fill="#a3a4b8">1,500</text>
+  <text x="127.6" y="107" text-anchor="end" font-size="14" fill="#ececf2">First 10</text>
+  <rect x="139.6" y="80" width="15.7" height="20" rx="2" fill="#c4a0ff" stroke="none" stroke-width="1.5"/>
+  <text x="163.3" y="95" font-size="14" fill="#a3a4b8">33</text>
+  <rect x="139.6" y="104" width="15.7" height="20" rx="2" fill="#35d9f1" stroke="none" stroke-width="1.5"/>
+  <text x="163.3" y="119" font-size="14" fill="#a3a4b8">33</text>
+  <text x="127.6" y="167" text-anchor="end" font-size="14" fill="#ececf2">First 20</text>
+  <rect x="139.6" y="140" width="27.1" height="20" rx="2" fill="#c4a0ff" stroke="none" stroke-width="1.5"/>
+  <text x="174.7" y="155" font-size="14" fill="#a3a4b8">57</text>
+  <rect x="139.6" y="164" width="24.8" height="20" rx="2" fill="#35d9f1" stroke="none" stroke-width="1.5"/>
+  <text x="172.4" y="179" font-size="14" fill="#a3a4b8">52</text>
+  <text x="127.6" y="227" text-anchor="end" font-size="14" fill="#ececf2">First 50</text>
+  <rect x="139.6" y="200" width="68.1" height="20" rx="2" fill="#c4a0ff" stroke="none" stroke-width="1.5"/>
+  <text x="215.7" y="215" font-size="14" fill="#a3a4b8">143</text>
+  <rect x="139.6" y="224" width="63.8" height="20" rx="2" fill="#35d9f1" stroke="none" stroke-width="1.5"/>
+  <text x="211.4" y="239" font-size="14" fill="#a3a4b8">134</text>
+  <text x="127.6" y="287" text-anchor="end" font-size="14" fill="#ececf2">First 100</text>
+  <rect x="139.6" y="260" width="140.5" height="20" rx="2" fill="#c4a0ff" stroke="none" stroke-width="1.5"/>
+  <text x="288.1" y="275" font-size="14" fill="#a3a4b8">295</text>
+  <rect x="139.6" y="284" width="135.7" height="20" rx="2" fill="#35d9f1" stroke="none" stroke-width="1.5"/>
+  <text x="283.3" y="299" font-size="14" fill="#a3a4b8">285</text>
+  <text x="127.6" y="347" text-anchor="end" font-size="14" fill="#ececf2">First 200</text>
+  <rect x="139.6" y="320" width="240.5" height="20" rx="2" fill="#c4a0ff" stroke="none" stroke-width="1.5"/>
+  <text x="388.1" y="335" font-size="14" fill="#a3a4b8">505</text>
+  <rect x="139.6" y="344" width="237.2" height="20" rx="2" fill="#35d9f1" stroke="none" stroke-width="1.5"/>
+  <text x="384.8" y="359" font-size="14" fill="#a3a4b8">498</text>
+  <text x="127.6" y="407" text-anchor="end" font-size="14" fill="#ececf2">First 500</text>
+  <rect x="139.6" y="380" width="617.2" height="20" rx="2" fill="#c4a0ff" stroke="none" stroke-width="1.5"/>
+  <text x="764.8" y="395" font-size="14" fill="#a3a4b8">1,296</text>
+  <rect x="139.6" y="404" width="611.1" height="20" rx="2" fill="#35d9f1" stroke="none" stroke-width="1.5"/>
+  <text x="758.7" y="419" font-size="14" fill="#a3a4b8">1,283</text>
+  <text x="496.8" y="484" text-anchor="middle" font-size="14" fill="#a3a4b8">Generic rows</text>
+</svg>

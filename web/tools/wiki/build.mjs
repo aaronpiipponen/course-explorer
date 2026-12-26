@@ -5,8 +5,8 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 import { visit } from "unist-util-visit";
 import { compileMarkdown, resolveMarkdownReferences } from "./markdown.mjs";
+import { PAGE_ID_PATTERN } from "./address.mjs";
 
-const idPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const maxNavDepth = 3;
 const imageExtensions = new Set([
   ".png",
@@ -105,7 +105,7 @@ export async function buildWiki({ repoRoot }) {
     if (!item || typeof item !== "object" || Array.isArray(item))
       fail("page must be an object");
     const id = checkedText(item.id, "page id");
-    if (!idPattern.test(id) || ids.has(id))
+    if (!PAGE_ID_PATTERN.test(id) || ids.has(id))
       fail(`invalid or duplicate page id ${id}`);
     ids.add(id);
     if (depth > maxNavDepth)

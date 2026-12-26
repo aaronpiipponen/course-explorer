@@ -11,7 +11,7 @@ import { visit } from "unist-util-visit";
 import { toString } from "mdast-util-to-string";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");
-const LINK = /\/docs#([a-z0-9-]+)\/([a-z0-9-]+)/gu;
+const LINK = /\/docs\/([a-z0-9-]+)#([a-z0-9-]+)/gu;
 
 async function sourceFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });

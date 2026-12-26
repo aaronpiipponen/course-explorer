@@ -1,5 +1,6 @@
 /**
- * The neutral shape every study-plan reader returns and the profile steps shared by every importer.
+ * The neutral plan shape for the saved-page, capture and Peppi readers and the profile steps
+ * shared by every study-plan importer.
  *
  * A reader names only the names, codes, nesting, completion marks and module version identity its
  * file carries, with no site identity and no official group. Resolution adds those identities, and
@@ -7,6 +8,7 @@
  */
 import { initialProfileState } from "../../state/defaults";
 import type { DisplayLanguage, Profile, ProfileState } from "../../state/types";
+import { placedCourseIds } from "../structure/state";
 
 /** One captured course unit with its file code, name and attainment mark. */
 export type ExtractedCourse = {
@@ -204,6 +206,9 @@ export function prepareImportedProfile(
  * counts even when its target is `null`, because both are saved edits. Programme identities,
  * version selections and the shared course sets alone do not count, because a prepared plan fills
  * them without an edit.
+ *
+ * The placed courses are the course holders. A prepared plan holds its programme list with no
+ * holders until the plan is placed, so the programme list does not count.
  */
 export function pendingImportBlocked(
   state: Pick<ProfileState, "pendingPlanImport" | "structure">,
@@ -213,7 +218,7 @@ export function pendingImportBlocked(
     Object.keys(state.structure.choices).length > 0 ||
     Object.keys(state.structure.coursePlacements).length > 0 ||
     Object.keys(state.structure.modulePlacements).length > 0 ||
-    state.structure.placedCourseIds.length > 0 ||
+    placedCourseIds(state.structure).length > 0 ||
     state.structure.courseOrder.length > 0
   );
 }

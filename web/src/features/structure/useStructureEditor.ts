@@ -62,6 +62,7 @@ import {
   holderCourses,
   moduleSource,
 } from "./display";
+import type { UndoLabel } from "../../state/history";
 import type { DisplayLanguage, ProfileState } from "../../state/types";
 import { uiText } from "../../shared/wording";
 import {
@@ -144,22 +145,27 @@ const modulePlaceText =
 /** Return the structure editor operations and its pending selection state. */
 export function useStructureEditor({
   resolved,
-  edits,
   freeIds,
   content,
   extend,
   notify,
+  stepLabel,
   confirmMoves,
   contentDatasetIdentity,
   contentSelectionKey,
   locked = false,
 }: {
   resolved: ResolvedNode;
-  edits: StructureEdits;
   freeIds: readonly string[];
   content: PlacedContent;
   extend(extra: ExtraContent): PlacedContent;
-  notify(text: (language: DisplayLanguage) => string): void;
+  notify(text: (language: DisplayLanguage) => string, undoable?: boolean): void;
+  /**
+   * The formatter a caller shows in place of the editor's own module notice, or null to use the
+   * editor's text. A caller that replaces that wording names the recorded step with it too, so an
+   * undone action reads the way its notice did.
+   */
+  stepLabel?: () => UndoLabel | null;
   confirmMoves(request: CourseMoveRequest): Promise<CourseMoveAnswer>;
   contentDatasetIdentity: string;
   /** The exact selections the supplied content answers. */
@@ -232,7 +238,6 @@ export function useStructureEditor({
             before,
             projection,
           ),
-          placedCourseIds: projection.subtree.map((course) => course.group_id),
           courseHolders: courseHolders(projection),
           courseOrder: [...current.courseOrder],
         },
@@ -241,25 +246,6 @@ export function useStructureEditor({
       return complete ? complete(state, change) : change;
     });
   };
-  const choose = (node: StructureNode, optionKey: string) =>
-    runAction(() => {
-      if (locked) return;
-      commit((current) => {
-        requireNode(current, content, node.key);
-        return {
-          ...asEdits(current),
-          choices: nextChoices(current.choices, node, optionKey),
-        };
-      }, content);
-      notify((messageLanguage) =>
-        uiText(
-          messageLanguage,
-          (edits.choices[node.key]?.length ?? 0)
-            ? "Selection changed"
-            : "Selection made",
-        ),
-      );
-    });
   const addCourse = (course: CourseSummary, node: StructureNode) =>
     runAction(() => {
       if (locked) return;
@@ -281,27 +267,43 @@ export function useStructureEditor({
         datasetIdentity: contentDatasetIdentity,
         courses: [course],
       });
-      commit((current) => {
-        requireNode(current, ctx, node.key);
-        const forest = forestFor(current, ctx);
-        const homes = officialHomes(forest, current, ctx);
-        return {
-          ...asEdits(current),
-          coursePlacements: placeCourse(
-            current,
-            homes,
-            id,
-            officialPlacementTarget(
-              forest,
-              current,
-              ctx,
-              "coursePlacements",
-              id,
-              node.key,
-            ),
-          ).coursePlacements,
-        };
-      }, ctx);
+      store.recordStep(
+        (messageLanguage) =>
+          uiText(messageLanguage, "Course placement in the structure"),
+        () => {
+          // Unplaced studies records no place of its own: a course dropped there is loose.
+          const loose = node.key === UNPLACED_KEY;
+          return commit(
+            (current) => {
+              requireNode(current, ctx, node.key);
+              const forest = forestFor(current, ctx);
+              const homes = officialHomes(forest, current, ctx);
+              const target = loose
+                ? null
+                : officialPlacementTarget(
+                    forest,
+                    current,
+                    ctx,
+                    "coursePlacements",
+                    id,
+                    node.key,
+                  );
+              return {
+                ...asEdits(current),
+                coursePlacements: placeCourse(current, homes, id, target)
+                  .coursePlacements,
+              };
+            },
+            ctx,
+            [],
+            undefined,
+            undefined,
+            loose
+              ? (_state, change) => ({ ...change, looseCourseIds: [id] })
+              : undefined,
+          );
+        },
+      );
     });
   /**
    * Prepare one module operation's records and the moves it authorizes, on the supplied state.
@@ -330,6 +332,7 @@ export function useStructureEditor({
     moves: readonly PulledCourse[];
     moduleMoves: readonly PulledModule[];
     programmeIds: readonly string[];
+    looseCourseIds: readonly string[];
     moduleFrom: ResolvedNode | null;
     resetMoves: readonly PulledCourse[];
     resetModuleMoves: readonly PulledModule[];
@@ -427,6 +430,7 @@ export function useStructureEditor({
       moves: placed.moves,
       moduleMoves: placed.moduleMoves,
       programmeIds: placed.programmeIds,
+      looseCourseIds: placed.looseCourseIds,
       moduleFrom,
       resetMoves: resetPulls?.courses ?? [],
       resetModuleMoves: resetPulls?.modules ?? [],
@@ -551,56 +555,10 @@ export function useStructureEditor({
       moduleVersions,
     });
     let applied: readonly PulledCourse[] = [];
+    let looseIds: readonly string[] = [];
     let resetKeys: { heldKey: string; restoredKey: string } | null = null;
-    commit(
-      (current) => {
-        if (!sameIdList(current.programmeGroupIds, programmes))
-          throw new Error("Structure programmes changed while adding a module");
-        const placement = modulePlacement(
-          current,
-          latestContent,
-          module,
-          targetKey,
-          item,
-          pulls,
-          reset,
-        );
-        if (placement.moveKey !== preview.moveKey)
-          throw new Error("Structure moves changed while confirming a module");
-        if (reset !== undefined && placement.sourceKey !== null)
-          resetKeys = {
-            heldKey: placement.sourceKey,
-            restoredKey: placement.destinationKey,
-          };
-        applied = placement.moves;
-        return placement.edits;
-      },
-      latestContent,
-      [],
-      (current) => {
-        const pulled = new Set(pulls ? preview.programmeIds : []);
-        if (reset !== undefined)
-          for (const id of preview.resetProgrammeIds) pulled.add(id);
-        return current.programmeGroupIds.filter(
-          (id) => id !== module.group_id && !pulled.has(id),
-        );
-      },
-      moduleVersions,
-      reset === "all"
-        ? (state, change) =>
-            resetKeys === null
-              ? change
-              : resetCompletionChange(
-                  state,
-                  resetKeys.heldKey,
-                  latestContent,
-                  change,
-                  resetKeys.restoredKey,
-                )
-        : undefined,
-    );
-    notify((messageLanguage) => {
-      // A kept course stays where it is, so only a pulled one is reported as moved.
+    // A kept course stays where it is, so only a pulled one is reported as moved.
+    const text = (messageLanguage: DisplayLanguage) => {
       const moved =
         pulls && applied.length
           ? ` · ${uiText(
@@ -614,7 +572,62 @@ export function useStructureEditor({
       return `${uiText(messageLanguage, "Added {name}", {
         name: moduleName(module, messageLanguage),
       })}${moved}`;
-    });
+    };
+    store.recordStep(stepLabel?.() ?? text, () =>
+      commit(
+        (current) => {
+          if (!sameIdList(current.programmeGroupIds, programmes))
+            throw new Error(
+              "Structure programmes changed while adding a module",
+            );
+          const placement = modulePlacement(
+            current,
+            latestContent,
+            module,
+            targetKey,
+            item,
+            pulls,
+            reset,
+          );
+          if (placement.moveKey !== preview.moveKey)
+            throw new Error(
+              "Structure moves changed while confirming a module",
+            );
+          if (reset !== undefined && placement.sourceKey !== null)
+            resetKeys = {
+              heldKey: placement.sourceKey,
+              restoredKey: placement.destinationKey,
+            };
+          applied = placement.moves;
+          looseIds = placement.looseCourseIds;
+          return placement.edits;
+        },
+        latestContent,
+        [],
+        (current) => {
+          const pulled = new Set(pulls ? preview.programmeIds : []);
+          if (reset !== undefined && pulls)
+            for (const id of preview.resetProgrammeIds) pulled.add(id);
+          return current.programmeGroupIds.filter(
+            (id) => id !== module.group_id && !pulled.has(id),
+          );
+        },
+        moduleVersions,
+        (state, change) => {
+          const withLoose = { ...change, looseCourseIds: looseIds };
+          return reset === "all" && resetKeys !== null
+            ? resetCompletionChange(
+                state,
+                resetKeys.heldKey,
+                latestContent,
+                withLoose,
+                resetKeys.restoredKey,
+              )
+            : withLoose;
+        },
+      ),
+    );
+    notify(text, true);
   };
   /**
    * Run one module operation through the shared abort, pending, error and cleanup lifecycle.
@@ -766,24 +779,31 @@ export function useStructureEditor({
   ) =>
     runAction(() => {
       if (locked) return;
-      if (freeIds.includes(course.group_id)) {
-        if (completedCourseIds.includes(course.group_id) && !removeCompletion)
+      const remove = () => {
+        if (freeIds.includes(course.group_id)) {
+          if (completedCourseIds.includes(course.group_id) && !removeCompletion)
+            return;
+          commit(asEdits, content, [course.group_id]);
           return;
-        commit(asEdits, content, [course.group_id]);
-        return;
-      }
-      commit(
-        (current) => ({
-          ...asEdits(current),
-          coursePlacements: placeCourse(
-            current,
-            officialHomes(forestFor(current, content), current, content),
-            course.group_id,
-            null,
-          ).coursePlacements,
-        }),
-        content,
-        removeCompletion ? [course.group_id] : [],
+        }
+        commit(
+          (current) => ({
+            ...asEdits(current),
+            coursePlacements: placeCourse(
+              current,
+              officialHomes(forestFor(current, content), current, content),
+              course.group_id,
+              null,
+            ).coursePlacements,
+          }),
+          content,
+          removeCompletion ? [course.group_id] : [],
+        );
+      };
+      store.recordStep(
+        (messageLanguage) =>
+          uiText(messageLanguage, "Course removal from the structure"),
+        remove,
       );
     });
   const placeRuleCourse = (course: CourseSummary, item: StructureRuleItem) => {
@@ -816,7 +836,11 @@ export function useStructureEditor({
   const selectRuleCourse = (course: CourseSummary, item: StructureRuleItem) =>
     runAction(() => {
       if (locked) return;
-      placeRuleCourse(course, item);
+      store.recordStep(
+        (messageLanguage) =>
+          uiText(messageLanguage, "Course placement in the structure"),
+        () => placeRuleCourse(course, item),
+      );
     });
   // `item` is given only when the course must first be selected into this rule.
   const toggleRuleCourseCompleted = (
@@ -825,8 +849,19 @@ export function useStructureEditor({
   ) =>
     runAction(() => {
       if (locked) return;
-      if (item) placeRuleCourse(course, item);
-      toggleCompleted(store, course.group_id);
+      const text = (messageLanguage: DisplayLanguage) =>
+        uiText(
+          messageLanguage,
+          completedCourseIds.includes(course.group_id)
+            ? "Removed completion of course {code}"
+            : "Marked course {code} as completed",
+          { code: course.code },
+        );
+      // Selecting the course and completing it are one user action, so they are one step.
+      store.recordStep(text, () => {
+        if (item) placeRuleCourse(course, item);
+        toggleCompleted(store, course.group_id);
+      });
     });
   /**
    * Select one official module option, confirming the module move and every course it pulls first.
@@ -847,46 +882,58 @@ export function useStructureEditor({
    *
    * A completed course it held moves to Unplaced studies and keeps its completion. The identities
    * in `removedCourseIds` are the destructive choice: they leave both course sets and the tree
-   * together with the module.
+   * together with the module. The result is whether the removal was written.
    */
   const deselectRuleModule = (
     module: ModuleSummary,
     removedCourseIds: readonly string[] = [],
-  ) =>
+  ): boolean => {
+    let removed = false;
     runAction(() => {
       if (locked) return;
-      commit(
-        (current) => {
-          const forest = forestFor(current, content);
-          const next = placeModule(
-            current,
-            officialHomes(forest, current, content),
-            module.group_id,
-            null,
-          );
-          // The courses this module held follow the ordinary removal outcome, so no stale place
-          // keeps them out of a node a later addition gives them.
-          const held = indexResolved(
-            resolveStructure(forest, current, content),
-          ).moduleAt.get(module.group_id);
-          const courses = held?.subtree.map((course) => course.group_id) ?? [];
-          const dropped = new Set(removedCourseIds);
-          return {
-            choices: next.choices,
-            modulePlacements: next.modulePlacements,
-            coursePlacements: {
-              ...next.coursePlacements,
-              ...removalPlacements(courses, completedCourseIds),
-              ...Object.fromEntries(
-                courses.filter((id) => dropped.has(id)).map((id) => [id, null]),
-              ),
+      store.recordStep(
+        (messageLanguage) =>
+          uiText(messageLanguage, "Module removal from the structure"),
+        () =>
+          commit(
+            (current) => {
+              const forest = forestFor(current, content);
+              const next = placeModule(
+                current,
+                officialHomes(forest, current, content),
+                module.group_id,
+                null,
+              );
+              // The courses this module held follow the ordinary removal outcome, so no stale place
+              // keeps them out of a node a later addition gives them.
+              const held = indexResolved(
+                resolveStructure(forest, current, content),
+              ).moduleAt.get(module.group_id);
+              const courses =
+                held?.subtree.map((course) => course.group_id) ?? [];
+              const dropped = new Set(removedCourseIds);
+              return {
+                choices: next.choices,
+                modulePlacements: next.modulePlacements,
+                coursePlacements: {
+                  ...next.coursePlacements,
+                  ...removalPlacements(courses),
+                  ...Object.fromEntries(
+                    courses
+                      .filter((id) => dropped.has(id))
+                      .map((id) => [id, null]),
+                  ),
+                },
+              };
             },
-          };
-        },
-        content,
-        removedCourseIds,
+            content,
+            removedCourseIds,
+          ),
       );
+      removed = true;
     });
+    return removed;
+  };
   // Name of the other node a course is placed in, or null when the move needs no confirmation.
   // Unplaced studies holds unplaced items by definition, so leaving it is not a move between
   // official owners.
@@ -959,76 +1006,83 @@ export function useStructureEditor({
   ) =>
     runAction(() => {
       if (locked) return;
-      if (node.kind === "unplaced") {
-        resetUnplaced(store, content);
-        notify((messageLanguage) =>
-          uiText(messageLanguage, "Unplaced studies reset"),
-        );
-        return;
-      }
-      applyStructure(store, (state) => {
-        const current = state.structure;
-        const forest = forestFor(current, content);
-        requireNode(current, content, node.key);
-        const before = resolveStructure(forest, current, content);
-        const beforeIndex = indexResolved(before);
-        const { edits: scoped } = restoreScopeContents(
-          forest,
-          current,
-          content,
-          node,
-          pull,
-        );
-        const affected = beforeIndex.byKey.get(node.key);
-        if (!affected) throw new Error("Structure target is unavailable");
-        // A course this node showed does not fall back into another node it leaves alone.
-        const kept = clearedScopePlacements(
-          affected,
-          forest,
-          scoped,
-          content,
-          (key) => key === UNPLACED_KEY || insideScope(node.key, key),
-          state.completedCourseIds,
-        );
-        const edits: StructureEdits = {
-          ...scoped,
-          coursePlacements: { ...scoped.coursePlacements, ...kept },
-        };
-        const projection = resolveStructure(forest, edits, content);
-        // The reset scope's cards, and the cards the reset restores into it, lose their ranks.
-        const orderCleared = new Set(
-          affected.subtree.map((course) => course.group_id),
-        );
-        for (const [id, at] of indexResolved(projection).courseAt)
-          if (insideScope(node.key, at.node.key)) orderCleared.add(id);
-        const ordinary: StructureChange = {
-          next: {
-            programmeGroupIds: [...current.programmeGroupIds],
-            ...edits,
-            moduleVersions: forgetRemovedModuleVersions(
-              current.moduleVersions,
-              before,
-              projection,
-            ),
-            placedCourseIds: projection.subtree.map(
-              (course) => course.group_id,
-            ),
-            courseHolders: courseHolders(projection),
-            courseOrder: clearCourseOrder(current.courseOrder, orderCleared),
-          },
-        };
-        return removeCompletedCourses
-          ? resetCompletionChange(state, node.key, content, ordinary)
-          : ordinary;
-      });
-      notify((messageLanguage) =>
+      const text = (messageLanguage: DisplayLanguage) =>
         uiText(
           messageLanguage,
-          nodeWordingKind(node) === "programme"
-            ? "Programme reset to its official contents"
-            : "Module reset to its official contents",
-        ),
-      );
+          node.kind === "unplaced"
+            ? "Unplaced studies reset"
+            : nodeWordingKind(node) === "programme"
+              ? "Programme reset to its official contents"
+              : "Module reset to its official contents",
+        );
+      store.recordStep(text, () => {
+        if (node.kind === "unplaced") {
+          resetUnplaced(store, content);
+          return;
+        }
+        applyStructure(store, (state) => {
+          const current = state.structure;
+          const forest = forestFor(current, content);
+          requireNode(current, content, node.key);
+          const before = resolveStructure(forest, current, content);
+          const beforeIndex = indexResolved(before);
+          const { edits: scoped, pulls } = restoreScopeContents(
+            forest,
+            current,
+            content,
+            node,
+            pull,
+          );
+          let programmeGroupIds = [...current.programmeGroupIds];
+          let afterForest = forest;
+          if (pull && pulls.programmeIds.length > 0) {
+            programmeGroupIds = programmeGroupIds.filter(
+              (id) => !pulls.programmeIds.includes(id),
+            );
+            const reduced = programmeForest(programmeGroupIds, content);
+            if (!reduced) throw new Error("Programme is unavailable");
+            afterForest = reduced;
+          }
+          const affected = beforeIndex.byKey.get(node.key);
+          if (!affected) throw new Error("Structure target is unavailable");
+          // A course this node showed does not fall back into another node it leaves alone.
+          const kept = clearedScopePlacements(
+            affected,
+            afterForest,
+            scoped,
+            content,
+            (key) => key === UNPLACED_KEY || insideScope(node.key, key),
+          );
+          const edits: StructureEdits = {
+            ...scoped,
+            coursePlacements: { ...scoped.coursePlacements, ...kept },
+          };
+          const projection = resolveStructure(afterForest, edits, content);
+          // The reset scope's cards, and the cards the reset restores into it, lose their ranks.
+          const orderCleared = new Set(
+            affected.subtree.map((course) => course.group_id),
+          );
+          for (const [id, at] of indexResolved(projection).courseAt)
+            if (insideScope(node.key, at.node.key)) orderCleared.add(id);
+          const ordinary: StructureChange = {
+            next: {
+              programmeGroupIds,
+              ...edits,
+              moduleVersions: forgetRemovedModuleVersions(
+                current.moduleVersions,
+                before,
+                projection,
+              ),
+              courseHolders: courseHolders(projection),
+              courseOrder: clearCourseOrder(current.courseOrder, orderCleared),
+            },
+          };
+          return removeCompletedCourses
+            ? resetCompletionChange(state, node.key, content, ordinary)
+            : ordinary;
+        });
+      });
+      notify(text, true);
     });
   /**
    * Move or reorder one displayed course with one atomic structure write.
@@ -1047,120 +1101,128 @@ export function useStructureEditor({
     let wrote = false;
     runAction(() => {
       if (locked) return;
-      applyStructure(store, (state) => {
-        const current = state.structure;
-        const forest = forestFor(current, content);
-        const projection = resolveStructure(forest, current, content);
-        const index = indexResolved(projection);
-        const selected = new Set(state.selectedCourseIds);
-        const target = index.byKey.get(targetKey);
-        if (
-          !target ||
-          !["programme", "module", "unplaced"].includes(target.node.kind) ||
-          target.node.transparent
-        )
-          return null;
-        const placed = index.courseAt.get(courseId);
-        // The displayed holder is the grid the user sees, not the inner choice or transparent
-        // rule that owns the course, so a reorder inside one grid never becomes a placement.
-        const source =
-          courseSource(projection, courseId) ??
-          (selected.has(courseId) ? index.byKey.get(UNPLACED_KEY) : undefined);
-        if (!source) return null;
-        if (placed === undefined && !content.courses.has(courseId)) return null;
-        // The loose list is every selected course the tree does not place anywhere.
-        const loose = state.selectedCourseIds.flatMap((id) => {
-          if (projection.subtree.some((course) => course.group_id === id))
-            return [];
-          const course = content.courses.get(id);
-          return course ? [course] : [];
-        });
-        const ordered = (holder: ResolvedNode) =>
-          holderCourses(
-            holder,
-            displayContents(holder).courses,
-            loose,
-            current.courseOrder,
-          );
-        const currentIds = ordered(target).map((item) => item.course.group_id);
-        const destination = currentIds.filter((id) => id !== courseId);
-        if (beforeCourseId !== null) {
-          const at = destination.indexOf(beforeCourseId);
-          if (at < 0) return null;
-          destination.splice(at, 0, courseId);
-        } else destination.push(courseId);
-        const sameHolder = source.node.key === targetKey;
-        if (
-          sameHolder &&
-          destination.join("\u0000") === currentIds.join("\u0000")
-        )
-          return null;
-        const edits = sameHolder
-          ? asEdits(current)
-          : {
-              ...asEdits(current),
-              coursePlacements: placeCourse(
-                current,
-                officialHomes(forest, current, content),
-                courseId,
-                officialPlacementTarget(
-                  forest,
-                  current,
-                  content,
-                  "coursePlacements",
-                  courseId,
-                  targetKey,
-                ),
-              ).coursePlacements,
+      store.recordStep(
+        (messageLanguage) =>
+          uiText(messageLanguage, "Course move in the structure"),
+        () =>
+          applyStructure(store, (state) => {
+            const current = state.structure;
+            const forest = forestFor(current, content);
+            const projection = resolveStructure(forest, current, content);
+            const index = indexResolved(projection);
+            const selected = new Set(state.selectedCourseIds);
+            const target = index.byKey.get(targetKey);
+            if (
+              !target ||
+              !["programme", "module", "unplaced"].includes(target.node.kind) ||
+              target.node.transparent
+            )
+              return null;
+            const placed = index.courseAt.get(courseId);
+            // The displayed holder is the grid the user sees, not the inner choice or transparent
+            // rule that owns the course, so a reorder inside one grid never becomes a placement.
+            const source =
+              courseSource(projection, courseId) ??
+              (selected.has(courseId)
+                ? index.byKey.get(UNPLACED_KEY)
+                : undefined);
+            if (!source) return null;
+            if (placed === undefined && !content.courses.has(courseId))
+              return null;
+            // The loose list is every selected course the tree does not place anywhere.
+            const loose = state.selectedCourseIds.flatMap((id) => {
+              if (projection.subtree.some((course) => course.group_id === id))
+                return [];
+              const course = content.courses.get(id);
+              return course ? [course] : [];
+            });
+            const ordered = (holder: ResolvedNode) =>
+              holderCourses(
+                holder,
+                displayContents(holder).courses,
+                loose,
+                current.courseOrder,
+              );
+            const currentIds = ordered(target).map(
+              (item) => item.course.group_id,
+            );
+            const destination = currentIds.filter((id) => id !== courseId);
+            if (beforeCourseId !== null) {
+              const at = destination.indexOf(beforeCourseId);
+              if (at < 0) return null;
+              destination.splice(at, 0, courseId);
+            } else destination.push(courseId);
+            const sameHolder = source.node.key === targetKey;
+            if (
+              sameHolder &&
+              destination.join("\u0000") === currentIds.join("\u0000")
+            )
+              return null;
+            // Unplaced studies records no place of its own: a course dropped there is loose.
+            const looseTarget = targetKey === UNPLACED_KEY;
+            const edits = sameHolder
+              ? asEdits(current)
+              : {
+                  ...asEdits(current),
+                  coursePlacements: placeCourse(
+                    current,
+                    officialHomes(forest, current, content),
+                    courseId,
+                    looseTarget
+                      ? null
+                      : officialPlacementTarget(
+                          forest,
+                          current,
+                          content,
+                          "coursePlacements",
+                          courseId,
+                          targetKey,
+                        ),
+                  ).coursePlacements,
+                };
+            const finalProjection = resolveStructure(forest, edits, content);
+            if (
+              !sameHolder &&
+              !indexResolved(finalProjection).courseAt.has(courseId) &&
+              !(looseTarget && selected.has(courseId))
+            )
+              return null;
+            const destinationSet = new Set(destination);
+            const anchor = current.courseOrder.findIndex((id) =>
+              destinationSet.has(id),
+            );
+            const remaining = current.courseOrder.filter(
+              (id) => !destinationSet.has(id),
+            );
+            const insertAt =
+              anchor < 0
+                ? remaining.length
+                : current.courseOrder
+                    .slice(0, anchor)
+                    .filter((id) => !destinationSet.has(id)).length;
+            const courseOrder = [
+              ...remaining.slice(0, insertAt),
+              ...destination,
+              ...remaining.slice(insertAt),
+            ];
+            wrote = true;
+            return {
+              next: {
+                programmeGroupIds: [...current.programmeGroupIds],
+                ...edits,
+                moduleVersions: { ...current.moduleVersions },
+                courseHolders: courseHolders(finalProjection),
+                courseOrder,
+              },
+              looseCourseIds: looseTarget ? [courseId] : undefined,
             };
-        const finalProjection = resolveStructure(forest, edits, content);
-        if (
-          !sameHolder &&
-          !indexResolved(finalProjection).courseAt.has(courseId) &&
-          !(
-            edits.coursePlacements[courseId] === UNPLACED_KEY &&
-            selected.has(courseId)
-          )
-        )
-          return null;
-        const destinationSet = new Set(destination);
-        const anchor = current.courseOrder.findIndex((id) =>
-          destinationSet.has(id),
-        );
-        const remaining = current.courseOrder.filter(
-          (id) => !destinationSet.has(id),
-        );
-        const insertAt =
-          anchor < 0
-            ? remaining.length
-            : current.courseOrder
-                .slice(0, anchor)
-                .filter((id) => !destinationSet.has(id)).length;
-        const courseOrder = [
-          ...remaining.slice(0, insertAt),
-          ...destination,
-          ...remaining.slice(insertAt),
-        ];
-        wrote = true;
-        return {
-          next: {
-            programmeGroupIds: [...current.programmeGroupIds],
-            ...edits,
-            moduleVersions: { ...current.moduleVersions },
-            placedCourseIds: finalProjection.subtree.map(
-              (course) => course.group_id,
-            ),
-            courseHolders: courseHolders(finalProjection),
-            courseOrder,
-          },
-        };
-      });
+          }),
+      );
       applied = wrote;
     });
     return applied;
   };
   return {
-    choose,
     addCourse,
     addModule,
     selectRuleCourse,

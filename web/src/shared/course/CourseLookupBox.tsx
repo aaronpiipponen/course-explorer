@@ -1,5 +1,5 @@
 /** Shared substring box, activity control, loading/error states and selectable course rows. */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { CatalogueCourse } from "../../api/types";
 import { ActivitySwitch } from "../ActivitySwitch";
 import { AnimatedHeight } from "../AnimatedHeight";
@@ -10,7 +10,7 @@ import { useMediaQuery } from "../useMediaQuery";
 import { PHONE_CONTENT_QUERY } from "../viewport";
 import { useWording } from "../useWording";
 import type { CoursePick } from "./CourseCard";
-import { courseCredits, courseName } from "./presentation";
+import { creditsText, courseName } from "./presentation";
 import { useCourseLookup } from "./useCourseLookup";
 import { useTapGuardCapture } from "./useTapGuard";
 
@@ -25,6 +25,7 @@ export function CourseLookupBox({
   activeOnly,
   onActiveOnly,
   pick,
+  frame,
 }: {
   open: boolean;
   query: string;
@@ -32,6 +33,8 @@ export function CourseLookupBox({
   activeOnly: boolean;
   onActiveOnly: (a: boolean) => void;
   pick: (course: CatalogueCourse) => CoursePick;
+  /** Render the result panel inside the caller's frame, with the phone activity control at its top. */
+  frame?: (results: ReactNode) => ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const tap = useTapGuardCapture<HTMLDivElement>();
@@ -42,6 +45,7 @@ export function CourseLookupBox({
     if (open) input.current?.focus();
   }, [open]);
   const courses = report?.results ?? [];
+  const searchOpen = open && query.trim().length > 0;
   const activity = (
     <ActivitySwitch activeOnly={activeOnly} onChange={onActiveOnly} />
   );
@@ -64,16 +68,14 @@ export function CourseLookupBox({
                 const chosen = pick(course);
                 return (
                   <button
-                    className="prow"
+                    className={chosen.current ? "prow cur" : "prow"}
                     type="button"
                     aria-label={chosen.ariaLabel}
                     onClick={chosen.onPick}
                   >
                     <span className="code">{course.code}</span>
                     <span className="pn">{courseName(course, language)}</span>
-                    <span className="cr">
-                      {courseCredits(course, language)}
-                    </span>
+                    <span className="cr">{creditsText(course, language)}</span>
                     <span className="add">{chosen.text}</span>
                   </button>
                 );
@@ -97,6 +99,17 @@ export function CourseLookupBox({
         ))}
     </>
   );
+  const resultsBlock = <AnimatedHeight>{results}</AnimatedHeight>;
+  const panel = (
+    <div
+      className={`course-lookup-popover floating-results${searchOpen ? " open" : ""}`}
+      aria-hidden={!searchOpen}
+      inert={!searchOpen}
+    >
+      {phone && <div className="course-lookup-filters">{activity}</div>}
+      {resultsBlock}
+    </div>
+  );
   return (
     <>
       <div className="course-lookup-controls">
@@ -113,8 +126,10 @@ export function CourseLookupBox({
         />
         {!phone && activity}
       </div>
-      {phone && <div className="course-lookup-filters">{activity}</div>}
-      <AnimatedHeight>{results}</AnimatedHeight>
+      {phone && !frame && (
+        <div className="course-lookup-filters">{activity}</div>
+      )}
+      {frame ? frame(panel) : resultsBlock}
     </>
   );
 }

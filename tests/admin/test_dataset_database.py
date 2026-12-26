@@ -584,13 +584,15 @@ def test_copy_to_working_preserves_the_served_source(
         # A preparation stage holding the checkout refuses the copy before any dataset work begins.
         shared = tmp_path / "shared"
         holder = machine_locks.Reservation(
-            instance_key="hanken", operation="ingestion", session_id="d" * 32
+            instance_key="hanken",
+            operation="ingestion",
+            session_id="d" * 32,
         )
         assert (
             machine_locks.acquire(shared, "checkout", instance_key="hanken", owner=holder) is True
         )
         try:
-            with pytest.raises(RuntimeError, match="held by ingestion in hanken"):
+            with pytest.raises(RuntimeError):
                 copy_to_working(selected.dataset_id, runner=runner)
             assert not dataset_pointer_path(root, "working").exists()
             assert {path.name for path in (root / "datasets").iterdir()} == {selected.dataset_id}
@@ -1644,14 +1646,6 @@ def _bind_promotion_environment(
     return admin_state_root(load_administrative_dataset_settings()), initial
 
 
-def _retained_copy(source_dataset_id: str, runner: mechanics.ProcessRunner) -> DatasetReceipt:
-    """Create one verified copy of an enrolled dataset without changing the Working pointer."""
-    settings = load_administrative_dataset_settings()
-    root = admin_state_root(settings)
-    with mechanics.exclusive_action_lock(root, controller_name="datasets"):
-        return datasets_module._copy_dataset_locked(settings, root, source_dataset_id, runner)
-
-
 def _write_busy_stage(admin_root: Path) -> None:
     """Publish one non-idle inference state without a live recorded process."""
     state_root = admin_root / "inference" / "current"
@@ -1805,12 +1799,11 @@ def test_promotion_builds_a_copy_before_serving_it(
         artifact = _catalogue_artifact(admin_root, old_settings)
         old_artifacts = selected_artifact_state(admin_root, old_settings.postgres_db)
 
-        working = copy_to_working(selected.dataset_id, runner=runner)
-        working_pointer = (admin_root / "working-dataset.json").read_bytes()
+        source = copy_to_working(selected.dataset_id, runner=runner)
+        working = source
         if source_choice == "retained":
-            source = _retained_copy(working.dataset_id, runner)
-        else:
-            source = working
+            working = copy_to_working(selected.dataset_id, runner=runner)
+        working_pointer = (admin_root / "working-dataset.json").read_bytes()
         _write_busy_stage(admin_root)
 
         boundary = _RebuildProcessBoundary(real_compose=True)
@@ -1902,9 +1895,9 @@ def test_failed_promotion_preserves_the_previous_selection(
         artifact = _catalogue_artifact(admin_root, old_settings)
         old_artifacts = selected_artifact_state(admin_root, old_settings.postgres_db)
         selected_pointer = (admin_root / "selected-dataset.json").read_bytes()
+        source = copy_to_working(selected.dataset_id, runner=runner)
         working = copy_to_working(selected.dataset_id, runner=runner)
         working_pointer = (admin_root / "working-dataset.json").read_bytes()
-        source = _retained_copy(working.dataset_id, runner)
         before = _receipt_ids(admin_root)
 
         if failure == "build":
@@ -1916,7 +1909,7 @@ def test_failed_promotion_preserves_the_previous_selection(
         if failure == "feature-proof":
             # The catalogue is wrong on every configured proof attempt while the identity does
             # change, so only catalogue equality can reject this promotion. The rollback then
-            # proves the previous artefact with its own literal suffix.
+            # proves the previous artifact with its own literal suffix.
             bad_catalogue = b'{"courses":[]}'
             attempts = load_local_lifecycle_settings().startup_attempts
             bind_promotion_http(

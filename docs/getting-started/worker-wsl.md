@@ -13,7 +13,9 @@ This page installs and runs the worker stages on a Windows host that runs its ch
 - SSH access from the server to the Windows host.
 - Disk space under the account's home directory for the two llama.cpp checkouts under `~/.local/src/` and for up to four model artifacts under `models/`.
 
-The install runs on the worker in its own terminal. The code update and the preflight run on the server. The worker identity lives in the `config/worker.toml` of the server and of the worker checkout. [The worker connection values](/docs/operations/worker-transport.md#the-worker-connection-values) lists the keys, and [what the worker must provide](/docs/operations/worker-transport.md#what-the-worker-must-provide) states what each requirement follows from.
+The install runs on the worker in its own terminal. The code update and the preflight run on the server.
+
+The worker identity lives in the `config/worker.toml` of the server and of the worker checkout. [The worker connection values](/docs/operations/worker-transport.md#the-worker-connection-values) lists the keys, and [what the worker must provide](/docs/operations/worker-transport.md#what-the-worker-must-provide) states what each requirement follows from.
 
 ## Install the worker
 
@@ -41,7 +43,11 @@ The block is sized for the published 16 GB configuration and leaves the rest to 
 
 ## The GPU backend
 
-`WORKER_GPU_BACKEND` selects the backend, and [Installing a worker](/docs/getting-started/worker-install.md#the-gpu-backend) states the build, the vendor source and the readiness read. A ROCm worker installs the package `rocm`, and a ROCm worker inside WSL adds the `rocdxg-roct` device runtime and launches the model children with `HSA_ENABLE_DXG_DETECTION=1`, which this device path needs. A CUDA worker installs no GPU package, because its toolkit is installed inside the distribution and only the driver is on Windows.
+`WORKER_GPU_BACKEND` selects the backend, and [Installing a worker](/docs/getting-started/worker-install.md#the-gpu-backend) states the build, the vendor source and the readiness read.
+
+A ROCm worker installs the package `rocm`. A ROCm worker inside WSL also adds the `rocdxg-roct` device runtime and launches the model children with `HSA_ENABLE_DXG_DETECTION=1`, which this device path needs.
+
+A CUDA worker installs no GPU package, because its toolkit is installed inside the distribution and only the driver is on Windows.
 
 ## Model presets
 

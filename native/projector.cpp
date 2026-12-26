@@ -30,7 +30,6 @@ struct Recipe {
     std::string fact_id;
     std::vector<std::tuple<std::string, std::string, bool>> bindings;
     std::vector<int> children;
-    std::vector<std::pair<int, int>> decorations;
     std::string use_id;
     std::string owner;
     std::string piece_id;
@@ -60,6 +59,11 @@ struct RawBinding {
     std::set<std::string> mark_node_ids;
 };
 
+/* Prefix of a counted hidden-member marker. Real drawing targets are digests and never start with
+ * it.
+ */
+const std::string kHiddenMemberMarker = "hidden:";
+
 bool contains_group(const std::vector<std::string> *members, const std::string &group)
 {
     if (members == nullptr) return false;
@@ -86,7 +90,6 @@ public:
             if (failed_) return false;
             has_root_context_ = true;
         }
-        finalize();
         if (failed_) return false;
         intern_edges();
         if (failed_) return false;
@@ -193,13 +196,13 @@ private:
             via_recommended || fact.official_kind == 1 || fact.inferred_category == 1;
         int result;
         if (piece.kind == N_COURSE && !piece.course.empty()) {
-            result = course(use_id, source, fact, piece, support, members, node_inferred,
+            result = course(use_id, source, fact, piece, support, owner, members, node_inferred,
                             node_recommended);
         } else if (piece.kind == N_MODULE_BLOCK) {
             result = module(use_id, source, piece, fact, owner, support, members,
                             structural_module, node_inferred, node_recommended);
         } else if (piece.kind == N_EXPANDED) {
-            result = expanded(use_id, source, support, owner, members, module_body, node_inferred,
+            result = expanded(use_id, source, support, owner, members, node_inferred,
                               node_recommended);
         } else {
             result = connector(use_id, source, piece, fact, owner, support, members, module_body,
@@ -217,12 +220,50 @@ private:
     }
 
     int course(const std::string &use_id, const UseRecord &source, const FactRecord &fact,
-               const Node &piece, const std::string &support,
+               const Node &piece, const std::string &support, const std::string &owner,
                const std::vector<std::string> *members, bool via_inferred, bool via_recommended)
     {
+        bool is_card = contains_group(members, piece.course);
+        // A cycle-closing occurrence drawn as its ancestor course would put a drawn loop above the
+        // parent, and the layered layout reverses one edge of the loop. The located reason box keeps
+        // the reference where it occurs and leaves the drawing acyclic.
+        if (!is_card && piece.cycle) {
+            Node located;
+            located.kind = N_UNRESOLVED;
+            located.reason = "course_cycle";
+            located.referenced = piece.course;
+            std::string payload = display_payload(located);
+            payload.push_back(']');
+            std::string fingerprint = digest_payload(payload);
+            std::string box_id = "s:" + owner + ":d:" + fingerprint;
+            ProjNodeRec node;
+            node.node_id = box_id;
+            node.kind = D_UNRESOLVED;
+            node.owner_group_id = owner;
+            node.referenced_group_id = piece.course;
+            node.reason = "course_cycle";
+            for (int diagnostic : source.diagnostics)
+                node.diagnostic_ids.push_back(ids_.diagnostic_id[(size_t) diagnostic]);
+            node.via_inferred = via_inferred;
+            node.via_recommended = via_recommended;
+            node.has_official_provenance = fact.origin == 0;
+            node.has_inferred_provenance = fact.origin == 1;
+            add_node(node);
+            int index = new_recipe();
+            Recipe &recipe = recipes_[(size_t) index];
+            recipe.has_key = true;
+            recipe.key = box_id;
+            recipe.has_fingerprint = true;
+            recipe.fingerprint = fingerprint;
+            recipe.attachment.insert(fingerprint);
+            recipe.fact_id = ids_.fact_id[(size_t) source.fact];
+            recipe.bindings.emplace_back(support, use_id, false);
+            recipe.via_inferred = via_inferred;
+            recipe.via_recommended = via_recommended;
+            return index;
+        }
         std::string node_id = "course:" + piece.course;
         std::string fingerprint = digest_strings({"course", piece.course});
-        bool is_card = contains_group(members, piece.course);
         if (!is_card) {
             ProjNodeRec node;
             node.node_id = node_id;
@@ -255,7 +296,7 @@ private:
 
     int expanded(const std::string &use_id, const UseRecord &source, const std::string &support,
                  const std::string &owner, const std::vector<std::string> *members,
-                 bool module_body, bool via_inferred, bool via_recommended)
+                 bool via_inferred, bool via_recommended)
     {
         if (source.children.size() != 2) {
             set_error("native expanded course does not carry its head and descendants");
@@ -266,7 +307,7 @@ private:
         const std::string descendants_use = child_id(source.children[1]);
         const Node &head_piece = piece_of_use(head_use);
         const std::string head_owner = head_piece.course.empty() ? owner : head_piece.course;
-        int head = build(head_use, head_owner, members, module_body, false, 0, via_inferred,
+        int head = build(head_use, head_owner, members, false, false, 0, via_inferred,
                          via_recommended);
         const std::vector<std::string> *descendant_members = members;
         if (members != nullptr && !head_piece.course.empty()
@@ -274,7 +315,7 @@ private:
             descendant_members = nullptr;
         bool path_inferred = via_inferred || recipes_[(size_t) head].via_inferred;
         bool path_recommended = via_recommended || recipes_[(size_t) head].via_recommended;
-        int descendants = build(descendants_use, head_owner, descendant_members, module_body,
+        int descendants = build(descendants_use, head_owner, descendant_members, false,
                                 false, 0, path_inferred, path_recommended);
         const bool visible_head = recipes_[(size_t) head].has_key;
         const std::string head_fingerprint = recipes_[(size_t) head].fingerprint;
@@ -321,9 +362,6 @@ private:
         if (structural_module) {
             int body = build(body_use, owner, members, true, true, 0, via_inferred,
                              via_recommended);
-            for (int diagnostic : source.diagnostics) {
-                contained_.insert(ids_.diagnostic_id[(size_t) diagnostic]);
-            }
             int index = new_recipe();
             Recipe &recipe = recipes_[(size_t) index];
             recipe.attachment = recipes_[(size_t) body].attachment;
@@ -337,12 +375,6 @@ private:
         const std::vector<std::string> member_ids = source.members;
         int body = build(body_use, owner, &member_ids, true, true, 0, via_inferred,
                          via_recommended);
-        for (int diagnostic : source.diagnostics) {
-            const DiagnosticRecord &record =
-                compilation_.diagnostics[(size_t) diagnostic];
-            if (!record.module.empty() && record.module != piece.module)
-                contained_.insert(ids_.diagnostic_id[(size_t) diagnostic]);
-        }
         std::vector<std::string> body_diagnostics;
         for (int diagnostic : source.diagnostics)
             body_diagnostics.push_back(ids_.diagnostic_id[(size_t) diagnostic]);
@@ -377,8 +409,6 @@ private:
         node.kind = D_MODULE;
         node.owner_group_id = owner;
         node.module_group_id = piece.module;
-        node.credits_min = piece.credits_min_text;
-        node.credits_max = piece.credits_max_text;
         node.member_group_ids = member_ids;
         node.diagnostic_ids = body_diagnostics;
         node.via_inferred = via_inferred;
@@ -386,6 +416,7 @@ private:
         node.has_official_provenance = fact.origin == 0;
         node.has_inferred_provenance = fact.origin == 1;
         node.markable = true;
+        if (module != compilation_.modules.end()) node.fallback_year = module->second.fallback_year;
         add_node(node);
         int index = new_recipe();
         Recipe &recipe = recipes_[(size_t) index];
@@ -402,6 +433,17 @@ private:
         return index;
     }
 
+    static std::string hidden_member_marker(const std::vector<std::string> &member_ids)
+    {
+        std::string payload = "[";
+        for (size_t index = 0; index < member_ids.size(); ++index) {
+            if (index > 0) payload.push_back(',');
+            append_json_string(payload, member_ids[index]);
+        }
+        payload.push_back(']');
+        return kHiddenMemberMarker + digest_payload(payload);
+    }
+
     int connector(const std::string &use_id, const UseRecord &source, const Node &piece,
                   const FactRecord &fact, const std::string &owner, const std::string &support,
                   const std::vector<std::string> *members, bool module_body, bool structural_module,
@@ -414,45 +456,36 @@ private:
             children.push_back(build(child_id(child), owner, members, module_body,
                                      structural_module, own_operator, via_inferred,
                                      via_recommended));
-        std::vector<std::pair<int, int>> decorations;
-        if (module_body && piece.kind != N_AND) {
-            for (size_t slot = 0; slot < source.children.size(); ++slot) {
-                const Recipe &child = recipes_[(size_t) children[slot]];
-                if (!child.attachment.empty()) continue;
-                std::vector<std::string> member_ids =
-                    module_member_group_ids(child_id(source.children[slot]));
-                if (!member_ids.empty())
-                    decorations.emplace_back((int) slot,
-                                             internal_requirement(owner, member_ids,
-                                                                  ids_.fact_id[(size_t) source.fact]));
-            }
-        }
+        const bool rule_level = module_body && piece.kind != N_ALTERNATIVES;
         std::set<std::string> child_targets;
         for (int child : children) child_targets.insert(recipes_[(size_t) child].attachment.begin(),
                                                         recipes_[(size_t) child].attachment.end());
-        for (const auto &[slot, decoration] : decorations)
-            child_targets.insert(recipes_[(size_t) decoration].attachment.begin(),
-                                 recipes_[(size_t) decoration].attachment.end());
-        if (logical && parent_operator == own_operator) {
-            int index = new_recipe();
-            Recipe &recipe = recipes_[(size_t) index];
-            recipe.attachment = child_targets;
-            recipe.fact_id = ids_.fact_id[(size_t) source.fact];
-            recipe.bindings.emplace_back(support, use_id, false);
-            recipe.children = children;
-            recipe.decorations = decorations;
-            recipe.via_inferred = via_inferred;
-            recipe.via_recommended = via_recommended;
-            return index;
+        if (!rule_level && members != nullptr && piece.kind != N_AND) {
+            for (size_t slot = 0; slot < source.children.size(); ++slot) {
+                if (!recipes_[(size_t) children[slot]].attachment.empty()) continue;
+                std::vector<std::string> member_ids =
+                    module_member_group_ids(child_id(source.children[slot]));
+                if (!member_ids.empty())
+                    child_targets.insert(hidden_member_marker(member_ids));
+            }
         }
-        if (logical && child_targets.size() <= 1) {
+        bool drawn_target = false;
+        for (const std::string &target : child_targets)
+            if (target.rfind(kHiddenMemberMarker, 0) != 0) drawn_target = true;
+        const bool numeric = piece.kind != N_AND && piece.kind != N_OR
+            && piece.kind != N_ALTERNATIVES && piece.kind != N_UNRESOLVED;
+        const bool transparent = rule_level || numeric || (logical && parent_operator == own_operator)
+            || (!source.children.empty() && !drawn_target)
+            || (logical && child_targets.size() <= 1);
+        if (transparent) {
             int index = new_recipe();
             Recipe &recipe = recipes_[(size_t) index];
-            recipe.attachment = child_targets;
+            /* The markers separate a hidden choice from its drawn siblings inside this connector, so
+             * one that draws nothing leaves none to its parent. */
+            if (drawn_target) recipe.attachment = child_targets;
             recipe.fact_id = ids_.fact_id[(size_t) source.fact];
             recipe.bindings.emplace_back(support, use_id, false);
             recipe.children = children;
-            recipe.decorations = decorations;
             recipe.via_inferred = via_inferred;
             recipe.via_recommended = via_recommended;
             return index;
@@ -470,23 +503,15 @@ private:
         node.node_id = node_id;
         node.kind = display_kind;
         node.owner_group_id = owner;
-        node.require_min = piece.require_min;
-        node.require_max = piece.require_max;
-        node.credits_min = piece.credits_min_text;
-        node.credits_max = piece.credits_max_text;
-        node.count_min = piece.count_min;
-        node.count_max = piece.count_max;
         node.referenced_group_id = piece.referenced;
         node.reason = piece.reason;
         node.detail = piece.detail;
-        node.member_group_ids = source.members;
         for (int diagnostic : source.diagnostics)
             node.diagnostic_ids.push_back(ids_.diagnostic_id[(size_t) diagnostic]);
         node.via_inferred = via_inferred;
         node.via_recommended = via_recommended;
         node.has_official_provenance = fact.origin == 0;
         node.has_inferred_provenance = fact.origin == 1;
-        node.markable = markable(display_kind);
         add_node(node);
         int index = new_recipe();
         Recipe &recipe = recipes_[(size_t) index];
@@ -496,41 +521,10 @@ private:
         recipe.fingerprint = fingerprint;
         recipe.attachment.insert(fingerprint);
         recipe.fact_id = ids_.fact_id[(size_t) source.fact];
-        recipe.bindings.emplace_back(support, use_id, node.markable);
+        recipe.bindings.emplace_back(support, use_id, false);
         recipe.children = children;
-        recipe.decorations = decorations;
         recipe.via_inferred = via_inferred;
         recipe.via_recommended = via_recommended;
-        return index;
-    }
-
-    int internal_requirement(const std::string &owner, const std::vector<std::string> &member_ids,
-                             const std::string &fact_id)
-    {
-        std::string payload = "[";
-        append_json_string(payload, "internal_requirement");
-        payload += ",[";
-        for (size_t index = 0; index < member_ids.size(); ++index) {
-            if (index > 0) payload.push_back(',');
-            append_json_string(payload, member_ids[index]);
-        }
-        payload += "]]";
-        std::string fingerprint = digest_payload(payload);
-        std::string node_id = "s:" + owner + ":d:" + fingerprint;
-        ProjNodeRec node;
-        node.node_id = node_id;
-        node.kind = D_INTERNAL;
-        node.owner_group_id = owner;
-        node.member_group_ids = member_ids;
-        add_node(node);
-        int index = new_recipe();
-        Recipe &recipe = recipes_[(size_t) index];
-        recipe.has_key = true;
-        recipe.key = node_id;
-        recipe.has_fingerprint = true;
-        recipe.fingerprint = fingerprint;
-        recipe.attachment.insert(fingerprint);
-        recipe.fact_id = fact_id;
         return index;
     }
 
@@ -545,18 +539,6 @@ private:
         } else {
             append_json_string(payload, piece_kind_name(kind));
             payload.push_back(',');
-            append_canonical_bound(payload, piece.require_min);
-            payload.push_back(',');
-            append_canonical_bound(payload, piece.require_max);
-            payload.push_back(',');
-            append_json_optional_string(payload, canonical_decimal_text(piece.credits_min_text));
-            payload.push_back(',');
-            append_json_optional_string(payload, canonical_decimal_text(piece.credits_max_text));
-            payload.push_back(',');
-            append_canonical_bound(payload, piece.count_min);
-            payload.push_back(',');
-            append_canonical_bound(payload, piece.count_max);
-            payload.push_back(',');
             append_json_optional_string(payload, piece.reason);
             payload.push_back(',');
             append_json_optional_string(payload, piece.referenced);
@@ -566,25 +548,15 @@ private:
         return payload;
     }
 
+    /* A numeric piece is always transparent, so only a logical or unresolved box reaches here. */
     static int display_kind_of(int kind)
     {
         switch (kind) {
             case N_AND: return D_AND;
             case N_OR:
             case N_ALTERNATIVES: return D_OR;
-            case N_CARDINALITY: return D_CARDINALITY;
-            case N_CREDITS: return D_CREDITS;
-            case N_COUNT: return D_COUNT;
-            case N_OPAQUE: return D_OPAQUE;
-            case N_UNRESOLVED: return D_UNRESOLVED;
-            default: return D_AND;
+            default: return D_UNRESOLVED;
         }
-    }
-
-    static bool markable(int display_kind)
-    {
-        return display_kind == D_MODULE || display_kind == D_CARDINALITY
-            || display_kind == D_CREDITS || display_kind == D_COUNT || display_kind == D_OPAQUE;
     }
 
     std::vector<std::string> module_member_group_ids(const std::string &use_id)
@@ -703,21 +675,6 @@ private:
                                                                   child_nearest)});
                 pending.emplace_back(current.children[slot], child_parent, child_nearest);
             }
-            for (const auto &[slot, decoration] : current.decorations) {
-                std::string selected;
-                for (const ProjContextChildRec &child : children) {
-                    if (child.slot == slot) {
-                        selected = child.context_id;
-                        break;
-                    }
-                }
-                if (selected.empty()) {
-                    set_error("a display decoration has no native child slot");
-                    failed_ = true;
-                    return root_context;
-                }
-                decoration_edge(recipes_[(size_t) decoration], drawn_parent, selected);
-            }
             ProjContextRec context;
             context.context_id = current_context;
             context.owner_group_id = current.owner;
@@ -727,146 +684,6 @@ private:
             if (root_context.empty()) root_context = current_context;
         }
         return root_context;
-    }
-
-    void decoration_edge(const Recipe &decoration, const std::string &parent,
-                         const std::string &context_id)
-    {
-        if (!decoration.has_key) {
-            set_error("a display decoration has no drawn node");
-            failed_ = true;
-            return;
-        }
-        emitted_.insert(decoration.key);
-        if (parent != decoration.key) {
-            RawEdge edge;
-            edge.source = parent;
-            edge.target = decoration.key;
-            edge.fact_id = decoration.fact_id;
-            edge.has_context = true;
-            edge.context_id = context_id;
-            edges_.push_back(std::move(edge));
-        }
-    }
-
-    static bool ignored_kind(const std::string &kind)
-    {
-        return kind == "empty_option" || kind == "missing_module_alternative"
-            || kind == "module_version_fallback" || kind == "free_choice"
-            || kind == "unexpandable_content" || kind == "all_mandatory_bounds";
-    }
-
-    static bool disappeared_kind(const std::string &kind)
-    {
-        return kind == "unexpandable_content" || kind == "free_choice";
-    }
-
-    void finalize()
-    {
-        std::map<std::string, std::set<std::string>> anchors;
-        std::map<std::string, std::string> owners;
-        for (const RawBinding &binding : bindings_) {
-            for (const std::string &use_id : binding.use_ids) {
-                const UseRecord &source = use(use_id);
-                for (int diagnostic : source.diagnostics) {
-                    const std::string &diagnostic_id = ids_.diagnostic_id[(size_t) diagnostic];
-                    anchors[diagnostic_id].insert(binding.node_ids.begin(),
-                                                  binding.node_ids.end());
-                    owners.emplace(diagnostic_id, binding.owner);
-                }
-            }
-        }
-        for (int diagnostic : compilation_.root_diagnostics) {
-            const std::string &diagnostic_id = ids_.diagnostic_id[(size_t) diagnostic];
-            anchors[diagnostic_id].insert("course:" + compilation_.root);
-            owners.emplace(diagnostic_id, compilation_.root);
-        }
-        for (const auto &[diagnostic_id, anchor_set] : anchors) {
-            const DiagnosticRecord &diagnostic =
-                compilation_.diagnostics.at(ids_.diagnostic_index.at(diagnostic_id));
-            if (!ignored_kind(diagnostic.kind)) continue;
-            std::vector<std::string> node_ids;
-            for (const std::string &node_id : anchor_set)
-                if (emitted_.find(node_id) != emitted_.end()) node_ids.push_back(node_id);
-            if (node_ids.empty()) continue;
-            const std::string parent = node_ids.front();
-            std::string module_type;
-            if (!diagnostic.module.empty()) {
-                const auto module = compilation_.modules.find(diagnostic.module);
-                if (module != compilation_.modules.end()) module_type = module->second.module_type;
-            }
-            bool already_drawn = false;
-            for (const auto &[node_id, node] : nodes_) {
-                if (node.kind == D_MODULE && node.module_group_id == diagnostic.module
-                    && emitted_.find(node_id) != emitted_.end()) {
-                    already_drawn = true;
-                    break;
-                }
-            }
-            std::string current_parent = parent;
-            if (contained_.find(diagnostic_id) == contained_.end()
-                && disappeared_kind(diagnostic.kind) && !diagnostic.module.empty()
-                && !module_type.empty() && !already_drawn) {
-                std::string owner = owners.at(diagnostic_id);
-                std::string payload = "[";
-                append_json_string(payload, "module_disappeared");
-                payload.push_back(',');
-                append_json_string(payload, diagnostic.module);
-                payload.push_back(',');
-                append_json_string(payload, module_type);
-                payload.push_back(']');
-                std::string fingerprint = digest_payload(payload);
-                std::string module_id = "s:" + owner + ":d:" + fingerprint;
-                ProjNodeRec node;
-                node.node_id = module_id;
-                node.kind = D_MODULE;
-                node.owner_group_id = owner;
-                node.module_group_id = diagnostic.module;
-                node.diagnostic_ids = {diagnostic_id};
-                add_node(node);
-                emitted_.insert(module_id);
-                RawEdge edge;
-                edge.source = current_parent;
-                edge.target = module_id;
-                edge.fact_id = ids_.fact_id[(size_t) diagnostic.fact];
-                edges_.push_back(std::move(edge));
-                current_parent = module_id;
-            }
-            std::string owner = owners.at(diagnostic_id);
-            std::string payload = "[";
-            append_json_string(payload, "ignored");
-            payload.push_back(',');
-            append_json_string(payload, diagnostic.kind);
-            payload += ",[";
-            for (size_t index = 0; index < diagnostic.referenced.size(); ++index) {
-                if (index > 0) payload.push_back(',');
-                append_json_string(payload, diagnostic.referenced[index]);
-            }
-            payload += "],";
-            append_json_optional_string(payload, diagnostic.detail);
-            payload.push_back(',');
-            append_json_optional_string(payload, diagnostic.module);
-            payload.push_back(',');
-            append_json_optional_string(payload, module_type);
-            payload.push_back(']');
-            std::string fingerprint = digest_payload(payload);
-            std::string ignored_id = "s:" + owner + ":d:" + fingerprint;
-            ProjNodeRec node;
-            node.node_id = ignored_id;
-            node.kind = D_IGNORED;
-            node.owner_group_id = owner;
-            node.referenced_group_id = diagnostic.module;
-            node.reason = diagnostic.kind;
-            node.detail = diagnostic.detail;
-            node.diagnostic_ids = {diagnostic_id};
-            add_node(node);
-            emitted_.insert(ignored_id);
-            RawEdge edge;
-            edge.source = current_parent;
-            edge.target = ignored_id;
-            edge.fact_id = ids_.fact_id[(size_t) diagnostic.fact];
-            edges_.push_back(std::move(edge));
-        }
     }
 
     void intern_edges()
@@ -986,7 +803,6 @@ private:
     std::unordered_map<std::string, int> binding_index_;
     std::unordered_map<std::string, ProjContextRec> contexts_;
     std::unordered_map<std::string, std::vector<std::string>> member_memo_;
-    std::set<std::string> contained_;
     std::map<std::string, std::set<std::string>> selections_;
     std::vector<ProjMemberRec> members_;
     std::vector<ProjEdgeRec> edge_records_;

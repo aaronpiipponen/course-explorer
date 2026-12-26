@@ -408,7 +408,7 @@ export function useCourseDrag({
    * The grid's direct cells are its captured logical arrangement, translated through the grid's
    * live viewport origin. The cell of greatest positive overlap wins, an exact tie keeps the
    * current logical index or the earlier cell, and a rectangle that overlaps none takes the
-   * nearest cell centre. A rectangle below the final logical row appends, whatever its horizontal
+   * nearest cell center. A rectangle below the final logical row appends, whatever its horizontal
    * position. The chosen logical index converts to the same index in the source-excluded identity
    * list, where the end is the append.
    */
@@ -939,7 +939,7 @@ export function useCourseDrag({
       if (!gesture.current) suppressClick.current = false;
     };
     // A second contact cancels a touch drag anywhere in the document. The activation's click
-    // suppression stays set, because the cancelled contact still produces a click.
+    // suppression stays set, because the canceled contact still produces a click.
     const touchStart = (event: TouchEvent) => {
       const contact = gesture.current;
       if (!contact) {

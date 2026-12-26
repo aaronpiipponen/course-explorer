@@ -138,6 +138,7 @@ const routeKeyFor = (report: PrerequisiteGraphReport, inputs: Inputs): string =>
     inputs.graphKey,
     inputs.key,
     report.max_compact_nodes,
+    report.assumed_course_credits,
   ]);
 
 let session: MinimumRouteSession | null = null;

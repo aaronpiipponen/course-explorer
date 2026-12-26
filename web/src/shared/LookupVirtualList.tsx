@@ -15,6 +15,7 @@ import type {
   ReactNode,
   RefObject,
 } from "react";
+import { useScrollableList } from "./useScrollableList";
 
 const ROW_ESTIMATE = 44;
 const OVERSCAN = 3;
@@ -223,22 +224,7 @@ export function LookupVirtualList<T>({
     const timer = setTimeout(() => setRefreshing(false), 180);
     return () => clearTimeout(timer);
   }, [resetKey]);
-  // Mark the scroll owner so a short list can pad its free right side like its left side.
-  useEffect(() => {
-    const owner = scrollElement ?? listRef.current;
-    if (!owner) return;
-    const update = () => {
-      owner.dataset.scrollable =
-        owner.scrollHeight > owner.clientHeight + 1 ? "true" : "false";
-    };
-    update();
-    const observer =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
-    observer?.observe(owner);
-    const spacer = listRef.current?.firstElementChild;
-    if (spacer instanceof Element) observer?.observe(spacer);
-    return () => observer?.disconnect();
-  }, [items, resetKey, scrollElement]);
+  useScrollableList(listRef, [items, resetKey, scrollElement], scrollElement);
   useEffect(() => {
     const keysChanged = keys !== previousKeys.current;
     previousKeys.current = keys;

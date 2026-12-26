@@ -1,0 +1,17 @@
+/* Viewport-wide container for the module member list overlay, below the app header and under the course menus. */
+.module-member-overlay {
+  position: fixed;
+  z-index: 19;
+  inset: var(--app-header-height, 0px) 0 0;
+  pointer-events: none;
+}
+@media (max-width: 680px) {
+  .module-member-add {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+}

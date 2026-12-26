@@ -6,7 +6,10 @@
   environment overrides, and the university map loaded from the university table at package load, and
   hands settings to the web server, the stages and the Compose environment file, which feeds Docker
   Compose. The Administration backend reads its own family from the subsystem files in its own
-  process, and a serving artifact build writes the hub pair that the web server reads.</desc>
+  process. A serving artifact build always writes the catalogue, filter-options and plan-key artifacts
+  and the study fragments, and a site that serves the embedding features also writes the embedding
+  files, including the hub pair and the shared centroid, module vector and chunk stores, that the web
+  server reads.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
             markerWidth="8" markerHeight="8" orient="auto-start-reverse">
@@ -93,7 +96,7 @@
 
   <polyline points="308,56 644,56" fill="none" stroke="#a3a4b8" stroke-width="1.5"
             marker-end="url(#arrow)"/>
-  <text x="480" y="80" font-size="14" fill="#a3a4b8">hub pair</text>
+  <text x="440" y="80" font-size="14" fill="#a3a4b8">serving artifacts</text>
 
   <polyline points="580,264 590,264 590,88 644,88" fill="none" stroke="#a98ae0"
             stroke-width="1.5" marker-end="url(#arrow-accent)"/>

@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" role="img"
      aria-labelledby="t d" font-family="system-ui, sans-serif">
-  <title id="t">Search pipeline</title>
-  <desc id="d">One query reaches the four search methods. The query text goes to the embedding
-  service, which supplies the query vector that the semantic method measures. The results of the four
-  methods are merged into one entry per course, ordered by the configured method precedence, and every
-  match is returned without a result-count limit.</desc>
+  <title id="t">Course search pipeline</title>
+  <desc id="d">A course search runs one query through the four course search methods. The query text
+  goes to the embedding service, which supplies the query vector that the semantic method measures.
+  The results of the four methods are merged into one entry per course, ordered by the configured
+  method precedence, and every match is returned without a result-count limit.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
             markerWidth="8" markerHeight="8" orient="auto-start-reverse">
@@ -45,7 +45,7 @@
   <rect x="380" y="352" width="200" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b"
         stroke-width="1.5"/>
   <text x="480" y="378" text-anchor="middle" font-size="16" fill="#ececf2">Semantic</text>
-  <text x="480" y="400" text-anchor="middle" font-size="14" fill="#a3a4b8">centred cosine</text>
+  <text x="480" y="400" text-anchor="middle" font-size="14" fill="#a3a4b8">centered cosine</text>
 
   <rect x="680" y="160" width="232" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b"
         stroke-width="1.5"/>
@@ -88,7 +88,7 @@
   <line x1="652" y1="192" x2="680" y2="192" stroke="#a3a4b8" stroke-width="1.5"
         marker-end="url(#arrow)"/>
 
-  <line x1="796" y1="320" x2="796" y2="368" stroke="#a3a4b8" stroke-width="1.5"
+  <line x1="796" y1="224" x2="796" y2="368" stroke="#a3a4b8" stroke-width="1.5"
         marker-end="url(#arrow)"/>
   <line x1="796" y1="432" x2="796" y2="464" stroke="#a3a4b8" stroke-width="1.5"
         marker-end="url(#arrow)"/>

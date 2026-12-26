@@ -52,29 +52,41 @@
   padding: 8px 2px 28px 20px;
   scrollbar-gutter: stable;
 }
-.help-body h3 {
-  margin: 22px 0 4px;
-  color: rgb(255 255 255 / 55%);
-  font:
-    500 11px "JetBrains Mono",
-    ui-monospace,
-    monospace;
-  letter-spacing: 0.08em;
-  text-transform: lowercase;
+.help-body section {
+  padding-bottom: 0;
 }
-.help-body dl {
-  margin: 0;
+.help-body section + section {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgb(255 255 255 / 10%);
 }
-.help-body dl > div {
-  padding: 12px 0;
-  border-bottom: 1px solid rgb(255 255 255 / 10%);
-}
-.help-body dt {
+.help-body .help-section-heading {
+  margin: 0 0 14px;
   color: #fff;
   font-size: 14px;
   font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-transform: none;
 }
-.help-body dt.help-tag {
+.help-body section:first-child .help-section-heading {
+  margin-top: 14px;
+}
+.help-body .help-section-body {
+  color: rgb(255 255 255 / 60%);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.help-body .help-section-body p {
+  margin: 0 0 14px;
+}
+.help-body .help-section-body p:last-child {
+  margin-bottom: 0;
+}
+.help-body .help-section-body .help-tag-row {
+  margin: 0 0 6px;
+}
+.help-body .help-tag {
   display: inline-block;
   padding: 1px 6px;
   border: 1px solid rgb(255 255 255 / 12%);
@@ -86,12 +98,6 @@
     SFMono-Regular,
     Menlo,
     monospace;
-}
-.help-body dd {
-  margin: 4px 0 0;
-  color: rgb(255 255 255 / 60%);
-  font-size: 13px;
-  line-height: 1.5;
 }
 .help-body .help-link {
   color: #b07be8;

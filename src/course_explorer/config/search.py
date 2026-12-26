@@ -29,7 +29,7 @@ class LocalLifecycleSettings(ConfiguredSettings):
     """Validated state locations and cooperative lifecycle policy for the local admin stages.
 
     These values describe where the two local stage state roots live and how every
-    local detached-worker startup, polling, and stop acknowledgement is bounded. They are portable
+    local detached-worker startup, polling, and stop acknowledgment is bounded. They are portable
     policy: a different device keeps the same repository-relative state roots and the same timing
     bounds, so the roots live in ``config/curriculum.toml``/``config/search.toml`` and the shared
     timing keys live in ``config/worker.toml``. Loading composes the subsystem files under
@@ -256,6 +256,24 @@ class SearchSettings(ConfiguredSettings):
         le=1,
         allow_inf_nan=False,
     )
+    module_semantic_search_min_score: float = Field(
+        validation_alias="MODULE_SEMANTIC_SEARCH_MIN_SCORE",
+        ge=-1,
+        le=1,
+        allow_inf_nan=False,
+    )
+    recommended_modules_min_score: float = Field(
+        validation_alias="RECOMMENDED_MODULES_MIN_SCORE",
+        ge=-1,
+        le=1,
+        allow_inf_nan=False,
+    )
+    recommended_modules_similarity_ceiling: float = Field(
+        validation_alias="RECOMMENDED_MODULES_SIMILARITY_CEILING",
+        gt=0,
+        le=1,
+        allow_inf_nan=False,
+    )
     fuzzy_search_min_score: float = Field(
         validation_alias="FUZZY_SEARCH_MIN_SCORE",
         ge=0,
@@ -313,7 +331,7 @@ class SearchSettings(ConfiguredSettings):
         max_digits=6,
         decimal_places=2,
     )
-    recommendation_chunk_top_k: int = Field(validation_alias="RECOMMENDATION_CHUNK_TOP_K", gt=0)
+    credit_filter_step: Decimal = Field(validation_alias="CREDIT_FILTER_STEP", gt=0)
     recommendation_min_relatedness: float = Field(
         validation_alias="RECOMMENDATION_MIN_RELATEDNESS",
         ge=0,
@@ -338,13 +356,6 @@ class SearchSettings(ConfiguredSettings):
         le=1,
         allow_inf_nan=False,
     )
-    search_hnsw_iterative_scan: Literal["relaxed_order", "strict_order"] = Field(
-        validation_alias="SEARCH_HNSW_ITERATIVE_SCAN"
-    )
-    search_hnsw_max_scan_tuples: int = Field(validation_alias="SEARCH_HNSW_MAX_SCAN_TUPLES", gt=0)
-    search_neighbor_table_rows_per_chunk: int = Field(
-        validation_alias="SEARCH_NEIGHBOR_TABLE_ROWS_PER_CHUNK", gt=0
-    )
 
     @field_validator("search_tier_priority")
     @classmethod
@@ -361,16 +372,20 @@ class SearchSettings(ConfiguredSettings):
 
     @model_validator(mode="after")
     def validate_recommendation_scale(self) -> Self:
-        """Require the displayed relatedness ceiling to sit above the recommendation floor."""
+        """Require each displayed similarity ceiling to sit above its own floor."""
         if self.recommendation_relatedness_ceiling <= self.recommendation_min_relatedness:
             raise ValueError(
                 "RECOMMENDATION_RELATEDNESS_CEILING must exceed RECOMMENDATION_MIN_RELATEDNESS"
+            )
+        if self.recommended_modules_similarity_ceiling <= self.recommended_modules_min_score:
+            raise ValueError(
+                "RECOMMENDED_MODULES_SIMILARITY_CEILING must exceed RECOMMENDED_MODULES_MIN_SCORE"
             )
         return self
 
     @model_validator(mode="after")
     def validate_comparison_threshold_order(self) -> Self:
-        """Require the partial and loose thresholds to stay below their upper neighbours."""
+        """Require the partial and loose thresholds to stay below their upper neighbors."""
         if self.comparison_overlap_floor >= self.comparison_overlap_ceiling:
             raise ValueError("COMPARISON_OVERLAP_FLOOR must be below COMPARISON_OVERLAP_CEILING")
         if self.comparison_partial_overlap_percent >= self.comparison_heavy_overlap_percent:

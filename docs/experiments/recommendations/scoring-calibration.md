@@ -1,8 +1,10 @@
 # Recommendation scoring calibration
 
-This report records the choice of a 0.80 relatedness floor and the retention of a 0.30 overlap penalty as starting values for whole-basis recommendations.
+This log records the choice of a 0.80 relatedness floor and the retention of a 0.30 overlap penalty as starting values for whole-basis recommendations.
 
-**Evidence status:** Exploratory. **Run date:** 10 October 2026.
+**Development log.** Runs of 10 October 2026. The check recorded counts and example names, not the full membership at each floor.
+
+**Outcome:** Kept as the starting floor for the measured build. At 0.80 the three baskets returned 19, 13 and three results, while 0.85 returned one, one and none.
 
 ## The question
 
@@ -13,15 +15,17 @@ This report records the choice of a 0.80 relatedness floor and the retention of 
 
 A third value, the near-duplicate share, removes a candidate outright when its overlap with the basis reaches a set share.
 
-The experiment fixed the request, the embedding model and the rest of the policy, then checked the floor at three values, with the 0.80 and 0.85 counts recorded for all three fixed baskets and the 0.55 count for the one-course basket alone. The expanded basket ran at the selected floor only. It asked whether the chosen values produced sensible starting behavior, not whether they were optimal. A relatedness floor is a similarity cut. It does not measure whether a course is a sensible next step for a student, and no such measure was collected.
+The experiment fixed the request, the embedding model and the rest of the policy, then checked the floor at three values. The 0.80 and 0.85 counts were recorded for all three fixed baskets, and the 0.55 count for the one-course basket alone. The expanded basket ran at the selected floor only. The experiment asked whether the chosen values produced sensible starting behavior, not whether they were optimal. A relatedness floor is a similarity cut. It does not measure whether a course is a sensible next step for a student, and no such measure was collected.
 
 ## The request and the baskets
 
-Every request used the completed courses as the basis, the `at_least_one` prerequisite mode, English display, no inferred prerequisites and active courses only. The product offers both prerequisite modes, All and Partially covered. The prerequisite mode decides which next courses the recommendation step removes before similarity, so another mode changes the candidate pool.
+Every request used the completed courses as the basis, the `at_least_one` prerequisite mode, English display, no inferred prerequisites and active courses only. The product offered both prerequisite modes, All and Partly covered. The prerequisite mode decided which next courses the recommendation step removed before similarity, so another mode changed the candidate pool.
 
 The next-course step ran first, and the recommendation step removed the basis and every next course from its candidate pool. The similarity results are therefore an addition to the next-course list, not the whole recommended list.
 
-In this report, a basket is a fixed set of completed courses used as the basis. Four baskets were used: a single programming course, a three-course computing set, a three-course math-heavy set, and an expanded computing basket of 49 courses. The measurement ran against one build of the recommendation command, called the measured build. [Recommendation latency diagnosis and remediation](/docs/experiments/recommendations/latency-diagnosis-and-remediation.md) states how each basket was built and the time its command took.
+In this log, a basket is a fixed set of completed courses used as the basis. Four baskets were used: a single programming course, a three-course computing set, a three-course math-heavy set, and an expanded computing basket of 49 courses.
+
+The measurement ran against one build of the recommendation command, called the measured build. [Recommendation latency diagnosis and remediation](/docs/experiments/recommendations/latency-diagnosis-and-remediation.md) states how each basket was built and the time its command took.
 
 ## How a candidate was scored
 
@@ -45,7 +49,9 @@ order       = score descending, relatedness descending, name and code
 
 The floor was applied to the candidate pool before the overlap was measured. The near-duplicate cut and the score were computed after it. The configured floor is a fraction between zero and one, so 0.80 corresponds to 80 on the relatedness percentage.
 
-Relatedness was a greatest chunk cosine, so one closely matching chunk set the value. Overlap measured the other direction, the share of the candidate's text that the basis already covered. The penalty changed the score, and the score decided the order, while the reported relatedness was the raw value. At a weight of 0.30, 10 points of overlap lowered the score by three points. Of the two overlap settings, only the near-duplicate cut removed a course outright.
+Relatedness was a greatest chunk cosine, so one closely matching chunk set the value. Overlap measured the other direction, the share of the candidate's text that the basis already covered. The penalty changed the score, and the score decided the order, while the reported relatedness was the raw value.
+
+At a weight of 0.30, 10 points of overlap lowered the score by three points. Of the two overlap settings, only the near-duplicate cut removed a course outright.
 
 ## The floor check
 
@@ -97,13 +103,17 @@ The returned counts are also after the 30-result cap. The expanded computing bas
 
 The pool was drawn from an approximate nearest read, with at most 40 chunks per basis chunk. A related course whose close chunk was missed by the search, or fell outside the 40, could not enter the pool. The experiment did not measure that loss.
 
-Checks on the returned lists confirmed that every result named a distinct canonical course, was active and was disjoint from the basis and the next courses. Every result was also at or above the floor, below the near-duplicate share when overlap was available, within the result cap, and computed by the formula. Those checks show that the policy was applied. They do not show that the near-duplicate share or the penalty weight removed the right courses. No rejected candidate or reordered result was recorded.
+Checks on the returned lists confirmed that every result named a distinct canonical course, was active and was disjoint from the basis and the next courses. Every result was also at or above the floor, below the near-duplicate share when overlap was available, within the result cap, and computed by the formula.
+
+Those checks show that the policy was applied. They do not show that the near-duplicate share or the penalty weight removed the right courses. No rejected candidate or reordered result was recorded.
 
 ## The scoring scale in the product
 
-The values in this report apply to the scoring that the measurement used. That scoring took relatedness from the single best matching chunk and measured overlap against the whole basis at once.
+The values in this log apply to the scoring that the measurement used. That scoring took relatedness from the single best matching chunk and measured overlap against the whole basis at once.
 
-The product computes a candidate's relatedness as a hub-centred similarity to a trimmed basis vector, measures the near-duplicate share one basis course at a time, and calibrates its overlap percentages between a configured floor and ceiling. Its example values are a relatedness floor of 0.33, a near-duplicate share of 90 percent and a penalty weight of 0.0. The percentages and the weight in this report are therefore not comparable with those settings. The 0.80 floor, the 75 percent share and the 0.30 weight are the experiment's own starting values, not the product's policy. [Recommendations](/docs/backend/search-and-discovery/recommendations.md) states the scoring that applies.
+The product computes a candidate's relatedness as a hub-centered similarity to a trimmed basis vector. It measures the near-duplicate share one basis course at a time and calibrates its overlap percentages between a configured floor and ceiling.
+
+Its example values are a relatedness floor of 0.33, a near-duplicate share of 90 percent and a penalty weight of 0.0. The percentages and the weight in this log are therefore not comparable with those settings. The 0.80 floor, the 75 percent share and the 0.30 weight are the experiment's own starting values, not the product's policy. [Recommendations](/docs/backend/search-and-discovery/recommendations.md) states the scoring that applies.
 
 The changes to the overlap measure and to the scorer are measured in [Centroid coverage in recommendations](/docs/experiments/recommendations/centroid-coverage.md) and [Recommendation vectorization and narrow reads](/docs/experiments/recommendations/vectorization-and-narrow-reads.md).
 
@@ -115,7 +125,7 @@ The changes to the overlap measure and to the scorer are measured in [Centroid c
 - Relatedness came from one best chunk pair and overlap from the whole basis. Neither is a course-level judgment of whether the teaching connects.
 - The candidate pool excluded the next courses and the basis, and was drawn from an approximate nearest read, with 40 chunks per basis chunk and up to 100 shortlisted candidates in the measured build. The measured build returned at most 30 results. Every count is conditional on those cuts.
 - The near-duplicate share and the penalty weight were not varied, and no rejected candidate was reviewed.
-- The request used one prerequisite mode, one display language, one activity scope and no inferred prerequisites. Another mode changes which courses the next-course step removes, and therefore changes the candidate pool.
+- The request used one prerequisite mode, one display language, one activity scope and no inferred prerequisites. Another mode changed which courses the next-course step removed, and therefore changed the candidate pool.
 - The scoring scale in the product differs from the scale measured here, so the values do not transfer as settings.
 
 ## Setup details
@@ -133,7 +143,7 @@ The changes to the overlap measure and to the scorer are measured in [Centroid c
 | Hardware | 4-core aarch64 server, 24.1 GB of RAM |
 | Database access | Read only, with no stored writes |
 | Basis | Completed courses |
-| Prerequisite mode | Partially covered (`at_least_one`) |
+| Prerequisite mode | Partly covered (`at_least_one`) |
 | Display language | English |
 | Inferred prerequisites | Excluded |
 | Activity scope | Active courses only |
@@ -142,6 +152,6 @@ The commands read stored vectors and made no embedding request. No GPU or model-
 
 ## Open questions
 
-- Whether the near-duplicate share of 75 percent and the weight of 0.30 remove re-taught courses without discarding useful neighbours. No relevance judgment or rejected-candidate review was recorded. Untested.
+- Whether the near-duplicate share of 75 percent and the weight of 0.30 remove re-taught courses without discarding useful neighbors. No relevance judgment or rejected-candidate review was recorded. Untested.
 - Whether a floor chosen on a programming, computing and math basket transfers to a humanities or social-science basis, or to a single course outside computing. Untested.
-- Whether the hub-centred scoring scale in the product would rank these baskets in the same order. The two scales were not compared on the same inputs. Untested.
+- Whether the hub-centered scoring scale in the product would rank these baskets in the same order. The two scales were not compared on the same inputs. Untested.

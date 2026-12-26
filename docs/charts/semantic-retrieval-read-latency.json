@@ -1,7 +1,7 @@
 {
   "type": "bar",
-  "title": "Single-query read time for the exact reference, pushdown and centred SQL",
-  "description": "Wall time per query for the exact reference read, the representative-filter pushdown and the centred SQL read on four fixed stored vectors.",
+  "title": "Single-query read time for the exact reference, pushdown and centered SQL",
+  "description": "Wall time per query for the exact reference read, the representative-filter pushdown and the centered SQL read on four fixed stored vectors.",
   "valueAxis": "Wall time (s)",
   "categories": ["vector-1", "vector-2", "vector-3", "vector-4"],
   "series": [
@@ -14,7 +14,7 @@
       "values": [0.8105, 0.6939, 0.6953, 0.7159]
     },
     {
-      "name": "Centred SQL",
+      "name": "Centered SQL",
       "values": [0.4898, 0.4928, 0.4927, 0.5023]
     }
   ]

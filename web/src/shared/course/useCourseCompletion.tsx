@@ -1,19 +1,20 @@
 /** One shared course completion interaction for the course menu and the graph Complete button. */
 import { useState, type ReactNode } from "react";
+import type { DisplayLanguage } from "../../state/types";
 import type { CourseSummary } from "../../api/types";
-import { revealUnplacedStudies } from "../../features/structure/reveal";
 import { toggleCompleted } from "../../state/course-actions";
 import { useProfileSelector } from "../../state/useProfileSelector";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { ErrorNotice } from "../ErrorNotice";
 import { useAction } from "../useAction";
-import { useNotice } from "../useNotice";
+import { useUndo } from "../useUndo";
 import { useWording } from "../useWording";
 import { uiText } from "../wording";
 import { courseName } from "./presentation";
+import { unplacedLink } from "./unplacedLinks";
 
 /** Which completion changes one surface reports in a bottom notice. */
-export type CompletionNotices = "always" | "added-only";
+type CompletionNotices = "always" | "added-only";
 
 /** Return the completion toggle, its confirmation state and its dialog for one course. */
 export function useCourseCompletion(
@@ -29,26 +30,21 @@ export function useCourseCompletion(
   );
   const { runAction, error } = useAction();
   const { language, t } = useWording();
-  const notice = useNotice();
+  const undo = useUndo();
   const [asking, setAsking] = useState(false);
 
-  const announceAdded = () =>
-    notice.show(
-      (messageLanguage) =>
-        uiText(
-          messageLanguage,
-          "Added {code} to Unplaced studies and marked it completed",
-          { code: course.code },
-        ),
-      undefined,
-      {
-        link: {
-          label: (messageLanguage) =>
-            uiText(messageLanguage, "Unplaced studies (notice)"),
-          run: revealUnplacedStudies,
-        },
-      },
-    );
+  const completedText =
+    (removing: boolean) => (messageLanguage: typeof language) =>
+      uiText(
+        messageLanguage,
+        removing
+          ? "Removed completion of course {code}"
+          : "Marked course {code} as completed",
+        { code: course.code },
+      );
+
+  const announceAdded = (text: (messageLanguage: DisplayLanguage) => string) =>
+    undo.show(text, { link: unplacedLink });
 
   const toggle = () => {
     if (!selected) {
@@ -56,21 +52,11 @@ export function useCourseCompletion(
       return;
     }
     const removing = completed;
+    const text = completedText(removing);
     runAction(() => {
-      toggleCompleted(store, course.group_id);
+      store.recordStep(text, () => toggleCompleted(store, course.group_id));
       if (notices !== "always") return;
-      if (removing)
-        notice.show((messageLanguage) =>
-          uiText(messageLanguage, "Removed completion of course {code}", {
-            code: course.code,
-          }),
-        );
-      else
-        notice.show((messageLanguage) =>
-          uiText(messageLanguage, "Marked course {code} as completed", {
-            code: course.code,
-          }),
-        );
+      undo.show(text);
     });
   };
   const confirm = () => {
@@ -78,10 +64,16 @@ export function useCourseCompletion(
       setAsking(false);
       return;
     }
+    const text = (messageLanguage: DisplayLanguage) =>
+      uiText(
+        messageLanguage,
+        "Added {code} to Unplaced studies and marked it completed",
+        { code: course.code },
+      );
     runAction(() => {
-      toggleCompleted(store, course.group_id);
+      store.recordStep(text, () => toggleCompleted(store, course.group_id));
       setAsking(false);
-      announceAdded();
+      announceAdded(text);
     });
   };
   const cancel = () => setAsking(false);

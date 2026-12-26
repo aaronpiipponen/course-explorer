@@ -1,4 +1,4 @@
-# Example Compose stack for the database, the embedding service and the three server processes.
+# Example Compose stack for the database, the embedding service and the server processes.
 # Stable identity for the example containers and their database volume. The instance key supplies
 # the project name through the generated Compose environment bridge.
 #
@@ -17,8 +17,8 @@ services:
     build:
       context: .
       dockerfile: docker/db/Dockerfile
-    # Shared memory for the HNSW index build that an embedding-inclusive restore performs. Larger
-    # than Docker's 64 MiB default /dev/shm.
+    # Shared memory for the parallel workers of PostgreSQL queries and index builds. Larger than
+    # Docker's 64 MiB default /dev/shm.
     shm_size: 1g
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
@@ -145,6 +145,7 @@ services:
       PLAYWRIGHT_BROWSERS_PATH: /opt/ms-playwright
       ADMIN_SHARED_ROOT: ${ADMIN_SHARED_ROOT:?ADMIN_SHARED_ROOT is required}
       COURSE_EXPLORER_HOST_ROOT: ${COURSE_EXPLORER_HOST_ROOT:?COURSE_EXPLORER_HOST_ROOT is required}
+      COURSE_EXPLORER_GIT_COMMON_DIR: ${COURSE_EXPLORER_GIT_COMMON_DIR:?COURSE_EXPLORER_GIT_COMMON_DIR is required}
       COURSE_EXPLORER_SSH_DIR: ${COURSE_EXPLORER_SSH_DIR:?COURSE_EXPLORER_SSH_DIR is required}
       COURSE_EXPLORER_HOST_HOME: ${COURSE_EXPLORER_HOST_HOME:?COURSE_EXPLORER_HOST_HOME is required}
       # The checkout's `.git` is a mount owned by the operator and the image's `/app` is owned by
@@ -156,6 +157,14 @@ services:
       - type: bind
         source: ${COURSE_EXPLORER_HOST_ROOT:?COURSE_EXPLORER_HOST_ROOT is required}
         target: ${COURSE_EXPLORER_HOST_ROOT:?COURSE_EXPLORER_HOST_ROOT is required}
+        read_only: true
+        bind:
+          create_host_path: false
+      # The Git common directory at its host path, so Git resolves a linked worktree's `.git` file.
+      # In a plain checkout it is the checkout's own `.git`, which the mount above already holds.
+      - type: bind
+        source: ${COURSE_EXPLORER_GIT_COMMON_DIR:?COURSE_EXPLORER_GIT_COMMON_DIR is required}
+        target: ${COURSE_EXPLORER_GIT_COMMON_DIR:?COURSE_EXPLORER_GIT_COMMON_DIR is required}
         read_only: true
         bind:
           create_host_path: false
@@ -227,6 +236,7 @@ services:
     environment:
       HOME: ${COURSE_EXPLORER_HOST_HOME:?COURSE_EXPLORER_HOST_HOME is required}
       COURSE_EXPLORER_HOST_ROOT: ${COURSE_EXPLORER_HOST_ROOT:?COURSE_EXPLORER_HOST_ROOT is required}
+      COURSE_EXPLORER_GIT_COMMON_DIR: ${COURSE_EXPLORER_GIT_COMMON_DIR:?COURSE_EXPLORER_GIT_COMMON_DIR is required}
       PYTHONPATH: /app/src
       UV_PROJECT_ENVIRONMENT: /app/.venv
       UV_CACHE_DIR: /tmp/uv-cache
@@ -234,6 +244,14 @@ services:
       - type: bind
         source: ${COURSE_EXPLORER_HOST_ROOT:?COURSE_EXPLORER_HOST_ROOT is required}
         target: ${COURSE_EXPLORER_HOST_ROOT:?COURSE_EXPLORER_HOST_ROOT is required}
+        read_only: true
+        bind:
+          create_host_path: false
+      # The Git common directory at its host path, so Git resolves a linked worktree's `.git` file.
+      # In a plain checkout it is the checkout's own `.git`, which the mount above already holds.
+      - type: bind
+        source: ${COURSE_EXPLORER_GIT_COMMON_DIR:?COURSE_EXPLORER_GIT_COMMON_DIR is required}
+        target: ${COURSE_EXPLORER_GIT_COMMON_DIR:?COURSE_EXPLORER_GIT_COMMON_DIR is required}
         read_only: true
         bind:
           create_host_path: false

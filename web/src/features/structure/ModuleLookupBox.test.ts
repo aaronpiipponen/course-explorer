@@ -30,13 +30,14 @@ type Candidate = Omit<CatalogueModule, "group_id">;
 function candidate(id: string, code: string, name: string): Candidate {
   return {
     source_version_id: id,
-    module_type: "Module",
+    module_type: "StudyModule",
     code,
     name_fi: null,
     name_en: name,
     validity_start: "2025-08-01",
     validity_end: null,
     curriculum_periods: [{ id: "2025-2026", academic_year_start: 2025 }],
+    selected_by_policy: true,
   };
 }
 
@@ -52,6 +53,8 @@ const multipleB = candidate(
   "Synthetic multiple B",
 );
 
+const policyChoice = candidate("policy-v2", "SYN-POLICY", "Synthetic policy");
+
 const catalogue: CatalogueReport = {
   dataset_identity: identity,
   courses: [],
@@ -61,7 +64,22 @@ const catalogue: CatalogueReport = {
       group_id: "module-multiple",
       candidates: [multipleA, multipleB],
     },
+    {
+      group_id: "module-policy",
+      candidates: [{ ...multipleA, selected_by_policy: false }, policyChoice],
+    },
   ],
+  filter_options: {
+    academic_year_start: 2026,
+    course_academic_years: [],
+    module_academic_years: [2025],
+    course_credits_min: null,
+    course_credits_max: null,
+    module_credits_min: null,
+    module_credits_max: null,
+    credit_filter_step: "0.5",
+    module_types: ["StudyModule"],
+  },
 };
 
 const originalObserver = globalThis.ResizeObserver;
@@ -197,6 +215,7 @@ describe("module version hand-off", () => {
                     fi: "Lähdemerkintä",
                   },
                   assumed_course_credits: "5",
+                  instance_key: "test-site",
                   study_plan_script: null,
                   study_plan_formats: [],
                 },
@@ -217,13 +236,27 @@ describe("module version hand-off", () => {
     await waitFor(() => expect(groupRow("module-single")).toBeTruthy());
     expect(groupRow("module-multiple")).toBeTruthy();
 
-    // One eligible version is handed over from the row itself.
-    act(() => groupRow("module-single").click());
+    const singleRow = groupRow("module-single");
+    // One policy version is handed over from the row itself.
+    act(() => {
+      singleRow.focus();
+      singleRow.click();
+    });
     await waitFor(() => expect(onPick).toHaveBeenCalledTimes(1));
     expect(onPick).toHaveBeenLastCalledWith({
       group_id: "module-single",
       ...single,
     });
+    expect(document.activeElement).toBe(input);
+
+    // So is the one policy version of a group that stores several.
+    act(() => groupRow("module-policy").click());
+    await waitFor(() => expect(onPick).toHaveBeenCalledTimes(2));
+    expect(onPick).toHaveBeenLastCalledWith({
+      group_id: "module-policy",
+      ...policyChoice,
+    });
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
 
     // An ambiguous group opens the exact version prompt and writes nothing.
     onPick.mockClear();
@@ -242,8 +275,9 @@ describe("module version hand-off", () => {
       group_id: "module-multiple",
       ...multipleB,
     });
+    expect(document.activeElement).toBe(input);
 
-    // Repeating the ambiguous activation and cancelling leaves the filter text in place.
+    // Repeating the ambiguous activation and canceling leaves the filter text in place.
     onPick.mockClear();
     act(() => groupRow("module-multiple").click());
     await waitFor(() =>

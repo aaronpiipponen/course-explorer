@@ -755,7 +755,7 @@ def _await_process_exit(
     sleep: Callable[[float], None],
     clock: Callable[[], datetime],
 ) -> LifecycleState:
-    """Wait boundedly for the owned process to actually exit. In-flight work is never signalled."""
+    """Wait boundedly for the owned process to actually exit. In-flight work is never signaled."""
     interval = settings.poll_interval_seconds
     attempts = max(1, int(settings.stop_timeout_seconds / interval) + 1)
     deadline = clock().timestamp() + settings.stop_timeout_seconds

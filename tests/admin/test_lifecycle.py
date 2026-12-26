@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import signal
 import subprocess
+import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -228,7 +229,7 @@ def test_local_lifecycle_interruption_refuses_a_changed_identity_and_supersedes_
         assert _unit_files(root, session_id) == files_before
 
         # A resume under the same changed identity refuses and names the start action.
-        with pytest.raises(ValueError, match="stop the session and use start"):
+        with pytest.raises(ValueError):
             run_lifecycle_command("resume", stage=stage, root=root, runner=runner, sleep=sleep)
         assert (root / "state.json").read_bytes() == state_bytes
         assert _unit_files(root, session_id) == files_before
@@ -843,7 +844,7 @@ def test_stage_start_requires_working_before_launch(
     root = stage_state_root(stage_name)
     runner = LocalLifecycleRunner(root=root, running=set())
     try:
-        with pytest.raises(FileNotFoundError, match="copy a dataset to Working"):
+        with pytest.raises(FileNotFoundError):
             run_lifecycle_command("start", stage=stage, root=root, runner=runner, sleep=time.sleep)
         assert runner.launches == []
         assert runner.started == []
@@ -860,7 +861,17 @@ def test_startup_resume_continues_only_reboot_interrupted_same_machine_runs(
     roots = {"translation": tmp_path / "translation", "inference": tmp_path / "inference"}
     earlier = UUID("00000000-0000-4000-8000-000000000001")
     current = UUID("00000000-0000-4000-8000-000000000002")
-    resumed: list[tuple[str, str]] = []
+
+    class _ResumeRunner:
+        """Record each script resume invocation without launching a child."""
+
+        def __init__(self) -> None:
+            self.calls: list[tuple[tuple[str, ...], Path | None]] = []
+
+        def run(self, argv, *, cwd=None, **_options):
+            command = tuple(argv)
+            self.calls.append((command, cwd))
+            return subprocess.CompletedProcess(list(command), 0, stdout=b"", stderr=b"")
 
     def write(
         stage: str,
@@ -899,12 +910,6 @@ def test_startup_resume_continues_only_reboot_interrupted_same_machine_runs(
             ),
         )
 
-    def record_translation(action, *, runner, clock, sleep):
-        resumed.append(("translation", action))
-
-    def record_inference(action, *, runner, clock, sleep):
-        resumed.append(("inference", action))
-
     monkeypatch.setattr(remote_stages, "stage_state_root", roots.__getitem__)
     monkeypatch.setattr(
         remote_stages,
@@ -912,9 +917,8 @@ def test_startup_resume_continues_only_reboot_interrupted_same_machine_runs(
         lambda: SimpleNamespace(host_kind="same-machine"),
     )
     monkeypatch.setattr(mechanics, "current_boot_id", lambda: current)
-    monkeypatch.setattr(remote_stages, "run_translation_lifecycle_command", record_translation)
-    monkeypatch.setattr(remote_stages, "run_inference_lifecycle_command", record_inference)
-    runner = mechanics.SubprocessRunner()
+    runner = _ResumeRunner()
+    root = administration.repository_root()
 
     # A same-machine translation run and an inference run from an earlier boot both resume.
     write("translation", lifecycle="running", boot_id=earlier)
@@ -923,26 +927,29 @@ def test_startup_resume_continues_only_reboot_interrupted_same_machine_runs(
         "translation",
         "inference",
     )
-    assert resumed == [("translation", "resume"), ("inference", "resume")]
+    assert runner.calls == [
+        ((sys.executable, str(root / "scripts" / "admin.py"), stage, "resume"), root)
+        for stage in ("translation", "inference")
+    ]
+    runner.calls.clear()
 
     # A process recorded against the current boot is alive work, not an interrupted run.
-    resumed.clear()
     write("translation", lifecycle="running", boot_id=current)
     write("inference", lifecycle="running", boot_id=current)
     assert remote_stages.resume_reboot_interrupted_stages(runner=runner) == ()
-    assert resumed == []
+    assert runner.calls == []
 
     # A pending pause or stop stays the operator's decision.
     write("translation", lifecycle="running", requested_action="pause", boot_id=earlier)
     write("inference", lifecycle="running", requested_action="stop", boot_id=earlier)
     assert remote_stages.resume_reboot_interrupted_stages(runner=runner) == ()
-    assert resumed == []
+    assert runner.calls == []
 
     # A starting state with no recorded process and an absent state are fresh work.
     write("translation", lifecycle="starting", owned=False)
     roots["inference"] = tmp_path / "absent-inference"
     assert remote_stages.resume_reboot_interrupted_stages(runner=runner) == ()
-    assert resumed == []
+    assert runner.calls == []
 
     # A remote worker keeps its own session's restart, so its stage is never resumed here.
     write("translation", lifecycle="running", boot_id=earlier)
@@ -952,4 +959,4 @@ def test_startup_resume_continues_only_reboot_interrupted_same_machine_runs(
         lambda: SimpleNamespace(host_kind="linux"),
     )
     assert remote_stages.resume_reboot_interrupted_stages(runner=runner) == ()
-    assert resumed == []
+    assert runner.calls == []

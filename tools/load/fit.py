@@ -10,9 +10,9 @@ Usage::
 ``--output`` also writes the report to this path.
 ``--threshold`` is the curve cost in core-seconds that the acceptance rule checks, 1.0 by default.
 
-The fit reads the matrix's ``fit_inputs`` directly, keeps the inference-enabled rows of each
-recommendation and next-courses class, averages the rows of one basis size, and gives every measured
-basis equal weight. Each input is itself a mean over distinct cache misses of the same request
+The fit reads the matrix's ``fit_inputs`` directly, uses every row of each recommendation class,
+keeps the inference-enabled rows of each next-courses class, averages the rows of one basis size,
+and gives every measured basis equal weight. Each input is itself a mean over distinct cache misses of the same request
 shape, with its measured range. Each curve is
 ``base + head * min(n, knee) + tail * max(0, n - knee)`` with nonnegative coefficients and the
 configured origin. The knee is searched over every integer basis from the smallest to the largest
@@ -338,23 +338,29 @@ def _acceptance(
 
 
 def _group_inputs(rows: list[dict], fit_class: str) -> list[dict]:
-    """Return one inference-enabled row set per measured basis for one class, or fail loudly."""
+    """Return one row set per measured basis for one class, or fail loudly.
+
+    A recommendation class uses all its rows. A next-courses class keeps its inference-enabled rows.
+    """
     selected = [row for row in rows if row["class"] == fit_class]
     if not selected:
         raise RuntimeError(f"the matrix holds no fit input for {fit_class}")
-    missing = [
-        row["label"] for row in selected if not isinstance(row.get("include_inferred"), bool)
-    ]
-    if missing:
-        raise RuntimeError(
-            "the matrix fit inputs carry no explicit include_inferred field for "
-            + ", ".join(sorted(missing))
-        )
-    inferred = [row for row in selected if row["include_inferred"]]
-    if not inferred:
-        raise RuntimeError(f"the matrix holds no inference-enabled fit input for {fit_class}")
+    if fit_class.startswith("recommendation"):
+        used = selected
+    else:
+        missing = [
+            row["label"] for row in selected if not isinstance(row.get("include_inferred"), bool)
+        ]
+        if missing:
+            raise RuntimeError(
+                "the matrix fit inputs carry no explicit include_inferred field for "
+                + ", ".join(sorted(missing))
+            )
+        used = [row for row in selected if row["include_inferred"]]
+        if not used:
+            raise RuntimeError(f"the matrix holds no inference-enabled fit input for {fit_class}")
     by_basis: dict[int, list[dict]] = {}
-    for row in inferred:
+    for row in used:
         by_basis.setdefault(int(row["basis_size"]), []).append(row)
     return [
         {

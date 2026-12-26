@@ -93,7 +93,14 @@ def _parser() -> argparse.ArgumentParser:
     self_host.add_argument(
         "verb", choices=["example", "real-database", "up", "publish", "unpublish"]
     )
-    subparsers.add_parser("deploy", help="deploy the admitted checkout to the running containers")
+    deploy_parser = subparsers.add_parser(
+        "deploy", help="deploy the admitted checkout to the running containers"
+    )
+    deploy_parser.add_argument(
+        "--skip-artifacts",
+        action="store_true",
+        help="redeploy the containers without building the serving artifacts",
+    )
     subparsers.add_parser("preflight", help="read-only worker readiness check")
     migrate = subparsers.add_parser("migrate", help="explicit database maintenance")
     migrate.add_argument("kind", choices=["selected", "working", "database"])
@@ -304,7 +311,11 @@ def main(
     summary_command = run_summary or run_administrative_summary
     try:
         if args.command == "deploy":
-            deploy.deploy_containers(runner=mechanics.SubprocessRunner(), write=_progress)
+            deploy.deploy_containers(
+                runner=mechanics.SubprocessRunner(),
+                write=_progress,
+                skip_artifacts=args.skip_artifacts,
+            )
             return 0
         if args.command == "self-host":
             if args.verb == "up":

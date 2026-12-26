@@ -20,7 +20,7 @@ normally. Whole-target generation failures are recorded once per failed attempt 
 with no extra episode, while bounded multiview/rerank/preparation stages keep one summary episode for
 the pass.
 Only a successfully completed cycle bulk-marks the catalogue processed. An explicit operator
-disposition decision is honoured, never re-derived: a FAILED target is visited last and skipped
+disposition decision is honored, never re-derived: a FAILED target is visited last and skipped
 without any admission, request or episode, and a DONE target already carries a completed inference
 state.
 
@@ -208,7 +208,7 @@ def _ordered_units(
 
     Ordinary eligible targets are ordered TRUE-marker first and then by ID. At the inference stage
     an explicit operator FAILED decision is visited after every ordinary eligible target and is
-    included even when its rerank state is ``skipped``, so the job can honour the terminal decision
+    included even when its rerank state is ``skipped``, so the job can honor the terminal decision
     without admitting, recovering or generating anything for it. A DONE target already carries a
     completed inference state and is not eligible.
     """

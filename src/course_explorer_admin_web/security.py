@@ -35,8 +35,10 @@ from course_explorer.administration import (
     utc_now,
 )
 from course_explorer.config import AdminWebSettings
+from course_explorer.file_memo import FileMemo
 from course_explorer_admin.credentials import (
     ADMIN_WEB_STATE_ROOT,
+    PASSWORD_FILENAME,
     read_admin_credential,
     verify_admin_password,
 )
@@ -94,10 +96,13 @@ class AnonymousSessionRateLimited(Exception):
 class AdminSecurity:
     """Own the sessions, the failed-attempt count, the lock and the command log of one admin site.
 
-    One re-entrant lock serializes every session, anonymous-grant budget, count and lock transition,
-    so two concurrent login attempts cannot both pass the failed-attempt limit and two concurrent
-    bootstrap requests cannot both exceed the fresh-session budget. Blocking state reads and writes
-    run under the caller's own thread.
+    ``_login_lock`` serializes login attempts and covers the site-lock check, the credential read,
+    the verification, the failed-attempt count, the lock file and the log entries. ``_session_lock``
+    guards the session dictionary, the anonymous-grant budget and each session read or write. It is
+    re-entrant because ``bootstrap`` resolves through ``resolve``. A login takes the session lock
+    only to replace the presented session and issue the new grant, so concurrent session reads and
+    creates run while a password is verified. The login lock is always taken before the session
+    lock. Blocking state reads and writes run under the caller's own thread.
     """
 
     def __init__(
@@ -106,10 +111,15 @@ class AdminSecurity:
         self._root = root
         self._settings = settings
         self._clock = clock
-        self._lock = threading.RLock()
+        self._login_lock = threading.Lock()
+        self._session_lock = threading.RLock()
         self._sessions: dict[str, SessionGrant] = {}
         self._anonymous_grant_times: deque[datetime] = deque(
             maxlen=settings.admin_web_anonymous_session_limit
+        )
+        self._credential = FileMemo(
+            root / ADMIN_WEB_STATE_ROOT / PASSWORD_FILENAME,
+            lambda: read_admin_credential(root=root).password_hash,
         )
         self.log = CommandLog(root, limit=settings.admin_web_command_log_limit)
 
@@ -142,7 +152,7 @@ class AdminSecurity:
         the server-wide budget, and a spent budget raises ``AnonymousSessionRateLimited`` before any
         grant is created or touched.
         """
-        with self._lock:
+        with self._session_lock:
             existing = self.resolve(cookie)
             if existing is not None:
                 return existing
@@ -156,15 +166,18 @@ class AdminSecurity:
     def resolve(self, cookie: str | None) -> SessionGrant | None:
         """Return the live session of one cookie, or ``None`` for an absent or expired one.
 
-        Expired entries are pruned first, and an authenticated session is checked against the current
-        stored credential identity, so replacing the password invalidates that session on its next
-        request. A returned grant keeps its own last-seen time, because the idle clock of an admitted
-        request is refreshed by ``touch`` alone.
+        The lookup examines the presented session alone and drops it when its idle or total lifetime
+        has been reached, before the credential check. An authenticated session is then checked
+        against the current stored credential identity, so replacing the password invalidates that
+        session on its next request. A returned grant keeps its own last-seen time, because the idle
+        clock of an admitted request is refreshed by ``touch`` alone.
         """
-        with self._lock:
-            self._prune_expired()
+        with self._session_lock:
             grant = self._sessions.get(cookie or "")
             if grant is None:
+                return None
+            if self._expired(grant, self._clock()):
+                self._sessions.pop(grant.token, None)
                 return None
             if grant.authenticated and grant.credential_identity != self._credential_identity():
                 self._sessions.pop(grant.token, None)
@@ -178,7 +191,7 @@ class AdminSecurity:
         token alone. The refreshed entry replaces the stored one, so a token revoked before this call
         returns ``None`` instead of being inserted again.
         """
-        with self._lock:
+        with self._session_lock:
             grant = self._sessions.get(cookie)
             if grant is None:
                 return None
@@ -195,7 +208,7 @@ class AdminSecurity:
         an operational failure rather than an attempt, and a failed log write propagates rather than
         reporting a success.
         """
-        with self._lock:
+        with self._login_lock:
             if self.is_locked():
                 return None
             started = time.monotonic()
@@ -215,16 +228,17 @@ class AdminSecurity:
                     result="login",
                 )
             )
-            self._sessions.pop(cookie, None)
-            return self._create_session(
-                authenticated=True,
-                username=credential.username,
-                credential_identity=credential.password_hash,
-            )
+            with self._session_lock:
+                self._sessions.pop(cookie, None)
+                return self._create_session(
+                    authenticated=True,
+                    username=credential.username,
+                    credential_identity=credential.password_hash,
+                )
 
     def logout(self, cookie: str) -> None:
         """Drop only the session of one cookie and record nothing."""
-        with self._lock:
+        with self._session_lock:
             self._sessions.pop(cookie, None)
 
     def _require_anonymous_budget(self, now: datetime) -> None:
@@ -246,7 +260,12 @@ class AdminSecurity:
     def _create_session(
         self, *, authenticated: bool, username: str | None, credential_identity: str | None
     ) -> SessionGrant:
-        """Create one session entry with its own opaque cookie and CSRF tokens."""
+        """Create one session entry with its own opaque cookie and CSRF tokens.
+
+        Expired sessions are pruned before the new grant is stored, and the caller holds the session
+        lock.
+        """
+        self._prune_expired()
         now = self._clock()
         grant = SessionGrant(
             token=secrets.token_urlsafe(_COOKIE_TOKEN_BYTES),
@@ -275,7 +294,11 @@ class AdminSecurity:
         return refreshed
 
     def _prune_expired(self) -> None:
-        """Drop every session whose idle or total lifetime has been reached."""
+        """Drop every stored session whose idle or total lifetime has been reached.
+
+        ``_create_session`` calls this before it stores a new grant, so no background task is
+        needed. The session lock guards the dictionary.
+        """
         now = self._clock()
         for token, grant in tuple(self._sessions.items()):
             if self._expired(grant, now):
@@ -288,8 +311,8 @@ class AdminSecurity:
         ) or now - grant.created_at >= timedelta(hours=self._settings.admin_web_session_max_hours)
 
     def _credential_identity(self) -> str:
-        """Return the current stored credential identity an authenticated session must match."""
-        return read_admin_credential(root=self._root).password_hash
+        """Return the remembered stored credential identity while the credential file matches."""
+        return self._credential.read()
 
     def _record_failed_attempt(self, now: datetime, started: float) -> None:
         """Record one failed credential attempt, creating the lock at the configured limit.

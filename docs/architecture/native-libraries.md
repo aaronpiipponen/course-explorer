@@ -4,13 +4,15 @@ Three serving C++ shared libraries, built in a container and loaded by Python, c
 
 ## The three serving libraries
 
-Each library serves one part of the request path, and each has its own Python loader module and its own format version. The prerequisite record format is version 7, shared by the serving and fixture libraries. A mismatch refuses the library. The record view names an exact module version `source_version_id`.
+Each library serves one part of the request path, and each has its own Python loader module and its own format version. The prerequisite record format is version 11, shared by the serving and fixture libraries. A mismatch refuses the library. The record view names an exact module version `source_version_id` and carries its official target credit range.
 
 | Library | Serves | Loader | Format version |
 |---|---|---|---|
 | `libcourse_lookup.so` | The token-coverage part of the fuzzy-name score, applied to the score array and positions the projection supplies | `src/course_explorer/search/native_lookup.py` | 1 |
-| `libcourse_recommendation.so` | Recommendation relatedness, overlap, near-duplicate rejection and order | `src/course_explorer/recommendations/native_scorer.py` | 2 |
-| `libcourse_prerequisite.so` | Prerequisite compilation, calculation identities, drawing projection, record view and evaluation | `src/course_explorer/prerequisite/native_compiler.py` | 7 |
+| `libcourse_recommendation.so` | Recommendation relatedness, overlap, near-duplicate rejection and order, and the comparison of one unit query row with a matrix of unit rows | `src/course_explorer/recommendations/native_scorer.py` | 4 |
+| `libcourse_prerequisite.so` | Prerequisite compilation, calculation identities, drawing projection, record view and evaluation | `src/course_explorer/prerequisite/native_compiler.py` | 11 |
+
+Module names use the lookup library's token-coverage entry over a module token table, and the module vector comparison is the recommendation library's `course_recommendation_compare`.
 
 The prerequisite library is compiled from `compiler.cpp`, `identity.cpp`, `projector.cpp`, `structure_view.cpp`, `writer.cpp`, `evaluator.cpp`, `api.cpp`, `library_api.cpp` and `pgloader.cpp`, with its headers beside them in `native/`. [Prerequisite compiler](/docs/backend/prerequisites/prerequisite-compiler.md#compiler-and-fact-loader) states what each of those units does.
 
@@ -42,15 +44,26 @@ The `--non-interactive` option passes `-n` to `sudo`, so a caller without a cach
 ./.venv/bin/python scripts/build_native.py --non-interactive
 ```
 
-Without that option the script runs plain `sudo`, which may ask for a password. It then runs `sudo docker build --target output --build-arg NATIVE_TARGETS=<targets> --output type=local,dest=<temporary directory> -f docker/native/Dockerfile .`. The default target list is `all`, and `--fixtures` sets it to `all fixtures`. The build stage of `docker/native/Dockerfile` starts from `oraclelinux:8`, installs `gcc-c++`, `make` and `libpq-devel`, copies `native/` to `/build`, and runs `make clean` followed by `make` over the requested targets. A second stage copies the produced `.so` files to a scratch root, and the script reads them from the temporary output directory.
+Without that option the script runs plain `sudo`, which may ask for a password. It then runs `sudo docker build --target output --build-arg NATIVE_TARGETS=<targets> --output type=local,dest=<temporary directory> -f docker/native/Dockerfile .`.
 
-`native/Makefile` compiles with `-std=c++17 -O3 -ffp-contract=off -fPIC` and produces one shared object per target. The prerequisite target links `-lpq`, so its database loader resolves libpq symbols. Both targets compute their identity digests with the SHA-256 in `native/sha256.h`, so neither links a TLS library and a host needs no OpenSSL runtime.
+The default target list is `all`. With `--fixtures`, the target list becomes `all fixtures`. The build stage of `docker/native/Dockerfile`:
+
+- starts from `oraclelinux:8`
+- installs `gcc-c++`, `make` and `libpq-devel`
+- copies `native/` to `/build`
+- runs `make clean` and then `make` over the requested targets
+
+A second stage copies the produced `.so` files to a scratch root. The script reads them from the temporary output directory.
+
+`native/Makefile` compiles with `-std=c++17 -O3 -ffp-contract=off -fPIC` and produces one shared object per target. The prerequisite target links `-lpq`, so its database loader resolves libpq symbols. The prerequisite and fixture targets compute their identity digests with the SHA-256 in `native/sha256.h`, so neither links a TLS library and a host needs no OpenSSL runtime.
 
 The script copies every produced file into the target directory under a temporary name before it replaces any installed library, and it then replaces each installed library on its own. A build that produces no output raises `FileNotFoundError` naming the missing file, and every installed library stays as it was. A failure while replacing one library leaves the libraries replaced before it in place, so `native/` can hold a mix of the installed and the produced libraries until the command runs again.
 
 ## The server image build
 
-The `site` and `admin` targets compile the three serving libraries in the `native-build` stage of `docker/server/Dockerfile`, from `native/` with `g++`, `make` and `libpq-dev`, and each target copies the produced objects into `/app/native/`. The `worker` target copies none of them. The stage runs `make clean` and `make all`, so it produces the three serving libraries and no fixture library. The shared Python runtime stage supplies `libpq5` and `libstdc++6` for them to load against, and no image needs a compiler at run time. [Server containers](/docs/operations/server-containers.md) states the three image targets and what each carries.
+The `site` and `admin` targets compile the three serving libraries. The build happens in the `native-build` stage of `docker/server/Dockerfile`, from `native/` with `g++`, `make` and `libpq-dev`. Each of those targets copies the produced objects into `/app/native/`. The `worker` target copies none of them.
+
+The stage runs `make clean` and `make all`, so it produces the three serving libraries and no fixture library. The shared Python runtime stage supplies `libpq5` and `libstdc++6` for the libraries to load against, and no image needs a compiler at run time. [Server containers](/docs/operations/server-containers.md) states the three image targets and what each carries.
 
 ## What the images provide
 

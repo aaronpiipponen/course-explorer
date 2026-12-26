@@ -2,8 +2,8 @@
  * The Sisu saved-page and capture readers and the shared Sisu page markup reader.
  *
  * The markup is parsed as data only and contributes names, codes, nesting, a completion marker and
- * the module version id of a status cell. The capture holds only that markup, so no lookup map is
- * read and no network request is made.
+ * the module version id. The capture holds only that markup, so no lookup map is read and no
+ * network request is made.
  */
 import { cancellationError } from "../../app/cachedRead";
 import type {
@@ -16,8 +16,11 @@ import type {
 /** The capture file type the Sisu script downloads. */
 export const SISU_CAPTURE_TYPE = "course-explorer/sisu/1";
 const INVALID_PLAN_FILE = "Invalid plan file";
-const MODULE_TAG = "plan-module";
+const PLAN_MODULE_TAG = "plan-module";
 const COURSE_BOX_TAG = "course-unit-box";
+const STRUCTURE_MODULE = '[data-cy="plan-structure-module"]';
+const STRUCTURE_COURSE = '[data-cy="plan-structure-course-unit"]';
+const CREDIT_SUFFIX = /\s*\((?:väh\.\s*)?\d+(?:[–-]\d+)?\s*op\)\s*$/u;
 
 /** The refusal message of a saved Sisu page that is not a fully expanded plan. */
 const SISU_PAGE_REFUSAL =
@@ -27,17 +30,17 @@ const SISU_PAGE_REFUSAL =
  * Return the elements one selector finds below this element but not inside a module nested in it.
  */
 function own(root: Element, selector: string): Element[] {
-  const owner = root.closest(MODULE_TAG);
+  const owner = root.closest(PLAN_MODULE_TAG);
   return [...root.querySelectorAll(selector)].filter(
-    (found) => found.closest(MODULE_TAG) === owner,
+    (found) => found.closest(PLAN_MODULE_TAG) === owner,
   );
 }
 
 /** Return the modules and course boxes that sit directly in this module, in document order. */
 function ownChildren(module: Element): Element[] {
   return [
-    ...module.querySelectorAll(`${MODULE_TAG}, ${COURSE_BOX_TAG}`),
-  ].filter((child) => child.parentElement?.closest(MODULE_TAG) === module);
+    ...module.querySelectorAll(`${PLAN_MODULE_TAG}, ${COURSE_BOX_TAG}`),
+  ].filter((child) => child.parentElement?.closest(PLAN_MODULE_TAG) === module);
 }
 
 function ownText(module: Element, selector: string): string | null {
@@ -49,6 +52,90 @@ function requiredText(module: Element, selector: string): string {
   const text = ownText(module, selector);
   if (text === null) throw new Error(INVALID_PLAN_FILE);
   return text;
+}
+
+/** Return the text without a trailing credit extent such as "(5 op)" or "(väh. 30 op)". */
+function withoutCredits(text: string | null): string {
+  return (text ?? "").replace(CREDIT_SUFFIX, "").trim();
+}
+
+/** Return the element below one structure module or course unit but not inside a nested module. */
+function structureOwnElement(root: Element, selector: string): Element | null {
+  const owner = root.matches(STRUCTURE_MODULE)
+    ? STRUCTURE_MODULE
+    : STRUCTURE_COURSE;
+  return (
+    [...root.querySelectorAll(selector)].find(
+      (found) => found.closest(owner) === root,
+    ) ?? null
+  );
+}
+
+function structureOwnText(root: Element, selector: string): string | null {
+  const text = structureOwnElement(root, selector)?.textContent?.trim();
+  return text ? text : null;
+}
+
+/** Return the elements that sit directly in this structure module, in document order. */
+function structureChildren(module: Element): Element[] {
+  return [
+    ...module.querySelectorAll(`${STRUCTURE_MODULE}, ${STRUCTURE_COURSE}`),
+  ].filter(
+    (child) => child.parentElement?.closest(STRUCTURE_MODULE) === module,
+  );
+}
+
+function parseStructureCourse(element: Element): ExtractedCourse {
+  const code = (
+    structureOwnText(element, ".study-content-header span span") ?? ""
+  )
+    .replace(/\s*\|\s*$/, "")
+    .trim();
+  if (!code) throw new Error(INVALID_PLAN_FILE);
+  const header = structureOwnElement(element, ".study-header");
+  const name = withoutCredits(header?.textContent ?? null);
+  if (!name) throw new Error(INVALID_PLAN_FILE);
+  return {
+    kind: "course",
+    code,
+    name,
+    // The attained class states that the course unit has an attainment. No grade value is read.
+    completed: header?.classList.contains("attained") ?? false,
+  };
+}
+
+function parseStructureModule(element: Element): ExtractedModule {
+  const toggle = structureOwnElement(element, '[data-cy="expandable-toggle"]');
+  const versionId = toggle?.id ?? "";
+  const name = withoutCredits(
+    structureOwnText(element, ".expandable__title__text"),
+  );
+  if (!name) throw new Error(INVALID_PLAN_FILE);
+  return {
+    kind: "module",
+    code: structureOwnText(element, ".expandable__title__sub-title p"),
+    name,
+    sourceVersionId: versionId.startsWith("mod:")
+      ? versionId.slice("mod:".length)
+      : null,
+    children: structureChildren(element).map((child) =>
+      child.matches(STRUCTURE_MODULE)
+        ? parseStructureModule(child)
+        : parseStructureCourse(child),
+    ),
+  };
+}
+
+/** Return the top-level modules of one Sisu page whose module markup carries
+ * `data-cy="plan-structure-module"`, in document order. */
+function structureTopModules(document: Document): Element[] {
+  return [...document.querySelectorAll(STRUCTURE_MODULE)].filter(
+    (module) => module.parentElement?.closest(STRUCTURE_MODULE) === null,
+  );
+}
+
+function parseStructureProgrammes(document: Document): ExtractedModule[] {
+  return structureTopModules(document).map(parseStructureModule);
 }
 
 function parseModule(element: Element): ExtractedModule {
@@ -64,7 +151,9 @@ function parseModule(element: Element): ExtractedModule {
 
 function parseChildren(module: Element): ExtractedItem[] {
   return ownChildren(module).map((child) =>
-    child.localName === MODULE_TAG ? parseModule(child) : parseCourse(child),
+    child.localName === PLAN_MODULE_TAG
+      ? parseModule(child)
+      : parseCourse(child),
   );
 }
 
@@ -85,8 +174,8 @@ function parseCourse(box: Element): ExtractedCourse {
 
 /** Return the top-level plan modules of one page, in document order. */
 function topModules(doc: Document): Element[] {
-  return [...doc.querySelectorAll(MODULE_TAG)].filter(
-    (module) => module.parentElement?.closest(MODULE_TAG) === null,
+  return [...doc.querySelectorAll(PLAN_MODULE_TAG)].filter(
+    (module) => module.parentElement?.closest(PLAN_MODULE_TAG) === null,
   );
 }
 
@@ -113,7 +202,7 @@ function parseProgrammes(doc: Document): ExtractedModule[] {
     }
     // The education is a container, so its degree rows become the top-level programmes.
     for (const degree of ownChildren(top).filter(
-      (child) => child.localName === MODULE_TAG,
+      (child) => child.localName === PLAN_MODULE_TAG,
     )) {
       if (own(degree, ".graduate").length === 0)
         throw new Error(INVALID_PLAN_FILE);
@@ -130,9 +219,10 @@ function parseProgrammes(doc: Document): ExtractedModule[] {
  * page holds no readable programme fails with `Invalid plan file`.
  */
 function parseSisuPlanMarkup(markup: string): ExtractedPlan {
-  const programmes = parseProgrammes(
-    new DOMParser().parseFromString(markup, "text/html"),
-  );
+  const parsed = new DOMParser().parseFromString(markup, "text/html");
+  const programmes = parsed.querySelector(STRUCTURE_MODULE)
+    ? parseStructureProgrammes(parsed)
+    : parseProgrammes(parsed);
   if (!programmes.length) throw new Error(INVALID_PLAN_FILE);
   return { programmes };
 }
@@ -150,14 +240,21 @@ export async function readSisuPage(
 ): Promise<ExtractedPlan> {
   const saved = new DOMParser().parseFromString(await file.text(), "text/html");
   if (signal.aborted) throw cancellationError(signal);
-  const top = topModules(saved);
-  if (
-    top.length === 0 ||
-    saved.querySelector(`${MODULE_TAG} .collapse[aria-expanded="false"]`) !==
-      null
-  )
+  const planTop = topModules(saved);
+  const structureTop = structureTopModules(saved);
+  if (planTop.length === 0 && structureTop.length === 0)
     throw new Error(SISU_PAGE_REFUSAL);
+  const collapsed =
+    structureTop.length > 0
+      ? saved.querySelector(
+          `${STRUCTURE_MODULE} [data-cy="expandable-toggle"][aria-expanded="false"]`,
+        )
+      : saved.querySelector(
+          `${PLAN_MODULE_TAG} .collapse[aria-expanded="false"]`,
+        );
+  if (collapsed !== null) throw new Error(SISU_PAGE_REFUSAL);
   try {
+    const top = structureTop.length > 0 ? structureTop : planTop;
     return parseSisuPlanMarkup(top.map((module) => module.outerHTML).join(""));
   } catch (caught) {
     if (caught instanceof Error && caught.message === INVALID_PLAN_FILE)

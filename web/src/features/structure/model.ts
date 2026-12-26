@@ -2,6 +2,7 @@
 import type {
   CourseSummary,
   DisplayLanguage,
+  ModuleSummary,
   StructureModule as ApiModule,
   StructureRule,
   StudyStructureReport,
@@ -53,6 +54,7 @@ export type StructureNode = {
   kind: "programme" | "module" | "choice" | "group" | "unplaced";
   transparent: boolean;
   module: ApiModule["module"] | null;
+  yearTag: ApiModule["year_tag"];
   rule: string;
   title: string | null;
   entries: StructureEntry[];
@@ -208,6 +210,7 @@ function moduleNode(
     kind: "module",
     transparent: false,
     module: module.module,
+    yearTag: module.year_tag,
     rule: target,
     title: null,
     entries,
@@ -259,6 +262,7 @@ function project(
         kind: "group",
         transparent: true,
         module: null,
+        yearTag: null,
         rule: label,
         title: null,
         entries,
@@ -496,6 +500,7 @@ function project(
       kind: "choice",
       transparent: false,
       module: null,
+      yearTag: null,
       rule: label,
       title: uiText(language, titleKey, { count: options.length }),
       entries: [],
@@ -562,6 +567,20 @@ function project(
   }
   throw new Error("Unsupported structure rule type");
 }
+/** Return every resolved course card of one structure report, keyed by canonical identity. */
+export function reportCourses(
+  report: StudyStructureReport,
+): Map<string, CourseSummary> {
+  const courses = new Map<string, CourseSummary>();
+  const walk = (rule: StructureRule) => {
+    if (rule.course) courses.set(rule.course.group_id, rule.course);
+    if (rule.module) walk(rule.module.rule);
+    for (const child of rule.children) walk(child);
+  };
+  walk(report.root.rule);
+  return courses;
+}
+
 /** Build the browser node tree of one official structure report. */
 export function buildStructure(
   report: StudyStructureReport,
@@ -592,6 +611,7 @@ function unplacedNode(language: DisplayLanguage): StructureNode {
     kind: "unplaced",
     transparent: false,
     module: null,
+    yearTag: null,
     rule: uiText(language, "any studies"),
     title: uiText(language, "Unplaced studies"),
     entries: [],
@@ -632,6 +652,7 @@ export function buildProgrammeForest(
     kind: "group",
     transparent: true,
     module: null,
+    yearTag: null,
     rule: "",
     title: null,
     entries,
@@ -896,4 +917,57 @@ export function indexResolved(root: ResolvedNode): {
   };
   walk(root);
   return { byKey, courseAt, moduleAt };
+}
+
+/** Where one module group sits in the structure: a programme, a module's node or Unplaced studies. */
+export type ModulePlace =
+  | { kind: "absent" }
+  | { kind: "programme" }
+  | { kind: "unplaced" }
+  | { kind: "held"; holder: ModuleSummary };
+
+const placeIndexes = new WeakMap<ResolvedNode, Map<string, ModulePlace>>();
+
+/** Index the place of every module a resolved forest renders, once per forest. */
+function placeIndex(root: ResolvedNode): Map<string, ModulePlace> {
+  let index = placeIndexes.get(root);
+  if (index) return index;
+  const built = new Map<string, ModulePlace>();
+  const walk = (
+    node: ResolvedNode,
+    holder: ModuleSummary | "unplaced" | null,
+  ) => {
+    if (node.node.module)
+      built.set(
+        node.node.module.group_id,
+        holder === "unplaced"
+          ? { kind: "unplaced" }
+          : holder
+            ? { kind: "held", holder }
+            : { kind: "absent" },
+      );
+    const next =
+      node.node.kind === "unplaced" ? "unplaced" : (node.node.module ?? holder);
+    for (const child of node.children) walk(child, next);
+  };
+  walk(root, null);
+  index = built;
+  placeIndexes.set(root, index);
+  return index;
+}
+
+/**
+ * Return the place of one module group in a resolved forest.
+ *
+ * A group in `programmeGroupIds` is a programme. Any other rendered module takes the place of its
+ * nearest ancestor that is a module node or the Unplaced studies node. The forest is indexed once,
+ * so repeated lookups against the same forest do not walk it again.
+ */
+export function modulePlace(
+  root: ResolvedNode,
+  programmeGroupIds: readonly string[],
+  groupId: string,
+): ModulePlace {
+  if (programmeGroupIds.includes(groupId)) return { kind: "programme" };
+  return placeIndex(root).get(groupId) ?? { kind: "absent" };
 }

@@ -69,7 +69,7 @@ function fullScreen(element: HTMLElement): boolean {
   );
 }
 
-/** One notice row that steps from one message to the next. */
+/** One notice row that steps from one message to the next and releases its clip when it rests. */
 function NoticeRow({
   notice,
   language,
@@ -89,6 +89,8 @@ function NoticeRow({
   const toast = useRef<HTMLDivElement>(null);
   const words = useMotionValue(1);
   const run = useRef(0);
+  const isPresent = useIsPresent();
+  const [settled, setSettled] = useState(reducedMotion);
 
   useLayoutEffect(() => {
     if (displayed === text) return;
@@ -137,6 +139,7 @@ function NoticeRow({
   return (
     <motion.div
       className="toast-motion"
+      data-settled={isPresent && settled ? "true" : "false"}
       initial={reducedMotion ? false : { opacity: 0, y: 8, height: 0 }}
       animate={{ opacity: 1, y: 0, height: "auto" }}
       exit={{ opacity: 0, y: 8, height: 0 }}
@@ -144,6 +147,7 @@ function NoticeRow({
         duration: reducedMotion ? 0 : 0.25,
         ease: [0.22, 0.8, 0.2, 1],
       }}
+      onAnimationComplete={() => setSettled(true)}
     >
       <div className="toast" role="status" ref={toast}>
         <div className="toast-text">
@@ -179,7 +183,10 @@ function NoticeRow({
   );
 }
 
-/** Render one tab's notices with their enter and leave motion and their overlay placement. */
+/**
+ * Render one tab's newest-first notices with their enter and leave motion and their overlay
+ * placement.
+ */
 export function NoticeStack({
   tab,
   direction,
@@ -366,7 +373,7 @@ export function NoticeStack({
         }}
       >
         <AnimatePresence>
-          {notices.map((notice) => (
+          {[...notices].reverse().map((notice) => (
             <NoticeRow
               key={notice.id}
               notice={notice}

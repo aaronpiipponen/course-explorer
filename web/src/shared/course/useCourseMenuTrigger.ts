@@ -17,7 +17,7 @@ export function useCourseMenuTrigger(options: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   phone: boolean;
-  /** The element the shared reveal centres, or null when this open needs no reveal. */
+  /** The element the shared reveal centers, or null when this open needs no reveal. */
   getRevealTarget: (trigger: HTMLButtonElement) => HTMLElement | null;
   /** The scroll container the reveal uses instead of the nearest scrollable ancestor. */
   getRevealContainer?: (trigger: HTMLButtonElement) => HTMLElement | null;

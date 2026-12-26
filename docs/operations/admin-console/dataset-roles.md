@@ -23,11 +23,13 @@ When a successful inventory read reports no Working pointer, the Working card is
 
 ## Bootstrap
 
-A deployment with no Selected pointer serves its configured database directly. The panel states that no dataset is enrolled and names the configured database the site serves directly. The retained inventory reads **No dataset is retained.**, and the available actions are enrollment and the configured-database migration. The inventory shows no copy or delete control on any row, including a card that holds an initial receipt while the Selected pointer is absent.
+A deployment with no Selected pointer serves its configured database directly. The panel states that no dataset is enrolled and names the configured database the site serves directly. The retained inventory reads **No dataset is retained.** only when the inventory holds no card. When it holds a card, the card shows its fact rows without copy or delete controls, including a card that holds an initial receipt while the Selected pointer is absent. The available actions are enrollment and the configured-database migration.
 
 ## The retained inventory
 
-A thin rule separates the two role cards from the **Retained datasets** list. That list holds the two role datasets and, besides them, one card per dataset that holds a dump, an artifact namespace or a present database. A receipt alone does not list a dataset that holds none of them. The dataset identity, the database, the dump and the artifacts are its fact rows, and the card holds its controls with its role pills immediately after them, in the slot the delete control would use.
+A thin rule separates the two role cards from the **Retained datasets** list. That list holds the two role datasets and, besides them, one card per dataset that holds a dump, an artifact namespace or a present database. A receipt alone does not list a dataset that holds none of them.
+
+The dataset identity, the database, the dump and the artifacts are its fact rows. The card holds its controls with its role pills immediately after them, in the slot the delete control would use.
 
 **Copy to Working** and **Copy to Selected** appear on each row whose database is present while the inventory reports enrolled. The Selected card offers no deletion control. A bootstrap inventory shows no card control.
 
@@ -37,13 +39,13 @@ A busy stage disables **Copy to Working**, the Working dataset's **Delete** and 
 
 **Copy to Working** asks for confirmation first, and the dialog names the source dataset, its database and that serving is untouched.
 
-**Confirm** creates one verified copy, assigns it to Working and reloads the inventory and the Dashboard read. The copy receives its own identity and database, and no serving artifact is built. Every stage must be idle, and an action that finds one busy is refused with its own guidance. A cancelled dialog posts nothing.
+**Confirm** creates one verified copy, assigns it to Working and reloads the inventory and the Dashboard read. The copy receives its own identity and database, and no serving artifact is built. Every stage must be idle, and an action that finds one busy is refused with its own guidance. A canceled dialog posts nothing.
 
 ## Copy to Selected
 
 **Copy to Selected** asks for confirmation first, and the dialog names the source dataset, its database and that the site container is re-created and is briefly unavailable.
 
-**Confirm** sends the confirmed promotion, and the panel lists its five steps in order: **Copy dataset**, **Build serving artifacts**, **Switch Selected**, **Re-create the site container** and **Check serving**. Each reported step is marked as current with an indeterminate marker and every earlier step as done. When the re-create or the check fails, the list adds **Restore previous selection** as the current step. [Datasets](/docs/operations/datasets.md#promotion-to-selected) states the promotion, its rollback and the resources it retains.
+**Confirm** sends the confirmed promotion. The panel lists its five steps in order: **Copy dataset**, **Build serving artifacts**, **Switch Selected**, **Re-create the site container** and **Check serving**. Each reported step is marked as current with an indeterminate marker and every earlier step as done. When the re-create or the check fails, the list adds **Restore previous selection** as the current step. [Datasets](/docs/operations/datasets.md#promotion-to-selected) states the promotion, its rollback and the resources it retains.
 
 A successful terminal result is the only completion. It clears the step list and reloads the inventory and the Dashboard read. A refused, failed or interrupted request shows its owning guidance line, reloads both reads to reveal the actual selection, and never sends the promotion again. The promotion continues on the server when the browser leaves.
 
@@ -61,7 +63,7 @@ The Selected dataset offers no deletion. A non-Selected row offers **Delete**, a
 
 **Confirm** drops that dataset's database, removes its retained dump and its derived artifact namespace, clears the Working pointer when the target was Working, and reloads the inventory. The receipt is retained. The owner resolves both roles and the chain again when the action runs, so a role that changed since the read is decided there.
 
-A cancelled dialog posts nothing, and a failed deletion retains the row and shows its owning guidance line in the panel.
+A canceled dialog posts nothing, and a failed deletion retains the row and shows its owning guidance line in the panel.
 
 ## Enrollment
 

@@ -8,11 +8,7 @@ import {
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { PaneSlideContext } from "../../app/paneSlide";
-import type {
-  CatalogueModule,
-  CourseSummary,
-  ModuleSummary,
-} from "../../api/types";
+import type { CatalogueModule, CourseSummary } from "../../api/types";
 import type { DisplayLanguage } from "../../state/types";
 import { useProfileSelector } from "../../state/useProfileSelector";
 import {
@@ -34,6 +30,7 @@ import { DrawerSearch } from "./DrawerSearch";
 import { DrawerOptionRow } from "./DrawerOptionRow";
 import { CompletedCourseDeselectDialog } from "./CompletedCourseDeselectDialog";
 import { ModuleRemoveDialog } from "./ModuleRemoveDialog";
+import { useModuleRemoval } from "./useModuleRemoval";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import {
   CourseMoveConfirmDialog,
@@ -50,7 +47,6 @@ import { PHONE_SHELL_QUERY } from "../../shared/viewport";
 type DrawerTarget = { resolved: ResolvedNode; programmeId: string | null };
 
 type Editor = {
-  choose(node: StructureNode, optionKey: string): void;
   addCourse(course: CourseSummary, node: StructureNode): void;
   addModule(module: CatalogueModule, node: StructureNode): void;
   selectRuleCourse(course: CourseSummary, item: StructureRuleItem): void;
@@ -66,7 +62,7 @@ type Editor = {
   deselectRuleModule(
     module: import("../../api/types").ModuleSummary,
     removedCourseIds?: readonly string[],
-  ): void;
+  ): boolean;
   courseHome(
     courseId: string,
     targetKey: string,
@@ -108,6 +104,10 @@ export function StructureDrawer({
   const still = reducedMotion || paneSliding;
   // The pending move formatters run from a stored callback. Read the current editor at
   // evaluation time so a language switch or reprojection is not answered from the click-time one.
+  const completedCourseIds = useProfileSelector(
+    (state) => state.completedCourseIds,
+  ).value;
+  const moduleRemoval = useModuleRemoval(editor, index, completedCourseIds);
   const editorRef = useRef(editor);
   editorRef.current = editor;
   const [searchOpen, setSearchOpen] = useState(false);
@@ -117,12 +117,6 @@ export function StructureDrawer({
     unplaced: boolean;
   } | null>(null);
   const completedDeselectOpener = useRef<HTMLElement | null>(null);
-  const [pendingModuleRemove, setPendingModuleRemove] = useState<{
-    module: ModuleSummary;
-    /** Whether the module holds changes to its official content. */
-    hasEdits: boolean;
-  } | null>(null);
-  const moduleRemoveOpener = useRef<HTMLElement | null>(null);
   const [pendingModuleReset, setPendingModuleReset] = useState<{
     node: StructureNode;
     /** The courses and modules that reset returns to the scope from other nodes. */
@@ -152,7 +146,7 @@ export function StructureDrawer({
   useEffect(() => {
     if (!target) {
       setPendingCompletedCourse(null);
-      setPendingModuleRemove(null);
+      moduleRemoval.cancel();
       setPendingModuleReset(null);
       setPendingMove(null);
       resetPull.answer(false);
@@ -161,9 +155,6 @@ export function StructureDrawer({
   const { language, t } = useWording();
   const phoneSheet = useMediaQuery(PHONE_SHELL_QUERY);
   const sheetRef = useRef<HTMLElement>(null);
-  const completedCourseIds = useProfileSelector(
-    (state) => state.completedCourseIds,
-  ).value;
   const completed = new Set(completedCourseIds);
   const courseOrder = useProfileSelector(
     (state) => state.structure.courseOrder,
@@ -274,34 +265,6 @@ export function StructureDrawer({
         ? document.activeElement
         : null;
     setPendingMove({ name, place, run: move });
-  };
-  /** The identities of the courses one module renders, for its removal outcome. */
-  const moduleCourseIds = (module: ModuleSummary) =>
-    (index.moduleAt.get(module.group_id)?.subtree ?? []).map(
-      (course) => course.group_id,
-    );
-  const completedInside = (module: ModuleSummary) =>
-    moduleCourseIds(module).filter((id) => completed.has(id));
-  /**
-   * Remove one module. A module whose current contents differ from the contents its own place
-   * draws for it with its own official defaults, or that holds completed courses, asks first, so
-   * the choice that also removes completions is one click. A module whose placement gives it its
-   * own official contents, a pulled course included, and that holds no completed course goes at
-   * once.
-   */
-  const removeModule = (module: ModuleSummary) => {
-    // Both callers resolve the module from the displayed structure, so its node is present.
-    const held = index.moduleAt.get(module.group_id)!;
-    const hasEdits = editor.hasNodeEdits(held.node);
-    if (!hasEdits && completedInside(module).length === 0) {
-      editor.deselectRuleModule(module);
-      return;
-    }
-    moduleRemoveOpener.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    setPendingModuleRemove({ module, hasEdits });
   };
   /**
    * Reset the node whose drawer footer was activated.
@@ -471,7 +434,7 @@ export function StructureDrawer({
                             );
                           }
                         } else if (entry.kind === "node" && entry.node.module) {
-                          if (selected) removeModule(entry.node.module);
+                          if (selected) moduleRemoval.remove(entry.node.module);
                           else if (node) {
                             const module = entry.node.module;
                             void editor.selectRuleModule(module, {
@@ -583,7 +546,8 @@ export function StructureDrawer({
                         selected
                         language={language}
                         onChoose={() =>
-                          child.node.module && removeModule(child.node.module)
+                          child.node.module &&
+                          moduleRemoval.remove(child.node.module)
                         }
                       />
                     </motion.div>
@@ -735,45 +699,7 @@ export function StructureDrawer({
         }}
         returnFocus={() => moveOpener.current?.focus({ preventScroll: true })}
       />
-      <ModuleRemoveDialog
-        open={pendingModuleRemove !== null}
-        operation="remove"
-        holderKind={
-          pendingModuleRemove
-            ? nodeWordingKind({
-                kind: "module",
-                module: pendingModuleRemove.module,
-              })
-            : "module"
-        }
-        name={
-          pendingModuleRemove
-            ? moduleName(pendingModuleRemove.module, language)
-            : ""
-        }
-        hasEdits={pendingModuleRemove?.hasEdits ?? false}
-        hasCompletedCourses={
-          pendingModuleRemove !== null &&
-          completedInside(pendingModuleRemove.module).length > 0
-        }
-        onCancel={() => setPendingModuleRemove(null)}
-        onKeep={() => {
-          if (pendingModuleRemove)
-            editor.deselectRuleModule(pendingModuleRemove.module);
-          setPendingModuleRemove(null);
-        }}
-        onRemove={() => {
-          if (pendingModuleRemove)
-            editor.deselectRuleModule(
-              pendingModuleRemove.module,
-              completedInside(pendingModuleRemove.module),
-            );
-          setPendingModuleRemove(null);
-        }}
-        returnFocus={() =>
-          moduleRemoveOpener.current?.focus({ preventScroll: true })
-        }
-      />
+      {moduleRemoval.dialog}
       <ModuleRemoveDialog
         open={pendingModuleReset !== null}
         operation="reset"

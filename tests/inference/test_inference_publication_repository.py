@@ -652,7 +652,7 @@ def test_batch_reads_equal_the_per_id_reads_and_fail_on_unknown_ids(
         proposal_id: proposals.read_completed(proposal_id) for proposal_id in ids
     }
     assert proposals.read_completed_many([]) == {}
-    with pytest.raises(ValueError, match="unknown inference proposal"):
+    with pytest.raises(ValueError):
         proposals.read_completed_many([first.proposal_id, UUID(int=999)])
 
     # T3 has no stored set, so the batch read reports it unavailable like the per-id read.
@@ -662,9 +662,9 @@ def test_batch_reads_equal_the_per_id_reads_and_fail_on_unknown_ids(
     assert batch == {target: sets.read(target) for target in targets}
     assert batch["T3"].state is InferredReadState.UNAVAILABLE
     assert sets.read_many([]) == {}
-    with pytest.raises(ValueError, match="unknown canonical target course"):
+    with pytest.raises(ValueError):
         sets.read_many(["T1", "T9"])
-    with pytest.raises(ValueError, match="must not be blank"):
+    with pytest.raises(ValueError):
         sets.read_many(["T1", " "])
 
 

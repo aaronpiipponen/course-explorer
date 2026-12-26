@@ -210,7 +210,7 @@ def capture_curriculum(
 
     ``None`` means the controller paused or stopped at a durable boundary: the manifest holds
     whatever running/failed state it reached after the last committed checkpoint and is never
-    relabelled as a source failure. The one exception is the completed-manifest checkpoint
+    relabeled as a source failure. The one exception is the completed-manifest checkpoint
     published after ``mark_completed()`` and matching provenance: rejecting that checkpoint
     returns ``None`` with completed manifest bytes plus matching provenance committed, so the
     next ordinary start continues into normalization instead of losing the final identity. Real

@@ -4,10 +4,10 @@ This module owns the read-only structure service: it selects exactly one officia
 canonical module or programme for the configured academic year and projects that version's typed
 rule tree into visible module/programme containers, shared `CourseSummary` course cards, and the
 seven official rule kinds preserved as-is. A caller-supplied per-group version selection is
-authoritative for the groups it names and must belong to that group's eligible set. It is a separate
+authoritative for the groups it names and must name a stored version of that group. It is a separate
 projection from the prerequisite graph compiler's native calculation structure. A nested reference
 that cannot be resolved is visible as an explicitly typed unresolved node.
-A requested root that is unknown, has no unique current version or has no stored rule fails loudly
+A requested root that is unknown, has no unique policy version or has no stored rule fails loudly
 unless the batch read is asked to collect it as unavailable. An ambiguous root without an explicit
 selection is reported separately as version-selection-required.
 """
@@ -28,10 +28,14 @@ from course_explorer.curriculum import (
     CourseSummary,
     CurriculumStructureRead,
     ModuleSummary,
-    module_version_candidates,
+    module_projection_year,
+    module_version_selection,
+    module_version_year_tag,
+    module_version_years,
 )
 from course_explorer.enums import ModuleRuleType
 from course_explorer.instance import UniversityMetadata, official_display_names
+from course_explorer.study_structure.members import module_member_group_ids
 
 StudyStructureUnresolved = Literal[
     "course_not_represented",
@@ -60,13 +64,18 @@ class StudyStructureRule(CatalogueModuleRule):
 
 
 class StudyStructureModule(BaseModel):
-    """One selected official module/programme version and its projected rule tree."""
+    """One selected official module/programme version and its projected rule tree.
+
+    ``year_tag`` is the academic year of a version that does not hold the current academic year,
+    from ``module_version_year_tag``. It is None when the version holds the current academic year.
+    """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     module: ModuleSummary
     target_credits_min: Decimal | None = None
     target_credits_max: Decimal | None = None
+    year_tag: int | None = None
     rule: StudyStructureRule
 
 
@@ -75,21 +84,27 @@ StudyStructureModule.model_rebuild()
 
 
 class StudyStructureRootUnavailable(ValueError):
-    """One requested root has no unique current official version with a stored rule."""
+    """One requested root has no unique official version from the policy with a stored rule."""
 
 
 class StudyStructureVersionSelectionRequired(StudyStructureRootUnavailable):
-    """One requested root has several eligible official versions and no explicit selection."""
+    """One requested root has several official versions the policy returns and no explicit
+    selection."""
 
 
 class StudyStructureBatch(BaseModel):
-    """One read of several canonical roots, the roots it could not project and the ones needing a choice."""
+    """One read of several canonical roots, the roots it could not project and the ones needing a choice.
+
+    ``member_group_ids`` holds every projected root's sorted distinct member course identities, keyed
+    by the root's canonical group identity.
+    """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     roots: tuple[StudyStructureModule, ...]
     unavailable_root_group_ids: tuple[str, ...]
     version_selection_required: tuple[str, ...] = ()
+    member_group_ids: dict[str, tuple[str, ...]] = {}
 
 
 class FragmentBatchReader(Protocol):
@@ -114,10 +129,16 @@ class StudyStructureService:
         curriculum: CurriculumStructureRead,
         *,
         academic_year_start: int,
+        current_academic_year_start: int | None = None,
         university: UniversityMetadata | None = None,
     ) -> None:
         self._curriculum = curriculum
         self._academic_year_start = academic_year_start
+        self._current_academic_year_start = (
+            academic_year_start
+            if current_academic_year_start is None
+            else current_academic_year_start
+        )
         self._university = load_instance_settings().university if university is None else university
 
     def read_many(
@@ -131,7 +152,7 @@ class StudyStructureService:
         """Return every requested root in caller order over one shared module and summary read.
 
         Duplicate roots are read once and reported once. Only a root that is unknown, has no unique
-        current version or has no stored rule is collected in ``unavailable_root_group_ids`` when
+        policy version or has no stored rule is collected in ``unavailable_root_group_ids`` when
         ``allow_unavailable`` is true. An ambiguous root without an explicit selection is reported
         in ``version_selection_required`` regardless of that flag. Every other failure propagates.
         An empty request reads no repository data.
@@ -173,6 +194,9 @@ class StudyStructureService:
             roots=tuple(roots),
             unavailable_root_group_ids=tuple(unavailable),
             version_selection_required=tuple(selection_required),
+            member_group_ids={
+                root.module.group_id: module_member_group_ids(root) for root in roots
+            },
         )
 
     def _prefetch_modules(
@@ -186,42 +210,55 @@ class StudyStructureService:
     ]:
         """Read every reachable module and every direct course summary in batched reads.
 
-        The walk follows module-rule references and module-version candidates to a fixed point, so
-        each reachable module is read once. An explicit selection outside a module's eligible set is
-        left for projection to refuse through the same version selection. Summaries are read in
-        batches of 1000. A missing module stays present in the map as ``None``.
+        The walk follows the selected versions' rule trees, including their module-rule references,
+        to a fixed point, so each reachable module is read once. An explicit selection that names no
+        stored version is left for projection to refuse through the same version selection.
+        Summaries are read in batches of 1000. A missing module stays present in the map as ``None``.
         """
         modules: dict[str, CatalogueModule] = {}
         module_map: dict[str, CatalogueModule | None] = {}
         course_refs: set[str] = set()
-        pending: set[str] = set(roots) | set(module_versions)
+        pending: set[tuple[str, int]] = {
+            (group_id, self._academic_year_start) for group_id in (*roots, *module_versions)
+        }
         loaded: set[str] = set()
+        visited: set[tuple[str, int]] = set()
         while True:
-            batch = tuple(sorted(pending - loaded))
-            if not batch:
+            batch_pairs = tuple(sorted(pending - visited))
+            if not batch_pairs:
                 break
-            loaded.update(batch)
-            for module in self._curriculum.get_modules(batch):
-                modules[module.group_id] = module
-                module_map[module.group_id] = module
-            for group_id in batch:
+            visited.update(batch_pairs)
+            batch = tuple(sorted({group_id for group_id, _year in batch_pairs} - loaded))
+            if batch:
+                loaded.update(batch)
+                for module in self._curriculum.get_modules(batch):
+                    modules[module.group_id] = module
+                    module_map[module.group_id] = module
+                for group_id in batch:
+                    if group_id not in modules:
+                        module_map.setdefault(group_id, None)
+            for group_id, year in batch_pairs:
                 module = modules.get(group_id)
                 if module is None:
-                    module_map.setdefault(group_id, None)
                     continue
                 try:
-                    version, _reason = self._select_version(module, module_versions)
+                    version, _reason = self._select_version(module, module_versions, year)
                 except ValueError:
                     continue
                 if version is None or version.rule is None:
                     continue
+                child_year = (
+                    self._root_projection_year(module, version, module_versions)
+                    if group_id in module_versions
+                    else year
+                )
                 for child in self._iter_rule_nodes(version.rule):
                     if child.node_type is ModuleRuleType.COURSE_UNIT_RULE:
                         if child.referenced_group_id is not None:
                             course_refs.add(child.referenced_group_id)
                     elif child.node_type is ModuleRuleType.MODULE_RULE:
                         if child.referenced_group_id is not None:
-                            pending.add(child.referenced_group_id)
+                            pending.add((child.referenced_group_id, child_year))
         course_summaries: dict[str, CourseSummary] = {}
         ordered = sorted(course_refs)
         for start in range(0, len(ordered), 1000):
@@ -253,15 +290,15 @@ class StudyStructureService:
             raise StudyStructureRootUnavailable(
                 f"unknown module {root_group_id!r} for academic year {self._academic_year_start}"
             )
-        version, reason = self._select_version(module, module_versions)
+        version, reason = self._select_version(module, module_versions, self._academic_year_start)
         if version is None:
             if reason == "ambiguous_version":
                 raise StudyStructureVersionSelectionRequired(
-                    f"module {root_group_id!r} has several current versions for academic year "
+                    f"module {root_group_id!r} has several policy versions for academic year "
                     f"{self._academic_year_start} and no explicit selection"
                 )
             raise StudyStructureRootUnavailable(
-                f"module {root_group_id!r} has no unique current version for academic year "
+                f"module {root_group_id!r} has no unique policy version for academic year "
                 f"{self._academic_year_start}: {reason}"
             )
         if version.rule is None:
@@ -275,24 +312,72 @@ class StudyStructureService:
             course_summaries=course_summaries,
             module_map=module_map,
             module_versions=module_versions,
+            academic_year_start=self._root_projection_year(module, version, module_versions),
         )
 
-    def _select_version(
-        self, module: CatalogueModule, module_versions: Mapping[str, str]
-    ) -> tuple[CatalogueModuleVersion | None, StudyStructureUnresolved | None]:
-        """Select the explicit or sole usable version through the shared candidate policy."""
-        candidates = module_version_candidates(
-            module.versions, academic_year_start=self._academic_year_start
+    def _root_projection_year(
+        self,
+        module: CatalogueModule,
+        version: CatalogueModuleVersion,
+        module_versions: Mapping[str, str],
+    ) -> int:
+        """Return the year nested children resolve at for one explicitly selected module version.
+
+        An unselected module uses the service's own academic year. A selected version resolves at
+        the newest year it holds at or before the service's year, otherwise at its earliest held
+        year, and at the service's year when it holds no year.
+        """
+        if module.group_id not in module_versions:
+            return self._academic_year_start
+        universe = sorted(
+            {
+                *(
+                    period.academic_year_start
+                    for candidate in module.versions
+                    for period in candidate.curriculum_periods
+                ),
+                *(
+                    candidate.validity_start.year
+                    for candidate in module.versions
+                    if candidate.validity_start is not None
+                ),
+                *(
+                    candidate.validity_end.year
+                    for candidate in module.versions
+                    if candidate.validity_end is not None
+                ),
+                self._academic_year_start,
+            }
         )
+        years = module_version_years(module.versions, academic_years=universe)[
+            version.source_version_id
+        ]
+        if not years:
+            return self._academic_year_start
+        return module_projection_year(years, academic_year_start=self._academic_year_start)
+
+    def _select_version(
+        self,
+        module: CatalogueModule,
+        module_versions: Mapping[str, str],
+        academic_year_start: int,
+    ) -> tuple[CatalogueModuleVersion | None, StudyStructureUnresolved | None]:
+        """Select the explicitly picked stored version or the one version the policy returns.
+
+        An explicit selection accepts any stored version of the group and raises ``ValueError``
+        when the group stores no version with that identity. With no selection the shared module
+        version policy decides at ``academic_year_start``, and several policy versions need a
+        choice.
+        """
         selected = module_versions.get(module.group_id)
         if selected is not None:
-            for candidate in candidates:
-                if candidate.source_version_id == selected:
-                    return candidate, None
-            raise ValueError(
-                f"module {module.group_id!r} version {selected!r} is not eligible for academic year "
-                f"{self._academic_year_start}"
-            )
+            for version in module.versions:
+                if version.source_version_id == selected:
+                    return version, None
+            raise ValueError(f"module {module.group_id!r} has no stored version {selected!r}")
+        candidates = module_version_selection(
+            module.versions, academic_year_start=academic_year_start
+        )
         if not candidates:
             return None, "no_current_version"
         if len(candidates) > 1:
@@ -308,6 +393,7 @@ class StudyStructureService:
         course_summaries: dict[str, CourseSummary],
         module_map: dict[str, CatalogueModule | None],
         module_versions: Mapping[str, str],
+        academic_year_start: int,
     ) -> StudyStructureModule:
         """Project one selected module's rule tree over the prefetched course cards."""
         displayed = official_display_names(
@@ -321,15 +407,21 @@ class StudyStructureService:
                 code=version.code,
                 name_fi=displayed["fi"],
                 name_en=displayed["en"],
+                credits_min=version.target_credits_min,
+                credits_max=version.target_credits_max,
             ),
             target_credits_min=version.target_credits_min,
             target_credits_max=version.target_credits_max,
+            year_tag=module_version_year_tag(
+                version, academic_year_start=self._current_academic_year_start
+            ),
             rule=self._project_rule(
                 version.rule,
                 ancestor_group_ids=ancestor_group_ids,
                 course_summaries=course_summaries,
                 module_map=module_map,
                 module_versions=module_versions,
+                academic_year_start=academic_year_start,
             ),
         )
 
@@ -341,6 +433,7 @@ class StudyStructureService:
         course_summaries: dict[str, CourseSummary],
         module_map: dict[str, CatalogueModule | None],
         module_versions: Mapping[str, str],
+        academic_year_start: int,
     ) -> StudyStructureRule:
         """Copy one official rule node and resolve only its direct course/module reference."""
         inherited = rule.model_dump(exclude={"children", "description"})
@@ -362,6 +455,7 @@ class StudyStructureService:
                 course_summaries=course_summaries,
                 module_map=module_map,
                 module_versions=module_versions,
+                academic_year_start=academic_year_start,
             )
             return StudyStructureRule(**inherited, module=nested, unresolved=reason)
         return StudyStructureRule(
@@ -373,6 +467,7 @@ class StudyStructureService:
                     course_summaries=course_summaries,
                     module_map=module_map,
                     module_versions=module_versions,
+                    academic_year_start=academic_year_start,
                 )
                 for child in rule.children
             ),
@@ -386,6 +481,7 @@ class StudyStructureService:
         course_summaries: dict[str, CourseSummary],
         module_map: dict[str, CatalogueModule | None],
         module_versions: Mapping[str, str],
+        academic_year_start: int,
     ) -> tuple[StudyStructureModule | None, StudyStructureUnresolved | None]:
         """Project the referenced module once, or classify why it is unresolved."""
         referenced = rule.referenced_group_id
@@ -396,11 +492,16 @@ class StudyStructureService:
         module = module_map.get(referenced)
         if module is None:
             return None, "module_not_found"
-        version, reason = self._select_version(module, module_versions)
+        version, reason = self._select_version(module, module_versions, academic_year_start)
         if version is None:
             return None, reason
         if version.rule is None:
             return None, "missing_rule"
+        child_year = (
+            self._root_projection_year(module, version, module_versions)
+            if module.group_id in module_versions
+            else academic_year_start
+        )
         nested = self._project_module(
             module,
             version,
@@ -408,5 +509,6 @@ class StudyStructureService:
             course_summaries=course_summaries,
             module_map=module_map,
             module_versions=module_versions,
+            academic_year_start=child_year,
         )
         return nested, None

@@ -16,9 +16,11 @@ Every read works on the representative version of a course, so the teaching text
 
 Official text always wins. When the version holds a non-blank official value for a cell, that value is the effective text of the cell, and no stored translation is read for it.
 
-A translation is stored apart from the official text, one row per course version, field, and target language. Each row records the source language it was made from and the hash of the exact official source text. The university map's translation priority map is the sole accepted-pair list. A translation is effective only when its target language is mapped, its source language is listed for that target, and the official text of the same field in its recorded source language hashes to the recorded value. A stored row outside the accepted pairs is kept but is not effective text.
+A translation is stored apart from the official text. One row holds one course version, field, and target language. Each row records the source language it was made from and the hash of the exact official source text.
 
-A [Stale translation](/docs/reference/glossary.md#courses-and-the-catalogue) is a stored translation whose recorded source value differs from the current official text of the same field in its recorded source language. That field holds a different value, or it holds no official text. A stale translation yields no effective text, it is reported, and it is never used. The read leaves the stored row in place, and the report lists it.
+The university map's translation priority map is the sole accepted-pair list. A translation is effective only when three conditions hold: its target language is mapped, its source language is listed for that target, and the official text of the same field in its recorded source language hashes to the recorded value. A stored row outside the accepted pairs is kept but is not effective text.
+
+A [Stale translation](/docs/reference/glossary.md#courses-and-the-catalogue) is a stored translation whose recorded source value differs from the current official text of the same field in its recorded source language. The field then holds a different value, or it holds no official text. A stale translation yields no effective text, is reported, and is never used. The read leaves the stored row in place, and the report lists it.
 
 The [Effective text](/docs/reference/glossary.md#courses-and-the-catalogue) of a cell is the official text when the version holds one, otherwise a translation that is not stale, otherwise nothing. Official and translated text are never merged into one field, and a translated value is never presented as official.
 
@@ -41,15 +43,21 @@ A resolved cell reports its text, its origin, the hash of the text it holds, and
 
 The embedding stage reads the effective text of every represented course, cell by cell, and turns it into overlapping chunks and vectors. [Embeddings](/docs/backend/text-and-vectors/embeddings.md) describes that stage. Semantic search and comparison measure those vectors, so they read effective text through them, and [Inference](/docs/backend/inference/inference.md) reads the effective text itself when it builds its packets.
 
-Because official text always wins in the resolution, a read of a course never presents a translated value as official, and a cell with no effective text contributes no text at all. A summary's displayed names are a separate projection: they take the first nonblank exact official value in the university map's fallback order. That projection never writes into a missing effective cell, so an exact English read is empty when the version has no English official text or usable translation even though the English summary displays another official language.
+Because official text always wins in the resolution, a read of a course never presents a translated value as official. A cell with no effective text contributes no text at all.
+
+A summary's displayed names are a separate projection. They take the first nonblank exact official value in the university map's fallback order. That projection never writes into a missing effective cell. So an exact English read is empty when the version has no English official text or usable translation, even though the English summary displays another official language.
 
 ## The coverage report
 
-A coverage report is a read-only report over the dataset role it names. For each teaching field and configured official language it counts how many represented courses hold official text, a translation, a stale translation, or nothing, and it lists the stale rows in a fixed order with their stored and current source hashes. It also counts canonical courses, represented courses, and courses with no representative. A represented course with an effective name and no effective content or learning outcomes in any configured language is a Name-only course, and a represented course with no effective name, content, or learning outcomes in any configured language is an Unembeddable course.
+A coverage report is a read-only report over the dataset role it names. For each teaching field and configured official language, it counts how many represented courses hold official text, a translation, a stale translation, or nothing. It also lists the stale rows in a fixed order, with their stored and current source hashes.
+
+The report also counts canonical courses, represented courses, and courses with no representative. It classifies two kinds of represented course:
+- a Name-only course has an effective name and no effective content or learning outcomes in any configured language
+- an Unembeddable course has no effective name, content, or learning outcomes in any configured language
 
 The report reads the same resolution as the effective catalogue, so its counts and the resolved text always agree. It reads the teaching text of the representatives without materializing whole courses.
 
-The [Operator menu](/docs/operations/operator-menu.md) reports it for the named role, and a dataset verification records it together with the embedding and inference coverage of that dataset. [Datasets](/docs/operations/datasets.md) describes the verification.
+The [Operator menu](/docs/operations/operator-menu.md) reports it for the named role. A dataset verification records it together with the embedding and inference coverage of that dataset, as [Datasets](/docs/operations/datasets.md) describes.
 
 ## Where the store is written
 

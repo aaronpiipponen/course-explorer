@@ -46,7 +46,7 @@ _DISPLAY_LABEL_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _DISPLAY_LANGUAGES = ("fi", "en")
 _FI_EN_OFFICIAL = ("fi", "en")
 _FI_EN_TRANSLATION_PRIORITY = {"fi": ("en",), "en": ("fi",)}
-# The inference prompt field defaults every table entry carries. The target describes the analysed
+# The inference prompt field defaults every table entry carries. The target describes the analyzed
 # course, and the pool describes every candidate in the same prompt.
 _TARGET_PROMPT_FIELDS = (
     OfficialTextField.NAME,

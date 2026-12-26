@@ -174,7 +174,6 @@ def test_job_resume_uses_real_checkpoints_acceptance_and_final_stores(
     fifth = run_job(factory, runtime, before_unit=lambda: True)
     assert fifth.cycle_id == first.cycle_id
     assert fifth.stage == "complete"
-    assert fifth.stage == "complete"
     assert routed["count"] == routed_before
     markers = {record.group_id: record for record in repository.read_processing()}
     assert all(marker.processed for marker in markers.values())

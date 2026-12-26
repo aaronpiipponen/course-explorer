@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Response
 
 from course_explorer.search import lookup_commands
+from course_explorer.serving_artifacts import DatasetEnvelope
 from course_explorer_web.reports import dataset_report_response
 from course_explorer_web.request_limits import BoundedRequest
 from course_explorer_web.serving_cache import (
@@ -34,4 +35,4 @@ def course_summaries(request: CourseSummariesRequest) -> Response:
         projection=preloaded_lookup_projection(),
         session_factory=cache.database.factory(),
     )
-    return dataset_report_response(report, serving)
+    return dataset_report_response(report, DatasetEnvelope(dataset_identity=serving.identity))

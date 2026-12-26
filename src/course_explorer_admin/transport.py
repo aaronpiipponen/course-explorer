@@ -128,7 +128,7 @@ class WorkerConnectionLost(WorkerAvailabilityError):
 
 
 class WorkerRecoveryCancelled(RuntimeError):
-    """A recovery episode was cancelled because live run intent was withdrawn."""
+    """A recovery episode was canceled because live run intent was withdrawn."""
 
 
 class WorkerRecovery:

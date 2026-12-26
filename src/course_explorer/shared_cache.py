@@ -23,7 +23,6 @@ _SLOT = struct.Struct("<B7xQIIII")
 _SLOT_SIZE = 32
 _EMPTY = 0
 _LIVE = 1
-_TOMBSTONE = 2
 
 
 def _align(offset: int, alignment: int) -> int:
@@ -88,16 +87,8 @@ class SharedByteCache:
         pages = (needed + _PAGE_SIZE - 1) // _PAGE_SIZE
         with self._lock:
             index = self._find(key, digest)
-            if index is None:
-                index = self._insertion_slot(digest)
-                if index is None:
-                    if not self._evict_one():
-                        return
-                    index = self._insertion_slot(digest)
-                    if index is None:
-                        return
-            state, _hash, start, occupied, _key_length, value_length = self._read_slot(index)
-            if state == _LIVE:
+            if index is not None:
+                _state, _hash, start, occupied, _key_length, _value_length = self._read_slot(index)
                 payload = key + value
                 if len(payload) <= occupied * _PAGE_SIZE:
                     start_offset = self._key_offset + start * _PAGE_SIZE
@@ -105,10 +96,15 @@ class SharedByteCache:
                     self._write_slot(index, _LIVE, digest, start, occupied, len(key), len(value))
                     return
                 self._free(start, occupied)
-                self._write_slot(index, _TOMBSTONE, 0, 0, 0, 0, 0)
-                index = self._insertion_slot(digest)
+                self._delete_slot(index)
+            elif self._insertion_slot(digest) is None and not self._evict_one():
+                return
             start = self._allocate(pages)
             if start is None:
+                return
+            index = self._insertion_slot(digest)
+            if index is None:
+                self._free(start, pages)
                 return
             start_offset = self._key_offset + start * _PAGE_SIZE
             self._mapping[start_offset : start_offset + needed] = key + value
@@ -158,17 +154,14 @@ class SharedByteCache:
         return None
 
     def _insertion_slot(self, digest: int) -> int | None:
-        """Return the first tombstone or empty slot on one key's probe chain."""
+        """Return the first empty slot on one key's probe chain."""
         index = digest % self._slot_count
-        tombstone: int | None = None
         for _ in range(self._slot_count):
             state, _stored, _start, _pages, _key_length, _value_length = self._read_slot(index)
             if state == _EMPTY:
-                return index if tombstone is None else tombstone
-            if state == _TOMBSTONE and tombstone is None:
-                tombstone = index
+                return index
             index = (index + 1) % self._slot_count
-        return tombstone
+        return None
 
     def _allocate(self, pages: int) -> int | None:
         """Return the first free page run of the requested length, evicting clock entries as
@@ -200,6 +193,8 @@ class SharedByteCache:
         start = 0
         for offset in range(self._page_count):
             page = (hand + offset) % self._page_count
+            if page == 0:
+                run = 0
             if self._mapping[_HEADER_SIZE + page] == 0:
                 if run == 0:
                     start = page
@@ -227,10 +222,25 @@ class SharedByteCache:
             )
             if state == _LIVE:
                 self._free(start, pages)
-                self._write_slot(index, _TOMBSTONE, 0, 0, 0, 0, 0)
+                self._delete_slot(index)
                 return True
             index = next_index
         return False
+
+    def _delete_slot(self, index: int) -> None:
+        """Remove one live slot and shift later probe entries back into the hole."""
+        hole = index
+        probe = (index + 1) % self._slot_count
+        for _ in range(self._slot_count - 1):
+            state, stored, start, pages, key_length, value_length = self._read_slot(probe)
+            if state == _EMPTY:
+                break
+            home = stored % self._slot_count
+            if (hole - home) % self._slot_count < (probe - home) % self._slot_count:
+                self._write_slot(hole, state, stored, start, pages, key_length, value_length)
+                hole = probe
+            probe = (probe + 1) % self._slot_count
+        self._write_slot(hole, _EMPTY, 0, 0, 0, 0, 0)
 
     def _free(self, start: int, pages: int) -> None:
         for page in range(start, start + pages):

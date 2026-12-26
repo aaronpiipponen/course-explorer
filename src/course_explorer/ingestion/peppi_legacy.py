@@ -160,26 +160,26 @@ class PeppiLegacySource:
         return self._request("/api/navigation")
 
     def get_organisations(self, period: str) -> SourceResponse[Any]:
-        """Fetch the top-level organisations of one curriculum period."""
+        """Fetch the top-level organizations of one curriculum period."""
         return self._request("/api/organisation", (("period", period),))
 
     def get_organisation_units(
         self, organisation_id: str, period: str
     ) -> SourceResponse[Any] | None:
-        """Fetch one organisation's child units, or ``None`` when the organisation is absent."""
+        """Fetch one organization's child units, or ``None`` when the organization is absent."""
         return self._optional_request(
             f"/api/organisation/units/{quote(organisation_id, safe='')}",
             (("period", period),),
         )
 
     def get_education_types(self, organisation_id: str) -> SourceResponse[Any] | None:
-        """Fetch one organisation's education types, or ``None`` when it has none."""
+        """Fetch one organization's education types, or ``None`` when it has none."""
         return self._optional_request(f"/api/education-type/{quote(organisation_id, safe='')}")
 
     def get_educations(
         self, organisation_id: str, navigation_id: str, period: str
     ) -> SourceResponse[Any] | None:
-        """Fetch one organisation's and navigation entry's educations, or ``None`` when absent."""
+        """Fetch one organization's and navigation entry's educations, or ``None`` when absent."""
         return self._optional_request(
             f"/api/education/{quote(organisation_id, safe='')}/{quote(navigation_id, safe='')}",
             (("period", period),),
@@ -197,7 +197,7 @@ class PeppiLegacySource:
     def get_educations_for_type(
         self, organisation_id: str, education_type_id: str, period: str
     ) -> SourceResponse[Any] | None:
-        """Fetch one organisation's and education type's educations, or ``None`` when absent."""
+        """Fetch one organization's and education type's educations, or ``None`` when absent."""
         return self._optional_request(
             f"/api/education/{quote(organisation_id, safe='')}/{quote(education_type_id, safe='')}",
             (("period", period),),

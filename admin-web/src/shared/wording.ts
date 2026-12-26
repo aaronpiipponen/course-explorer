@@ -154,7 +154,7 @@ export const wording = {
     total: "Total",
     buildServingArtifacts: "Build serving artifacts",
     servingArtifactsBuilt:
-      "Serving artifacts built at {pair}: {groups} search groups in {blocks} blocks, {centroids} centroids, {neighbors} neighbour rows and {roots} study roots. Hubs {catalogue} and {outcomes}.",
+      "Serving artifacts built at {pair}: {groups} search groups in {blocks} blocks, {centroids} centroids and {roots} study roots. Hubs {catalogue} and {outcomes}.",
     servingArtifactsBuiltWithoutEmbeddings:
       "Serving artifacts built at {catalogue}: {roots} study roots. Embedding features are off on this site, so the build wrote no embedding artifacts.",
     servingArtifactsRecreate:
@@ -361,7 +361,7 @@ export const wording = {
     embeddingDetail: "Recommendations, semantic tier, vector meters",
     prerequisitesFeatures: "Prerequisite features",
     prerequisitesDetail:
-      "Prerequisite graph and Next courses. Discover appears only while the embedding switch or this switch is on.",
+      "Prerequisite graph, Next courses and the Prerequisites covered search filter. Discover appears only while the embedding switch or this switch is on.",
     switchSaved: "{key} is {state}. Rebuild or restart applies it to serving.",
     backups: "Backups",
     file: "File",

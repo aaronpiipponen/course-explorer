@@ -1,6 +1,6 @@
 # Graph and route algorithm experiments
 
-Seven reports measure the prerequisite compiler and the minimum-credit route search, from the exact attempt to the report body the browser receives.
+Seven logs measure the prerequisite compiler and the minimum-credit route search, from the exact attempt to the report body the browser receives.
 
 ## The question the line asks
 
@@ -8,11 +8,13 @@ A prerequisite graph begins with one course and its requirement tree. The server
 
 A route answer carries more than a credit total. It states a [route outcome](/docs/backend/prerequisites/minimum-route.md#route-outcomes), the courses it charges, the requirements it leaves unresolved, the mark or exclusion that blocked a branch, and whether the answer is a proven minimum, an approximation or a refusal. The line treated that contract as part of the result, so a faster or smaller answer that changed one of those fields did not count as an improvement.
 
+A structural subexpression is one subtree of a solver structure with its provenance fields ignored. Occurrence evidence is the set of occurrence labels a route result attributes to each course.
+
 Seven questions followed:
 
 1. Can the exact route be trusted on the captured catalogue, including where it must refuse to answer, and what may the calculation claim after its [allocation limit](/docs/reference/glossary.md#prerequisites-and-routes)?
 2. Do the Python and TypeScript implementations return the same route from the same prepared structure?
-3. Does solving each identical subexpression once make the exact search faster with the same route and the same occurrence evidence, which is the set of occurrence labels a route result attributes to each course? A structural subexpression is one subtree of a solver structure with its provenance fields ignored.
+3. Does solving each identical subexpression once make the exact search faster with the same route and the same occurrence evidence?
 4. Why did four graph roots fail to prepare inside the time and memory caps, and which cycle cut fixes that without changing what the build returns?
 5. Can one report carry the calculation and the drawing from two identities without losing the route? The measured report that carries both is called the compact report here.
 6. How large is the report body, what does its projection cost, and what does the drawing allowance allow?
@@ -29,7 +31,9 @@ The line keeps four costs apart that one request time hides.
 | Drawing projection | Turning the structure into display pieces, connections and support bindings | `PREREQUISITE_GRAPH_MAX_ELEMENTS` at 500 elements decides whether the browser may draw the result |
 | Payload | The serialized report body, raw and compressed | No product setting bounded it |
 
-The separation matters because a limit on one cost does not bound another. The drawing limit decides what the browser may draw. In the baseline it did not bound the server's projection work or the bytes it sent, because the measured baseline projected, serialized and sent a drawing that the allowance refused. A refused drawing therefore also cost projection work and bytes. The compact report projects the drawing to its element count and reports no drawing when the allowance refuses it, but the limit does not bound compilation or solving.
+The separation matters because a limit on one cost does not bound another. The drawing limit decides what the browser may draw. In the baseline, it did not bound the server's projection work or the bytes it sent, because the measured baseline projected, serialized and sent a drawing that the allowance refused. A refused drawing therefore also cost projection work and bytes.
+
+The compact report projects the drawing to its element count and reports no drawing when the allowance refuses it. The limit still does not bound compilation or solving.
 
 ## The build each measurement belongs to
 
@@ -39,7 +43,7 @@ The product compiles the structure in native code, hashes the calculation and di
 
 One comparison spans both builds. [Route solver parity](/docs/experiments/graph-and-route-algorithms/route-solver-parity.md) compared the Python calculation with the TypeScript solver on the same prepared structure. The cycle rule and the two-identity model are part of the product, and [Native prerequisite compilation and identity](/docs/experiments/graph-and-route-algorithms/native-prerequisite-compilation.md) measures their cost.
 
-## The reports
+## The logs
 
 - [Minimum-credit routes](/docs/experiments/graph-and-route-algorithms/minimum-credit-routes.md) covers the bounded exact attempt, the greedy restart, the seven-case acceptance, the ordinary route comparison and two unresolved-rate samples.
 - [Route solver parity](/docs/experiments/graph-and-route-algorithms/route-solver-parity.md) compares the Python and TypeScript implementations on the shared matrix and on a seeded 200-course spot check.
@@ -51,15 +55,17 @@ One comparison spans both builds. [Route solver parity](/docs/experiments/graph-
 
 ## Headline results
 
-| Report | Run dates | Result that stands |
+| Log | Run dates | Result that stands |
 |---|---|---|
 | [Minimum-credit routes](/docs/experiments/graph-and-route-algorithms/minimum-credit-routes.md) | 9 to 10 October 2026 | A bounded exact search with one greedy restart at 700,000 compact nodes. The three approximate routes charge 204.00, 211.00 and 194.00 new credits, one all-courses case returns a marked `search_too_large` failure, the two ordinary route reports with pre-edit baselines were byte-identical to them, and no unresolved-rate effect is established. |
 | [Route solver parity](/docs/experiments/graph-and-route-algorithms/route-solver-parity.md) | 20 October 2026 | 506 of the 510 scenarios compared equal on every field. Four were not compared because preparation failed. |
 | [Structural route deduplication](/docs/experiments/graph-and-route-algorithms/structural-route-deduplication.md) | 19 October 2026 | No material exact gain. Route outcome, credits and course set matched in all 330 paired comparisons, occurrence evidence differed in 117, and the mechanic was not promoted. |
-| [Cyclic graph compilation cost](/docs/experiments/graph-and-route-algorithms/cyclic-graph-compilation.md) | 19 and 20 October 2026 | The four complete graph commands finish in 2.36 to 3.01 seconds under the applied cycle cut. In a separate comparison of 22 route commands, six Inferred-off outputs were byte-identical and the 16 Inferred-on outputs kept their state and total new credits, with two approximate course sets differing by one course each. The final comparison did not measure structure equality. A cycle-closing leaf built each of the four roots in 0.8 to 1.6 seconds at 107 to 114 MB resident in an in-process build, but it changed the structure in 13 of 22 matrix scenarios and changed five of 16 routes from exact to unresolved, so it was rejected. |
+| [Cyclic graph compilation cost](/docs/experiments/graph-and-route-algorithms/cyclic-graph-compilation.md) | 19 and 20 October 2026 | The four complete graph commands finished in 2.36 to 3.01 seconds under the applied cycle cut. The 16 Inferred-on route outputs kept their state and total new credits, with two approximate course sets differing by one course each. |
 | [Compact graph identity](/docs/experiments/graph-and-route-algorithms/compact-graph-identity.md) | 19 and 20 October 2026 | A reversed-order counterexample forced two identities. The 22-case fixture matched the product in 21 cases, with one expected mismatch. |
 | [Graph report payload and projection](/docs/experiments/graph-and-route-algorithms/graph-report-payload-and-projection.md) | 20 October 2026, against a baseline of 19 October 2026 | The body on MATH.MA.725 with Active only off fell from 92.98 MB raw to 3.60 MB raw and from 3.55 MB to 0.69 MB gzip. 104 of 110 route rows were identical, six were valid higher-credit approximate routes, and the allowance allowed 82 drawings and refused 28. |
 | [Native prerequisite compilation and identity](/docs/experiments/graph-and-route-algorithms/native-prerequisite-compilation.md) | 28 to 31 October 2026 | Every compared output was byte-identical. The native compile cost 0.0024 to 0.0513 core-seconds against 0.6083 to 2.0297 for the Python compile and evaluation, the next-course endpoint took 3.57 to 5.62 times fewer core-seconds, and the drawing endpoint fell 66.4 to 86.7 percent on the official targets. |
+
+The cyclic log also compared 22 route commands: six Inferred-off outputs were byte-identical, and the final comparison did not measure structure equality. A cycle-closing leaf was rejected. It built each of the four roots in 0.8 to 1.6 seconds at 107 to 114 MB resident in an in-process build, but it changed the structure in 13 of 22 matrix scenarios and changed five of 16 routes from exact to unresolved.
 
 ## The matrix, the samples and what they share
 
@@ -91,9 +97,9 @@ Eleven courses with five combinations and two bases give 110 scenarios. A matrix
 
 ### The samples
 
-The reports used different parts of the matrix and added samples of their own.
+The logs used different parts of the matrix and added samples of their own.
 
-| Sample | Size | Report |
+| Sample | Size | Log |
 |---|---|---|
 | Seven-case acceptance | 7 commands | [Minimum-credit routes](/docs/experiments/graph-and-route-algorithms/minimum-credit-routes.md) |
 | Shared matrix | 110 scenarios | [Structural route deduplication](/docs/experiments/graph-and-route-algorithms/structural-route-deduplication.md), [Graph report payload and projection](/docs/experiments/graph-and-route-algorithms/graph-report-payload-and-projection.md), [Route solver parity](/docs/experiments/graph-and-route-algorithms/route-solver-parity.md) |
@@ -128,7 +134,7 @@ A capped case proves only that the command did not finish within its cap. A memo
 
 ### The measurement forms
 
-The reports used four measurement forms, and the forms are not an end-to-end comparison.
+The logs used four measurement forms, and the forms are not an end-to-end comparison.
 
 | Form | What it times | Where |
 |---|---|---|
@@ -143,11 +149,22 @@ The initial profile, the compact and payload passes and the four final cyclic co
 
 ## What the line establishes
 
-Four changes are in the product. The exact route is bounded at 700,000 compact nodes with one greedy restart. A cycle occurrence is dropped when an offered equivalent already sits on the ancestor path. The graph report carries ordered calculation pieces, order-independent display pieces and explicit support bindings. The compiler, the identities, the projection and the record view are native. Structural route deduplication was not promoted, and the cycle-closing leaf was rejected.
+Four changes are in the product:
 
-The line separates the bounded calculation from the command that contains it. The allocation limit bounds the exact attempt, not compilation or the greedy pass, so a command can miss a wall-clock cap while the calculation returns a valid approximate route or a marked failure. The approximate totals are what one greedy pass built from its ranking, not minima. The parity and cycle-cut results are empirical on one dataset and one machine per period. The parity comparison found no difference on its compared scenarios, and the applied cycle cut kept route outcome and total new credits, but the final comparison did not measure structure equality. Structural deduplication kept the route fields and changed occurrence evidence, which is why it was not promoted.
+- The exact route is bounded at 700,000 compact nodes with one greedy restart.
+- A cycle occurrence is dropped when an offered equivalent already sits on the ancestor path.
+- The graph report carries ordered calculation pieces, order-independent display pieces and explicit support bindings.
+- The compiler, the identities, the projection and the record view are native.
 
-The report body and the native port are separate costs. The compact report cut the largest measured body and the projection stage, and it kept most route rows identical. The drawing allowance refused the drawings over 500 elements, and a refused drawing carries the solver structure, bindings and contexts. The native port returned byte-identical output and cut the next-course and drawing endpoints, but no measured case delivered the body over a network or rendered it in a browser, and no x86 host or other dataset was measured.
+Structural route deduplication was not promoted, and the cycle-closing leaf was rejected.
+
+The line separates the bounded calculation from the command that contains it. The allocation limit bounds the exact attempt, not compilation or the greedy pass. A command can therefore miss a wall-clock cap while the calculation returns a valid approximate route or a marked failure. The approximate totals are what one greedy pass built from its ranking, not minima.
+
+The parity and cycle-cut results are empirical on one dataset and one machine per period. The parity comparison found no difference on its compared scenarios. The applied cycle cut kept route outcome and total new credits, but the final comparison did not measure structure equality. Structural deduplication kept the route fields and changed occurrence evidence, which is why it was not promoted.
+
+The report body and the native port are separate costs. The compact report cut the largest measured body and the projection stage, and it kept most route rows identical. The drawing allowance refused the drawings over 500 elements, and a refused drawing carries the solver structure, bindings and contexts.
+
+The native port returned byte-identical output and cut the next-course and drawing endpoints. No measured case delivered the body over a network or rendered it in a browser, and no x86 host or other dataset was measured.
 
 ## What the line does not establish
 

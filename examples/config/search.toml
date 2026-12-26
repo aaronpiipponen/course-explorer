@@ -20,9 +20,21 @@ EMBEDDING_ARTIFACT_SHA256 = "aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440
 EMBEDDING_SERVER_IMAGE = "ghcr.io/ggml-org/llama.cpp:server@sha256:ce6b9639bea61c87e641d0f5622229c23400fb84dc4d91075240e8983d7c3b47"
 EMBEDDING_RUNTIME_REVISION = "df03399b885831b2a1603b3abb0d8c156808e363"
 EMBEDDING_CONTROLLER_STATE_ROOT = "data/embeddings/controller"
-# Hub-centred cosine that a semantic match keeps, at or above this value. The range is -1 to 1, and
+# Hub-centered cosine that a semantic match keeps, at or above this value. The range is -1 to 1, and
 # a higher value returns fewer courses.
 SEMANTIC_SEARCH_MIN_SCORE = 0.30
+# Hub-centered cosine of the query with a stored module vector that a module semantic match keeps,
+# at or above this value. The range is -1 to 1, and a higher value returns fewer modules. A module
+# vector is the median-trimmed unit mean of its member courses' centroids.
+MODULE_SEMANTIC_SEARCH_MIN_SCORE = 0.30
+# Raw cosine of the median-pruned basis vector with a stored module vector that the Recommended
+# modules list keeps, at or above this value. The range is -1 to 1, a higher value returns fewer
+# modules, and the list has no result cap.
+RECOMMENDED_MODULES_MIN_SCORE = 0.65
+# The raw module cosine that reads as 100 in the module Similarity meter. The floor above keeps its
+# own percentage and the values between spread onto the rest of the scale, so a close match reads
+# high without changing the list's cut or order. Above the floor.
+RECOMMENDED_MODULES_SIMILARITY_CEILING = 0.93
 # Fuzzy name score that a fuzzy match keeps, at or above this value. The range is 0 to 100, and a
 # higher value returns fewer courses.
 FUZZY_SEARCH_MIN_SCORE = 80
@@ -44,7 +56,7 @@ SEARCH_EMBEDDING_MAX_ATTEMPTS = 1
 # substring, fuzzy name and semantic, and each appears exactly once.
 SEARCH_TIER_PRIORITY = ["exact_code", "substring", "fuzzy_name", "semantic"]
 # Course-comparison policy. Weights normalize over the fields available on both courses. The overlap
-# meters are graded (character-weighted mean of each source chunk's best centred cosine) and
+# meters are graded (character-weighted mean of each source chunk's best centered cosine) and
 # calibrated so the floor maps to 0 and the ceiling to 100. Unrelated pairs score near zero.
 COMPARISON_NAME_WEIGHT = 0.10
 COMPARISON_CONTENT_WEIGHT = 0.45
@@ -58,27 +70,19 @@ COMPARISON_LOOSE_RELATED_PERCENT = 20
 # Maximum combined compact nodes the exact minimum route search may build. A larger search restarts
 # once with the greedy search, which this limit does not bound.
 PREREQUISITE_PATH_MAX_COMPACT_NODES = 700000
+# Granularity of the Credits filter's two-handle slider, in credits. A positive decimal. The
+# slider's ends are the smallest and largest credits among the showing side's search results with
+# every other active filter applied and the Credits filter excluded, and the served catalogue's
+# stored credit bounds for that side while no search has run.
+CREDIT_FILTER_STEP = 0.5
 # Credit value assumed for one course with no official minimum in route cost, graph satisfaction,
 # next-course coverage and displayed credit totals. A positive decimal with at most two decimal
 # places.
 ASSUMED_COURSE_CREDITS = 5
-# Whole-basis similarity recommendation policy. The candidate pool is a raw-cosine index-backed
-# retrieval. The returned list is cut off only by the hub-centred relatedness floor (no result-count
-# cap), so a lower floor returns more qualifying courses. Relatedness is the hub-centred cosine
-# to the trimmed whole-basis profile.
-# Stored neighbour rows a recommendation read keeps per basis chunk, after the request's activity
-# and exclusion filters.
-RECOMMENDATION_CHUNK_TOP_K = 40
-# Nearest-chunk scan policy for the serving artifact build. The build applies the field and language
-# filters, and the iterative scan keeps collecting HNSW candidates until the limit or the scan
-# bound is reached, so those filters do not shorten a query chunk's stored rows. `relaxed_order`
-# allows a result to be returned before the scan finishes and `strict_order` waits for the
-# ordered result. SEARCH_HNSW_MAX_SCAN_TUPLES bounds the candidates one scan reads.
-SEARCH_HNSW_ITERATIVE_SCAN = "relaxed_order"
-SEARCH_HNSW_MAX_SCAN_TUPLES = 20000
-# Nearest-neighbour rows the serving artifact build stores per query chunk. A recommendation read
-# applies the request's activity and exclusion filters to those rows and keeps its own top-K.
-SEARCH_NEIGHBOR_TABLE_ROWS_PER_CHUNK = 128
+# Whole-basis similarity recommendation policy. The returned list is cut off only by the
+# hub-centered relatedness floor (no result-count cap), so a lower floor returns more qualifying
+# courses. Relatedness is the hub-centered cosine to the trimmed whole-basis profile, and the
+# candidates are the stored course centroids whose cosine with that profile reaches the floor below.
 RECOMMENDATION_MIN_RELATEDNESS = 0.33
 # The raw profile cosine that reads as 100 in the displayed Similarity meter. The floor keeps its
 # own percentage and the values between spread onto the rest of the scale, so a close match reads

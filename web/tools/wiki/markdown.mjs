@@ -9,7 +9,12 @@ import rehypeStringify from "rehype-stringify";
 import GithubSlugger from "github-slugger";
 import { visit } from "unist-util-visit";
 import { toString } from "mdast-util-to-string";
+import { docsAddress } from "./address.mjs";
 
+/**
+ * Resolve every reference link and image in a Markdown tree from its definitions, remove the
+ * definition nodes and return the tree.
+ */
 export function resolveMarkdownReferences(tree) {
   const definitions = new Map();
   const definitionParents = new Set();
@@ -64,7 +69,6 @@ function remarkWiki({
           hProperties: {
             ...node.data?.hProperties,
             id,
-            className: node.depth === 2 ? ["docs-markdown-heading"] : undefined,
           },
         };
       }
@@ -97,6 +101,9 @@ function remarkWiki({
             data: { hName: "b" },
             children: [{ type: "text", value: labelText }],
           });
+          // The label renders as its own block, and the search text and summary read the same
+          // tree: one text space after the label keeps those forms as separate words.
+          paragraph.children.splice(1, 0, { type: "text", value: " " });
         }
       }
     });
@@ -107,7 +114,10 @@ function remarkWiki({
       const rawPath =
         hashIndex < 0 ? destination : destination.slice(0, hashIndex);
       const fragment = hashIndex < 0 ? "" : destination.slice(hashIndex);
-      if (!rawPath) return { url: `/docs#${pageId}/${fragment.slice(1)}` };
+      if (!rawPath)
+        return {
+          url: docsAddress(pageId, decodeURIComponent(fragment.slice(1))),
+        };
       const decoded = decodeURIComponent(rawPath);
       const resolved = new URL(decoded, `https://repo.invalid/${sourcePath}`);
       const path = resolved.pathname.slice(1);
@@ -121,7 +131,10 @@ function remarkWiki({
         const target = pageIdByPath.get(path);
         if (target)
           return {
-            url: `/docs#${target}${fragment ? `/${decodeURIComponent(fragment.slice(1))}` : ""}`,
+            url: docsAddress(
+              target,
+              fragment ? decodeURIComponent(fragment.slice(1)) : undefined,
+            ),
           };
       }
       const directory = directoryPaths.has(path) || rawPath.endsWith("/");
@@ -147,6 +160,10 @@ function remarkWiki({
   };
 }
 
+/**
+ * Compile one Markdown source into sanitized wiki HTML and its title, title identifier,
+ * second-level headings, summary, plain text and reading minutes.
+ */
 export async function compileMarkdown({
   source,
   pageId,
@@ -178,7 +195,7 @@ export async function compileMarkdown({
         "*": [
           ...(defaultSchema.attributes?.["*"] ?? []),
           "id",
-          ["className", "docs-markdown-heading", "anc"],
+          ["className", "anc"],
         ],
         div: [
           ...(defaultSchema.attributes?.div ?? []),
@@ -212,7 +229,7 @@ export async function compileMarkdown({
           tagName: "a",
           properties: {
             className: ["anc"],
-            href: `/docs#${pageId}/${id}`,
+            href: docsAddress(pageId, id),
             ariaLabel: `Link to ${title}`,
           },
           children: [{ type: "text", value: "#" }],
@@ -237,11 +254,13 @@ export async function compileMarkdown({
       if (node.depth === 2) headings.push({ id, title: authoredText });
     }
   });
+  const metadata = await processor.run(parsed);
+  // Search text and the fallback summary read the transformed tree, so an alert's marker has
+  // become its label word and every reference has become its target.
   const summaryNode = parsed.children.find((node) => node.type === "paragraph");
   const summary = summaryNode ? toString(summaryNode) : "";
   const text = toString(parsed);
   const words = text.trim().split(/\s+/u).filter(Boolean).length;
-  const metadata = await processor.run(parsed);
   const firstHeadingNode = metadata.children.find(
     (node) => node.type === "element" && node.tagName === "h1",
   );

@@ -14,7 +14,7 @@ from course_explorer.enums import DESCRIPTIVE_TEACHING_TEXT_FIELDS
 
 @dataclass(frozen=True, slots=True)
 class CourseCentroid:
-    """One represented course's hub-centred unit centroid and its representative identity."""
+    """One represented course's hub-centered unit centroid and its representative identity."""
 
     group_id: str
     source_version_id: str
@@ -32,11 +32,11 @@ def compute_course_centroids(
 ) -> tuple[CourseCentroid, ...]:
     """Return one centroid per course with at least one descriptive content or outcomes chunk.
 
-    The centroid is the unit mean of the course's hub-centred, unit-normalized descriptive chunk
+    The centroid is the unit mean of the course's hub-centered, unit-normalized descriptive chunk
     vectors. The field hub is subtracted before each row is normalized. A course with no
     descriptive chunk has no centroid and no row. The result is ordered by canonical group ID.
     `ValueError` is raised when `chunks` and `vectors` differ in length, when one course's
-    descriptive chunks carry more than one representative identity, and when a centred row has zero
+    descriptive chunks carry more than one representative identity, and when a centered row has zero
     length.
     """
     if len(chunks) != len(vectors):

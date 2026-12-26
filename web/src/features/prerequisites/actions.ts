@@ -1,6 +1,7 @@
 /** Browser-owned prerequisite view options and graph-only report-issued marks. */
 import type { BrowserStore } from "../../state/store";
 import type { CourseId } from "../../state/types";
+import { uiText } from "../../shared/wording";
 
 function update(
   store: BrowserStore,
@@ -63,17 +64,24 @@ export const toggleExcludedCourse = (
   store: BrowserStore,
   courseId: CourseId,
 ): void =>
-  update(store, (state) => ({
-    ...state,
-    prerequisites: {
-      ...state.prerequisites,
-      excludedCourseIds: state.prerequisites.excludedCourseIds.includes(
-        courseId,
-      )
-        ? state.prerequisites.excludedCourseIds.filter((id) => id !== courseId)
-        : [...state.prerequisites.excludedCourseIds, courseId],
-    },
-  }));
+  store.recordStep(
+    (messageLanguage) =>
+      uiText(messageLanguage, "Course exclusion on the graph"),
+    () =>
+      update(store, (state) => ({
+        ...state,
+        prerequisites: {
+          ...state.prerequisites,
+          excludedCourseIds: state.prerequisites.excludedCourseIds.includes(
+            courseId,
+          )
+            ? state.prerequisites.excludedCourseIds.filter(
+                (id) => id !== courseId,
+              )
+            : [...state.prerequisites.excludedCourseIds, courseId],
+        },
+      })),
+  );
 function toggleNode(
   store: BrowserStore,
   nodeKey: string,
@@ -102,9 +110,18 @@ function toggleNode(
 export const toggleNodeCompleted = (
   store: BrowserStore,
   nodeKey: string,
-): void => toggleNode(store, nodeKey, "completedNodeKeys", "excludedNodeKeys");
+): void =>
+  store.recordStep(
+    (messageLanguage) =>
+      uiText(messageLanguage, "Completion mark on the graph"),
+    () => toggleNode(store, nodeKey, "completedNodeKeys", "excludedNodeKeys"),
+  );
 /** Toggle one drawn node's exclusion mark. */
 export const toggleNodeExcluded = (
   store: BrowserStore,
   nodeKey: string,
-): void => toggleNode(store, nodeKey, "excludedNodeKeys", "completedNodeKeys");
+): void =>
+  store.recordStep(
+    (messageLanguage) => uiText(messageLanguage, "Exclusion mark on the graph"),
+    () => toggleNode(store, nodeKey, "excludedNodeKeys", "completedNodeKeys"),
+  );

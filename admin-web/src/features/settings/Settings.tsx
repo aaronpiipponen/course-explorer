@@ -2,7 +2,7 @@
  * The Settings tab: the configuration editor, the dataset roles panel and the maintenance panels.
  *
  * The tab owns the coordination between the two panels that write `config/web.toml`: a saved switch
- * notifies the editor so the key's saved value follows the acknowledgement, and an editor save of
+ * notifies the editor so the key's saved value follows the acknowledgment, and an editor save of
  * that file reloads the switches. Every other panel owns its own read and its own explicit action,
  * and the tab forwards the shell's callback that ends the console's protected session after a
  * successful administration rebuild. The dataset panel renders the shell's shared inventory read.

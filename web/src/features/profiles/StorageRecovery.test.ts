@@ -50,7 +50,7 @@ describe("saved-data reset confirmation", () => {
         createElement(StorageRecovery, {
           error: new Error("Saved browser state is invalid"),
           onExport: () => {
-            captured.file = exportSavedBrowserData(localStorage);
+            captured.file = exportSavedBrowserData(localStorage, "");
           },
           onReset: () => {
             resetBrowserStore(localStorage);

@@ -1,4 +1,4 @@
-"""Hub-centred similarity arithmetic shared by search, comparison and recommendations.
+"""Hub-centered similarity arithmetic shared by search, comparison and recommendations.
 
 Every stored teaching chunk is a unit vector, and the catalogue hub is their mean. Raw similarity is
 dominated by that shared mean, so the product features compare `vector - hub` instead of the raw
@@ -23,7 +23,7 @@ def mean_unit_vectors(vectors: Sequence[Sequence[float]]) -> tuple[float, ...]:
     The stored chunks are unit vectors, so each supplied vector is normalized before averaging and
     this mean is the hub those same chunks subtract. Empty input, a zero-norm vector, a
     non-finite component, or mismatched dimensions fails loudly instead of returning a fabricated
-    centre.
+    center.
     """
     if not vectors:
         raise ValueError("mean_unit_vectors requires at least one vector")
@@ -66,11 +66,15 @@ def subtract_hub_rows(
         return numpy.empty((0, len(hub)), dtype=numpy.float64)
     if matrix.ndim != 2 or matrix.shape[1] != len(hub):
         raise ValueError("rows and hub must have the same dimension")
-    centres = numpy.asarray(
-        [outcomes_hub if field is TeachingTextField.OUTCOMES else hub for field in fields],
-        dtype=numpy.float64,
+    hub_array = numpy.asarray(hub, dtype=numpy.float64)
+    result = matrix - hub_array
+    outcomes_mask = numpy.asarray(
+        [field is TeachingTextField.OUTCOMES for field in fields], dtype=bool
     )
-    return matrix - centres
+    if bool(outcomes_mask.any()):
+        outcomes_array = numpy.asarray(outcomes_hub, dtype=numpy.float64)
+        result[outcomes_mask] = matrix[outcomes_mask] - outcomes_array
+    return result
 
 
 def subtract_hub(vector: Sequence[float], hub: Sequence[float]) -> tuple[float, ...]:

@@ -42,16 +42,19 @@ const featuresWithoutFormats: WebFeatures = {
   university_names: { en: "Example University", fi: "Esimerkkiyliopisto" },
   source_attribution: { en: "Source", fi: "Lähde" },
   assumed_course_credits: "5",
+  instance_key: "test-site",
   study_plan_script: null,
   study_plan_formats: [],
 };
 const sisuFeatures: WebFeatures = {
   ...featuresWithoutFormats,
+  instance_key: "test-site",
   study_plan_script: "sisu",
   study_plan_formats: ["sisu_page", "sisu_pdf", "sisu_capture"],
 };
 const peppiFeatures: WebFeatures = {
   ...featuresWithoutFormats,
+  instance_key: "test-site",
   study_plan_script: "peppi",
   study_plan_formats: ["peppi_page", "peppi_capture"],
 };
@@ -108,7 +111,7 @@ describe("profile transfer confirmation", () => {
       completedCourseIds: ["course-imported"],
       search: { ...state.search, query: "imported query" },
     }));
-    payload = JSON.stringify(source.exportState());
+    payload = JSON.stringify(source.exportState("test-site"));
     imported = source.getSnapshot();
 
     store = createBrowserStore(localStorage);
@@ -268,6 +271,30 @@ describe("profile transfer confirmation", () => {
     );
     expect(document.body.querySelector('[role="dialog"]')).toBeNull();
 
+    // A file of another site and an earlier file version are refused with their own messages.
+    for (const [file, message] of [
+      [
+        { ...JSON.parse(payload), site: "another-site" },
+        "This file belongs to another site",
+      ],
+      [
+        { type: "course-explorer/state/3", data: "{}" },
+        "This file is not one of this site's import formats. Use a file type listed in the import area.",
+      ],
+    ] as const) {
+      await chooseUnsupported(
+        new File([JSON.stringify(file)], "saved.json", {
+          type: "application/json",
+        }),
+      );
+      await waitFor(() =>
+        expect(
+          container.querySelector('[role="alert"]')?.textContent,
+        ).toContain(uiText("en", message)),
+      );
+      expect(localStorage.getItem(BROWSER_STORAGE_KEY)).toBe(initialEnvelope);
+    }
+
     await chooseFile();
     expect(reload).not.toHaveBeenCalled();
     expect(document.body.querySelector('[role="dialog"]')).toBeTruthy();
@@ -289,7 +316,21 @@ describe("profile transfer confirmation", () => {
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
 
     const restored = createBrowserStore(localStorage).getSnapshot();
-    expect(restored).toEqual(imported);
+    expect(restored).toEqual({
+      ...imported,
+      profiles: Object.fromEntries(
+        Object.entries(imported.profiles).map(([id, profile]) => [
+          id,
+          {
+            ...profile,
+            state: {
+              ...profile.state,
+              structure: { ...profile.state.structure, courseHolders: null },
+            },
+          },
+        ]),
+      ),
+    });
     expect(Object.keys(restored.profiles)).toEqual(
       Object.keys(imported.profiles),
     );
@@ -307,7 +348,7 @@ describe("profile transfer confirmation", () => {
       selectedCourseIds: ["course-second"],
       completedCourseIds: [],
     }));
-    payload = JSON.stringify(source.exportProfile(sourceId));
+    payload = JSON.stringify(source.exportProfile(sourceId, "test-site"));
     const importedState = source.getSnapshot().profiles[sourceId].state;
 
     await chooseFile();
@@ -323,7 +364,10 @@ describe("profile transfer confirmation", () => {
     if (overwritten === undefined)
       throw new Error("The overwritten profile is missing");
     expect(saved.profiles[overwritten].name).toBe("Second");
-    expect(saved.profiles[overwritten].state).toEqual(importedState);
+    expect(saved.profiles[overwritten].state).toEqual({
+      ...importedState,
+      structure: { ...importedState.structure, courseHolders: null },
+    });
     expect(saved.currentProfileId).toBe(overwritten);
   });
 
@@ -331,7 +375,6 @@ describe("profile transfer confirmation", () => {
     "keeps a study plan transient until its named confirmation",
     async (source) => {
       features = source === "peppi" ? peppiFeatures : sisuFeatures;
-      render();
       let selectedFile: File;
       let pdfRows: readonly unknown[] = [];
       let settle: () => Promise<void>;
@@ -360,6 +403,7 @@ describe("profile transfer confirmation", () => {
                 code: "PROG-1",
                 name_fi: null,
                 name_en: "Programme One",
+                selected_by_policy: true,
               },
             ],
           },
@@ -372,6 +416,7 @@ describe("profile transfer confirmation", () => {
                 code: "MOD-1",
                 name_fi: null,
                 name_en: "Module one",
+                selected_by_policy: true,
               },
             ],
           },
@@ -384,6 +429,7 @@ describe("profile transfer confirmation", () => {
                 code: null,
                 name_fi: null,
                 name_en: "Uncoded module",
+                selected_by_policy: true,
               },
             ],
           },
@@ -396,6 +442,7 @@ describe("profile transfer confirmation", () => {
                 code: "GRP-A",
                 name_fi: null,
                 name_en: "Same name",
+                selected_by_policy: true,
               },
             ],
           },
@@ -408,6 +455,7 @@ describe("profile transfer confirmation", () => {
                 code: "GRP-B",
                 name_fi: null,
                 name_en: "Same name",
+                selected_by_policy: true,
               },
             ],
           },
@@ -445,6 +493,7 @@ describe("profile transfer confirmation", () => {
         },
         target_credits_min: null,
         target_credits_max: null,
+        year_tag: null,
         rule: rule({ all_mandatory: true, children }),
       });
       const groupA = moduleNode("group-a", "Same name", []);
@@ -473,13 +522,21 @@ describe("profile transfer confirmation", () => {
               roots: [programme],
               unavailable_root_group_ids: [],
               version_selection_required: [],
+              member_group_ids: {},
               dataset_identity: "pdf-test-dataset",
             }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        if (path === "/api/plan-keys")
+          return new Response(
+            JSON.stringify({ keys: "", dataset_identity: "pdf-test-dataset" }),
             { status: 200, headers: { "content-type": "application/json" } },
           );
         throw new Error(`Unexpected request ${path}`);
       });
       vi.stubGlobal("fetch", fetchSpy);
+      // The panel reads the plan keys to prepare its link and the catalogue to resolve a plan.
+      render();
 
       if (source === "pdf") {
         const rows = [
@@ -673,15 +730,16 @@ describe("profile transfer confirmation", () => {
           ),
         ).toBe(true);
         const help = container.querySelector<HTMLButtonElement>(
-          'button.help-tip[aria-label="Explain profiles and import"]',
+          'button.help-tip[aria-label="Explain profiles"]',
         );
         if (!help) throw new Error("The help trigger is missing");
         act(() => help.click());
         const drawer =
           document.body.querySelector(".help-drawer")?.textContent ?? "";
-        expect(drawer).toContain(uiText("en", "Peppi saved page"));
-        expect(drawer).toContain(uiText("en", "Peppi capture"));
-        expect(drawer).toContain(uiText("en", "Peppi import script"));
+        expect(drawer).toContain(uiText("en", "Copy link"));
+        expect(drawer).toContain(uiText("en", "Show code"));
+        expect(drawer).toContain(uiText("en", "Scan code"));
+        expect(drawer).not.toContain(uiText("en", "Peppi import script"));
         const close = document.body.querySelector<HTMLButtonElement>(
           ".help-drawer .pill-btn",
         );
@@ -733,14 +791,19 @@ describe("profile transfer confirmation", () => {
       const nameInput =
         document.body.querySelector<HTMLInputElement>("#plan-profile-name");
       if (!nameInput) throw new Error("The profile name input is missing");
-      const setValue = Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        "value",
-      )?.set;
-      act(() => {
-        setValue?.call(nameInput, profileName);
-        nameInput.dispatchEvent(new Event("input", { bubbles: true }));
-      });
+      const defaultName = uiText("en", "New profile");
+      expect(nameInput.value).toBe("");
+      expect(nameInput.placeholder).toBe(defaultName);
+      if (source !== "pdf") {
+        const setValue = Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )?.set;
+        act(() => {
+          setValue?.call(nameInput, profileName);
+          nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      }
       act(() => dialogButton(uiText("en", "Import")).click());
       await waitFor(() =>
         expect(document.body.querySelector('[role="dialog"]')).toBeNull(),
@@ -748,7 +811,8 @@ describe("profile transfer confirmation", () => {
 
       const snapshot = store.getSnapshot();
       const created = Object.values(snapshot.profiles).find(
-        (profile) => profile.name === profileName,
+        (profile) =>
+          profile.name === (source === "pdf" ? defaultName : profileName),
       );
       expect(created).toBeTruthy();
       if (created) assertCreated(created);

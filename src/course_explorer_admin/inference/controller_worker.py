@@ -2,7 +2,7 @@
 
 Every function here executes on the worker host (invoked through
 ``python -m course_explorer_admin.inference.controller_worker``) and owns the inference stage's
-bodies: the prepared-session acknowledgement, the incremental job run, the one-time cohort
+bodies: the prepared-session acknowledgment, the incremental job run, the one-time cohort
 publication, its status projection and its cleanup artifacts. The shared lifecycle shell, process
 observation and CLI live in ``course_explorer_admin.worker_session``. Detached ``run`` delegates once
 to the incremental ``run_inference_job`` over the real ``WorkerInferenceRuntime``, and finalize

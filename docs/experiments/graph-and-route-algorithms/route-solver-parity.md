@@ -1,16 +1,33 @@
 # Route solver parity
 
-Two route implementations were compared scenario by scenario on one prepared solver structure, and this report states their agreement, their timings and what stayed untested.
+This log compares two route implementations scenario by scenario on one prepared solver structure and states their agreement, their timings and what stayed untested.
 
-**Evidence status:** Comparative. **Run date:** 20 October 2026.
+**Development log.** Runs of 20 October 2026. The matrix and the spot check each ran once.
 
-The [experiments section](/docs/experiments/README.md) states the reports and their evidence labels. The [graph and route experiments overview](/docs/experiments/graph-and-route-algorithms/README.md) states the shared eleven-course matrix, its five toggle combinations, its two bases, the selected dataset and the machine. This report states the comparison that used that matrix and the sample it added.
+**Outcome:** adopted. The 506 compared scenarios were equal on every field, with no difference in either run, and four spot-check scenarios were not compared because preparation failed.
+
+The [experiments section](/docs/experiments/README.md) states the logs and their headers. The [graph and route experiments overview](/docs/experiments/graph-and-route-algorithms/README.md) states the shared eleven-course matrix, its five toggle combinations, its two bases, the selected dataset and the machine. This log states the comparison that used that matrix and the sample it added.
 
 ## The question
 
 The route calculation is one TypeScript solver. The browser runs it in a background worker, and the machine route command runs the same solver through Node. The [minimum route solver](/docs/backend/prerequisites/minimum-route-solver.md) page describes that calculation as it stands. When the comparison ran, a Python route calculation served the same purpose in the product.
 
-The question was whether the two returned the same route from the same prepared structure. Equality covered the [route outcome](/docs/backend/prerequisites/minimum-route.md#route-outcomes), the total new credits, the new courses in order with their drawn nodes, new unexpandable content, selected nodes, lit members, shortfalls, blocked excluded courses and node keys, problems, facts by fact identity, covered courses by group identity, satisfaction, blockers and inferred coverage. The lit members are the drawing members that the chosen route selects.
+The question was whether the two returned the same route from the same prepared structure. Equality covered:
+
+- the [route outcome](/docs/backend/prerequisites/minimum-route.md#route-outcomes)
+- the total new credits
+- the new courses in order with their drawn nodes
+- new unexpandable content
+- selected nodes
+- lit members
+- shortfalls
+- blocked excluded courses and node keys
+- problems
+- facts by fact identity
+- covered courses by group identity
+- satisfaction, blockers and inferred coverage
+
+The lit members are the drawing members that the chosen route selects.
 
 The box states were compared as well, on four flags for every drawn node: excluded, manually completed, completed by courses and satisfied by the basis.
 

@@ -1,80 +1,171 @@
 # Discovering courses
 
-The Discover tab proposes courses to study next and, on a site that serves the embedding features, courses whose teaching text resembles the courses you have.
+The Discover tab proposes courses you can take next, courses like those you studied, and modules that fit your studies.
 
-## The two lists
+## Take the next course
 
-The tab opens on the list the profile last showed, which is **Next courses** for a profile that has not chosen one, or **Recommended** where the prerequisites switch is off. On a desktop screen the list is chosen by the tabs above the results. On a phone the **Next courses** and **Recommended** buttons sit in the sticky header above the results.
+1. Open **Discover** and choose **Next courses**.
+2. On the **Based on** row, choose the basis for the list, then choose **All covered** or **Partly covered**.
+3. Select a row to open its menu, which holds **Open prerequisite graph**, **Add to comparison**, and the structure actions. [Shared course state](/docs/guides/README.md#shared-course-state) says when to use each one.
 
-- **Next courses** lists courses whose prerequisites your own courses cover.
-- **Recommended**, on a site that serves the embedding features, lists courses whose teaching text is close to your courses, ranked by how close they are. A course that overlaps one of your own courses too closely is left out.
+## The three lists
 
-A site with prerequisites off and embeddings on serves **Recommended** alone and sends no next-course read. A site with both switches off serves no **Discover** tab.
+Discover holds three lists. Each one answers a different question about what to study next.
 
-The **Next courses** list opens with a header holding its name and the number of results, and the **Recommended** list opens with a header reading "recommended for you" and the same count. The **Recommended** header carries the note "Similarity analysis is based on official teaching text and derived translations" to the right of its rule.
+| List | What it helps you do | What it lists |
+|---|---|---|
+| **Next courses** | Take the next course | Courses whose prerequisites your basis covers, with the **Required** and **Recommended** meters for the categories the course has. |
+| **Recommended courses** | Find a course like those you studied | Courses whose teaching text is close to the courses in your basis, ranked by a **Similarity** meter. |
+| **Recommended modules** | Find a module or programme that fits your studies | Modules and degree programmes whose courses teach something close to the courses in your basis, ranked by a **Similarity** meter. |
 
-![The Discover tab on the Partially covered mode, with the list switch, the mode switch, the Completed and Selected basis switch, the Active only toggle and the help button. The basis line counts three completed courses with their chips, and the two next-course rows each carry a Required meter, at 100% and 50%.](/docs/screenshots/discover-next-courses.png)
+Use **Next courses** when you need a course whose prerequisites you already meet. Use **Recommended courses** when you want a course related to what you studied. Use **Recommended modules** when you want a whole module or degree programme that fits your studies.
+
+Each list leaves out some courses:
+
+| List | Leaves out |
+|---|---|
+| **Next courses** | The courses in your basis, and courses that have no course prerequisites. |
+| **Recommended courses** | The courses in your basis, and a course that closely duplicates one of them. |
+| **Recommended modules** | Every module your structure of studies holds, and every module whose courses have no teaching text to compare. |
+
+The lists are independent, so one course can appear in both **Next courses** and **Recommended courses**.
+
+The tab opens on the list you chose last. If a whole tab or list is missing, [If a tab or list is missing](/docs/guides/README.md#if-a-tab-or-list-is-missing) explains why.
 
 ## Set the basis
 
-Both lists read one basis, which is either your completed courses or every selected course.
+Every list uses one basis: the courses that count as already covered. To set it, choose a list and use the basis switch on the **Based on** row.
 
-The basis switch sits beside the list on a desktop screen and in the **Discover options** sheet on a phone. **Completed** counts only the courses you marked completed, and **Selected** counts everything you have selected. The line under the controls names the basis and counts its courses, for example "basis · Completed · 2 courses". Up to four of those courses appear beside the line as chips, and the chip that counts the remaining courses opens the full list, with the total credits and every course in the basis.
+- **Completed** counts only the courses you marked completed. Use it to see what your finished studies let you take.
+- **Selected** counts every course in your selection, including the completed ones. Use it to count courses you plan to take as already covered, so they do not count as courses to complete.
+- **Custom** counts only the courses in your own list. Use it to explore the surroundings of chosen courses without changing your selection.
 
-The basis is the same selection and completion as in every other tab, and the chosen basis is saved with your [profile](/docs/guides/profiles-and-language.md). When the chosen set is empty, the line ends in "empty" in place of the course count, and the tab shows the sentence "Select or complete courses in any tab to get suggestions." with no results.
+The **Based on** row names the basis and counts its courses. The completed and selected bases are the same selection and completion as in every other tab, so [Shared course state](/docs/guides/README.md#shared-course-state) explains how they change.
+
+The first time you choose **Custom**, it copies the basis that was showing. It then holds your own list, which is saved with your profile. Choosing **Completed** or **Selected** leaves that list in place, so choosing **Custom** again brings it back.
+
+A **Custom** basis shows an **Edit basis** chip. Selecting it opens the course list, where typing a name or code narrows the choices. Choose **+ add** beside a course to put it in the list, or **- remove** beside a course already in it. A custom basis helps when you want to explore one course or one module's surroundings without touching your selection.
+
+![The custom basis editor with the query DEMO.LAB.201 in the search field and its tinted row offering to remove the course from the basis](/docs/screenshots/discover-custom-basis.png)
 
 ## Coverage and activity
 
-| Setting | What it does |
-|---|---|
-| **All** | Lists a course only when your basis covers every one of its prerequisites, in name order. |
-| **Partially covered** | Lists a course when your basis covers any one of its prerequisites, including a course with every prerequisite covered, ordered by how much of its required prerequisites are covered and then by how much of its recommended ones are covered. |
+**Next courses** uses one of two coverage modes.
 
-The **All** and **Partially covered** switch belongs to the **Next courses** list, and the **Recommended** list leaves out every course that **Next courses** lists under **All** and every course in your basis.
+| Mode | What it lists | Order |
+|---|---|---|
+| **All covered** | A course only when your basis covers every prerequisite requirement of the course. | By name. |
+| **Partly covered** | A course when your basis covers at least one required or recommended prerequisite, including a course whose prerequisites are all covered. | Most required coverage first, then most recommended coverage, then name. |
 
-**Active only** is on by default. While it is on, only active courses are proposed, and turning it off adds inactive courses to the lists the site serves. An inactive course that you have selected or completed counts as done either way, so it can cover a prerequisite.
+The mode belongs to **Next courses** alone. A course whose prerequisites are all covered appears under both modes.
 
-The **?** button beside the desktop controls, or in the **Discover options** sheet on a phone, opens a drawer that explains the basis, the mode under **Next courses**, **Active only**, the percentages of the open list, and the marks a row can carry. Its mode, basis, coverage and similarity entries link to the guide and technical pages that explain them, and the inferred mark links to the inference experiments. The percentages cover what **Required** and **Recommended** measure under **Next courses** and, on a site that serves the embedding features, what **Similarity** measures there. The marks are **inferred**, **selected**, and **completed**. On a site that serves the inference features, **inferred** means the course is listed only because of inferred prerequisites. **selected** means the course is in your selection but not completed, and **completed** means you marked it completed. The coverage rule behind next courses is described in [Next courses](/docs/backend/search-and-discovery/next-courses.md).
+The example dataset uses invented courses. Mark DEMO.SIGNAL.101 (Fictional Lantern Signal Patterns) completed and open **Next courses** on **Completed**.
+
+- **All covered** lists DEMO.LAB.201 (Fictional Relay Laboratory) alone. DEMO.LAB.201 accepts DEMO.SIGNAL.101 or DEMO.GRID.101 as its prerequisite, and DEMO.SIGNAL.101 is completed.
+- **Partly covered** lists DEMO.LAB.201 at a **Required** meter of 100% and DEMO.OBS.301 (Fictional Observation Relay Practice) at 50%. DEMO.OBS.301 requires both DEMO.LAB.201 and DEMO.SIGNAL.101, and DEMO.SIGNAL.101 covers one of those two.
+
+The **Required** percentage shows the share of the best-covered prerequisite option in that category that your basis covers. On DEMO.OBS.301 the 50% means DEMO.SIGNAL.101 is covered and DEMO.LAB.201 is not. The course qualifies for **Partly covered** and not for **All covered**. A percentage near 100% means the course is nearly ready. A lower percentage shows a prerequisite you have not covered.
+
+Marking DEMO.LAB.201 completed as well leaves only DEMO.OBS.301 in the list, at a **Required** meter of 100%, so DEMO.OBS.301 appears under **All covered** too.
+
+![The Next courses list in Partly covered mode with DEMO.SIGNAL.101, DEMO.GRID.101 and DEMO.NOTE.101 completed as the basis, showing DEMO.LAB.201 at a Required meter of 100% and DEMO.OBS.301 at 50%](/docs/screenshots/discover-next-courses.png)
+
+Each next-course row carries a **Required** or a **Recommended** meter only for a category that holds course prerequisites. **All covered** shows no meters, because satisfying a choice requirement can cover fewer than all its alternatives.
+
+Select a row and choose **Open prerequisite graph** to see which prerequisite is missing and what that prerequisite needs. [Exploring prerequisites](/docs/guides/prerequisites.md) explains the graph.
+
+The **Selected** filter narrows **Next courses** and **Recommended courses**:
+
+- **Any** shows every row.
+- **Selected** shows your selected courses.
+- **Not selected** shows the courses outside your selection.
+
+It is absent on **Recommended modules**.
+
+**Active only** starts on and appears on every list. While it is on, only active courses are proposed. Turn it off to include inactive courses.
+
+An inactive course that you selected or completed counts as covered either way.
+
+On **Recommended modules**, **Active only** leaves out a module whose courses are all inactive. It shows a module with at least one active course.
 
 ## Read a result row
 
-Every row is a course card with its code, its name, its credits or **Credits unknown**, an **active** or **inactive** label, and a **completed** or **selected** badge when the course is in your own sets. The rows fill one wide column, and each course name is shown on one line.
+A course row shows:
 
-A row that carries meters shows the card and the meters side by side at a wide window, with the meters in their own column. In a narrower window the card and the meters stack in one column, and the code, the name and each meter label share one left edge.
+- its course code and name
+- its credits or **Credits unknown**
+- an **active** or **inactive** label
+- a **completed** or **selected** badge when the course belongs to your sets
 
-On a phone the sticky header holds the **Next courses** and **Recommended** buttons, with a settings icon at its right. The icon opens a sheet with the basis, the activity scope and the **?** help at the bottom right. While **Next courses** is open, the sheet also holds the **All** and **Partially covered** choice.
+A module row shows the module type, its code, its name, its credit amount when stated, and one **Similarity** meter.
 
-The course card and its meters stack in one column inside the row's border. The card puts its code at the name's left edge, shows the title on one line with an ellipsis before the credits, shows the course code alone in the basis chips, and wraps each name in the expanded basis list instead of cutting it. The expanded list is framed by a border and scrolls with a visible scrollbar. The whole row, meters included, opens the [course menu](/docs/guides/README.md#shared-course-state), which shows the complete name when the row cuts it. [Using the app on a phone](/docs/guides/phone.md) describes the phone shell and this sheet.
+**Recommended courses** ranks courses by how close each course's teaching text is to the teaching text of the courses in your basis. Its **Similarity** meter shows that closeness to the whole basis. A course that closely duplicates a basis course is left out.
 
-- A next course row carries a coverage meter for each category that holds course prerequisites. **Required** is the share of the courses of the required prerequisite option your basis covers best, and **Recommended** does the same over its recommended options. Each is shown as a whole percentage, and a category with no course prerequisites shows no meter at all.
-- Under **All** a row carries no coverage meter, because that list shows only courses whose prerequisite requirements your basis satisfies, and a numeric choice requirement can be satisfied by fewer than all of its options. The freed width goes to the course name.
-- A next-course list whose eligibility used the configured assumed credit value shows one **Assumed credits used** caption beside its heading, and the basis total shows the same caption when the shown total counts a course with no official credit amount.
-- A next course that is listed only because of inferred prerequisites carries the **inferred** mark in its row, beside the code on a phone and with the credits and activity on a wider screen, on a site that serves the inference features.
-- A recommended row carries one meter, **Similarity**, with the percentage of how close its teaching text is to your whole basis. Hovering the meter shows the note "Teaching text includes derived translations" when the text compared on either side comes from a translation rather than from official text.
+Both Recommended lists carry the note **Similarity analysis is based on official teaching text and derived translations**. A **Similarity** meter on **Recommended courses** shows **Teaching text includes derived translations** when the comparison uses a translation on either side.
 
-> [!NOTE]
-> The **inferred** mark means that prerequisites found by analysis are what bring the course onto the list. The rest of the row is official course data.
+![The Recommended courses list with DEMO.NOTE.101 as the completed basis and DEMO.LAB.201 at a Similarity meter of 41%](/docs/screenshots/discover-recommended.png)
 
-The similarity ranking and the rule that leaves out courses overlapping your own are described in [Recommendations](/docs/backend/search-and-discovery/recommendations.md).
+**Recommended modules** ranks modules and degree programmes by how close the teaching texts of their courses are to your whole basis. The **Similarity** meter measures the module's courses taken together, and the closest matches show near 100%.
 
-![The Recommended list with a basis of one completed course, the recommended for you header with its count and the note Similarity analysis is based on official teaching text and derived translations beside it, and one result row showing the course and its Similarity meter at 41%.](/docs/screenshots/discover-recommended.png)
+A module has no teaching text of its own, so its row shows no description or learning outcome.
 
-## Act on a result
+The **Type** choice offers **Module**, **Programme**, **Grouping** and **Any**, and starts on **Module**. It narrows the list without changing the basis.
 
-Select anywhere in the row. On a desktop screen the [course menu](/docs/guides/README.md#shared-course-state) opens below the complete row when the screen has room below it, and above the row when the space below cannot hold it. On a phone it opens as a sheet above the bottom bar. [Shared course state](/docs/guides/README.md#shared-course-state) lists the menu's entries, the bottom notices they show and the **Mark completed?** dialog.
+In the example dataset, complete DEMO.GRID.101 alone and open **Recommended modules**. The list shows the module DEMO.LAB, Fictional Relay Laboratory Module, because its courses teach close to what DEMO.GRID.101 teaches. Open its menu and choose **Show courses** to judge whether it suits you before you add it.
 
-On a site that serves the prerequisite graph, **Open prerequisite graph** switches to the Prerequisites tab with that course at the top of the drawing, described in [Exploring prerequisites](/docs/guides/prerequisites.md).
+![The Recommended modules list with DEMO.GRID.101 as the completed basis, showing the module DEMO.LAB with its credits and a Similarity meter of 78%](/docs/screenshots/discover-recommended-modules.png)
 
-**Add to comparison** gives the course its slot letter on the card and starts no Discover read. The result rows hold their place, with no loading placeholder.
+| Mark | Meaning |
+|---|---|
+| **inferred** | On a **Next courses** row, inferred prerequisites or an inferred equivalence group brought the course onto the list. The rest of that row is official course data. |
+| **selected** | The course is in your selection but not completed. |
+| **completed** | You marked the course completed. |
 
-## When a site serves fewer features
+Module rows carry none of these marks. The [Development logs](/docs/experiments/README.md) describe the analysis and its limits.
 
-On a site that serves no embedding features the row above the results holds **Next courses** alone, and the drawer explains that list's settings without a similarity percentage. The **Recommended** choice your profile saved is its own value, so a site that serves the list opens on the saved choice, and the course sets are the same either way.
+Select a row to open its menu:
 
-On a site that serves no inference features no row carries the **inferred** mark, and the drawer explains **selected** and **completed** alone. The next courses then come from the official prerequisites alone. Where the site serves the embedding features, **Recommended** is ranked by similarity.
+- **Open prerequisite graph** opens the course in the [Prerequisites](/docs/guides/prerequisites.md) tab.
+- **Add to comparison** puts the course in a [Compare](/docs/guides/compare.md) slot.
+- The structure actions add the course to your selection and your structure of studies, or move it there, as [Shared course state](/docs/guides/README.md#shared-course-state) lists.
+- On a module row, the module menu holds **Show courses** for its member courses, its structure actions, and the Discover actions.
 
-## Loading and empty states
+## Open Discover from a course or module
 
-While a list is calculated, the tab shows "Calculating next courses…" or "Calculating recommendations…" above placeholder rows.
+A course menu or a module menu opens **Discover** with a ready basis through three actions.
 
-When nothing qualifies, the tab shows "No course matches these options." With **Active only** on it shows "No active course matches these options. Consider turning Active only off." Switching between **All** and **Partially covered**, or changing the basis, can fill the list again. If a request fails, an alert appears in place of the list.
+- **Similar courses** opens **Recommended courses** with the course as the custom basis.
+- **Similar modules** opens **Recommended modules** with the same basis.
+- **What this opens** opens **Next courses** in **Partly covered** mode with the same basis.
+
+On a module menu the basis holds every course the module holds, the same list **Show courses** shows.
+
+The action leaves your selected courses, completed courses and automatic bases as they are. When you have edited the custom list by hand, the action first asks **Replace your custom basis?**.
+
+- **Cancel** leaves your list as it is.
+- **Replace** uses the action's course set.
+
+Otherwise the action replaces the custom list without a question.
+
+A bottom notice names the custom basis it set, for example **Custom basis: DEMO.LAB.201**, with **Undo** beside it. [Undoing a change](/docs/guides/README.md#undoing-a-change) covers what Undo returns.
+
+On DEMO.LAB.201, **What this opens** opens **Next courses** in **Partly covered** mode with DEMO.LAB.201 as the custom basis. The list holds DEMO.OBS.301 at a **Required** meter of 50%.
+
+![The Discover tab after What this opens on DEMO.LAB.201, showing Next courses in Partly covered mode with the custom basis, the DEMO.OBS.301 row at a Required meter of 50% and the Custom basis: DEMO.LAB.201 notice with Undo](/docs/screenshots/discover-what-this-opens.png)
+
+## When a list is empty
+
+Each empty list states why it is empty.
+
+| List | Condition | What it shows | What to do |
+|---|---|---|---|
+| Any list | Under **Completed** or **Selected**, the chosen basis holds no courses | **Select or complete courses in any tab to get suggestions.** | Complete or select a course. |
+| Any list | Under **Custom**, the chosen basis holds no courses | **Add a course to the custom basis to get suggestions.** | Add a course to the custom basis. |
+| **Next courses**, **Recommended courses** | Nothing qualifies, without a narrowing setting | **No course matches these options.** | Change the basis. |
+| **Next courses**, **Recommended courses** | Nothing qualifies, with a narrowing setting | Names the settings that narrow the list, for example **Nothing matches these settings. Consider changing Active only or Not selected.** | Change the named settings. |
+| **Recommended modules** | **Active only** is off and no module is close enough | **No module is close enough to your basis to be recommended.** | Change the basis. |
+| **Recommended modules** | **Active only** is on and no module matches | Names **Active only** as the setting to change, not **Type**. | Turn **Active only** off. |
+| **Recommended modules** | The **Type** choice leaves no row | Names **Type**. | Choose another **Type**. |
+| **Recommended modules** | Every close module is already in your structure of studies | **The closest modules are already in your structure of studies.** | Changing the basis or the module **Type** can fill the list again. |
+
+If a list fails to load, a notice appears in its place.

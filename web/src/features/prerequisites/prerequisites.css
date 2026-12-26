@@ -25,7 +25,7 @@
   border-radius: 10px;
   color: #fff;
   text-align: left;
-  background: #0a0a0f;
+  background: var(--color-panel);
   cursor: pointer;
 }
 .root-choice:hover {
@@ -77,6 +77,27 @@
 .root-chip .pill-btn {
   padding: 8px 16px;
 }
+@media (min-width: 1200px) {
+  .prereq-controls {
+    flex-wrap: nowrap;
+  }
+  .prereq-controls > *:not(.root-chip) {
+    flex: none;
+  }
+  .root-chip {
+    min-width: 0;
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .root-chip b {
+    min-width: 0;
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
 .prereq-empty {
   display: grid;
   min-height: 340px;
@@ -99,13 +120,18 @@
   gap: 42px;
   border: 1px solid rgb(255 255 255 / 12%);
   border-radius: 16px;
-  background: #0a0a0f;
+  background: var(--color-panel);
 }
 .graph-skeleton i {
   width: 180px;
   height: 72px;
   border-radius: 12px;
-  background: linear-gradient(90deg, #0a0a0f 25%, #17131f 50%, #0a0a0f 75%);
+  background: linear-gradient(
+    90deg,
+    var(--color-panel) 25%,
+    #17131f 50%,
+    var(--color-panel) 75%
+  );
   background-size: 200% 100%;
   animation: search-shimmer 1.1s infinite;
 }
@@ -156,15 +182,16 @@
   .phone-sheet .prereq-controls > span {
     grid-column: 1 / -1;
   }
+  .phone-sheet .prereq-controls > .phone-option {
+    grid-column: 1 / -1;
+  }
   .phone-sheet .activity-switch {
     width: 100%;
   }
   .phone-sheet .activity-switch > button {
     flex: 1;
     justify-content: center;
-    min-height: 44px;
   }
-  .phone-sheet .toggle-chip,
   .phone-sheet .help-tip {
     min-height: 44px;
   }

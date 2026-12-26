@@ -7,12 +7,11 @@ from contextlib import nullcontext
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 from sqlalchemy import Engine, select
 
-from course_explorer.constants import COURSE_EMBEDDING_DIMENSION
 from course_explorer.db.models import (
     Course,
     CourseVersion,
@@ -27,24 +26,19 @@ from course_explorer.db.models import (
     SourceSnapshot,
 )
 from course_explorer.db.session import session_scope
-from course_explorer.embeddings.centroids import CourseCentroid
-from course_explorer.embeddings.read import TeachingEmbeddingChunk
-from course_explorer.embeddings.shared_store import SharedServingStore
 from course_explorer.enums import (
     ModuleRuleType,
     ModuleType,
     PrerequisiteMemberType,
     PrerequisiteRequirementKind,
     SourceObjectType,
-    TeachingTextField,
-    TeachingTextOrigin,
 )
 from course_explorer.ingestion.normalization import normalize_curriculum
 from course_explorer.ingestion.normalization_repository import NormalizationRepository
 from course_explorer.ingestion.repository import CaptureRepository
 from course_explorer.instance import UNIVERSITIES
 from course_explorer.next_courses import commands as command_module
-from course_explorer.next_courses.service import NextCourseMode
+from course_explorer.next_courses.service import DiscoveryBasis, NextCourseMode
 from course_explorer.prerequisite import native_handle
 from course_explorer.prerequisite.domain import (
     CourseRequirement,
@@ -58,15 +52,12 @@ from course_explorer.prerequisite.domain import (
 )
 from course_explorer.prerequisite.equivalence_repository import InferredEquivalenceRepository
 from course_explorer.prerequisite.repository import InferredPrerequisiteRepository
-from course_explorer.recommendations import commands as recommendations_commands
-from course_explorer.recommendations.commands import RecommendationsReport
 from tests.inference._scheduling_support import seed_courses
 from tests.ingestion._normalization_repository_support import (
     build_completed_fixture_store,
     fixture_bytes,
 )
 from tests.prerequisite._command_support import search_settings
-from tests.search._repository_support import embedding_settings
 
 pytestmark = [
     pytest.mark.integration,
@@ -315,15 +306,6 @@ def discovery_catalogue(
     monkeypatch.setattr(
         command_module, "_database_context", lambda _settings, **_kwargs: nullcontext(factory)
     )
-    monkeypatch.setattr(recommendations_commands, "load_search_settings", search_settings)
-    monkeypatch.setattr(
-        recommendations_commands, "load_embedding_runtime_settings", embedding_settings
-    )
-    monkeypatch.setattr(
-        recommendations_commands,
-        "database_context",
-        lambda _settings, **_kwargs: nullcontext(factory),
-    )
 
     return factory
 
@@ -350,6 +332,27 @@ def test_real_next_course_command_uses_current_direct_routes(discovery_catalogue
     assert "course-next-stale" not in by_id
     assert "course-next-unrelated" not in by_id
     assert "course-next-inactive" not in by_id
+
+
+def test_runs_a_discovery_report_on_the_custom_basis(discovery_catalogue: object) -> None:
+    """A custom-basis request reports its own canonical set and the completed basis's courses."""
+    completed = command_module.run_next_courses_command(
+        completed_courses=BASIS, display_language="en", include_inferred=True, mode="all"
+    )
+    custom = command_module.run_next_courses_command(
+        custom_courses=BASIS,
+        basis="custom",
+        display_language="en",
+        include_inferred=True,
+        mode="all",
+    )
+    assert custom.basis is DiscoveryBasis.CUSTOM
+    assert custom.selected_group_ids == ()
+    assert custom.completed_group_ids == ()
+    assert custom.custom_group_ids == tuple(sorted(BASIS))
+    assert [result.course.group_id for result in custom.results] == [
+        result.course.group_id for result in completed.results
+    ]
 
 
 def test_real_next_course_command_preserves_official_wins_attribution(
@@ -413,68 +416,6 @@ def test_real_next_course_command_rejects_partial_substitution(discovery_catalog
     assert "course-next-sub" not in {
         result.course.group_id for result in partial_substitution.results
     }
-
-
-@pytest.mark.parametrize(
-    "inputs",
-    [
-        dict(selected_courses=BASIS, completed_courses=(BASIS[0],)),
-        dict(completed_courses=BASIS, include_inferred=True, mode="all"),
-        dict(completed_courses=BASIS, include_inferred=True, mode="at_least_one"),
-        dict(completed_courses=BASIS, include_inferred=True, mode="all", active_only=False),
-        dict(selected_courses=BASIS, completed_courses=(BASIS[0],), basis="selected", mode="all"),
-    ],
-    ids=("completed-subset", "all", "at-least-one", "all-courses", "selected-basis"),
-)
-def test_recommendations_exclude_same_input_real_next_courses(
-    discovery_catalogue: object, inputs: dict[str, object], tmp_path: Path
-) -> None:
-    """Recommendations are similarity-only and never repeat a directly produced next course."""
-    call_kwargs = {"display_language": "en", **inputs}
-    next_report = command_module.run_next_courses_command(**call_kwargs)
-    shared_store = SharedServingStore.build(
-        tmp_path / "serving",
-        dataset_key="discovery-catalogue",
-        academic_year_start=2026,
-        centroids=(
-            CourseCentroid(
-                group_id="dummy",
-                source_version_id="dummy",
-                representative_source_hash="dummy",
-                chunk_count=1,
-                centroid=tuple([0.0] * COURSE_EMBEDDING_DIMENSION),
-            ),
-        ),
-        chunks=(
-            TeachingEmbeddingChunk(
-                chunk_id=uuid4(),
-                group_id="dummy",
-                field=TeachingTextField.CONTENT,
-                language="en",
-                chunk_index=0,
-                text_origin=TeachingTextOrigin.OFFICIAL,
-                character_count=1,
-                embedding=[0.0] * COURSE_EMBEDDING_DIMENSION,
-                source_version_id="dummy",
-                representative_source_hash="dummy",
-            ),
-        ),
-    )
-    recommendation_report = recommendations_commands.run_recommendations_command(
-        **call_kwargs,
-        hub=(0.0,) * COURSE_EMBEDDING_DIMENSION,
-        outcomes_hub=(0.0,) * COURSE_EMBEDDING_DIMENSION,
-        shared_store=shared_store,
-    )
-    assert (
-        RecommendationsReport.model_validate_json(recommendation_report.model_dump_json())
-        == recommendation_report
-    )
-    next_ids = {result.course.group_id for result in next_report.results}
-    assert not next_ids & {
-        result.course.group_id for result in recommendation_report.similarity_results
-    }
-    assert recommendation_report.similarity_results == ()
 
 
 def test_next_courses_uses_assumed_credits_for_credit_bounds(

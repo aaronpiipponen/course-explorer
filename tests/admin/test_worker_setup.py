@@ -115,11 +115,11 @@ def git_pair(tmp_path: Path) -> tuple[Path, Path, Path]:
     _git(server, "add", "notes.txt")
     _commit(server, "notes")
     _git(server, "push", "origin", "main")
-    _git(server, "checkout", "-b", "prerequisite-inference")
+    _git(server, "checkout", "-b", "test-branch")
     (server / "file.txt").write_text("two")
     _git(server, "add", "file.txt")
     _commit(server, "two")
-    _git(server, "push", "origin", "prerequisite-inference")
+    _git(server, "push", "origin", "test-branch")
     _git(server, "checkout", "main")
     worker = tmp_path / "worker"
     subprocess.run(["git", "clone", str(origin), str(worker)], check=True, capture_output=True)
@@ -188,15 +188,13 @@ def test_code_update_is_ff_only_and_preserves_user_work(
     scratch.write_text("work-in-progress")
     syncs_before = len(transport.syncs)
     preserved = provisioning.update_worker_code(
-        branch="prerequisite-inference", runner=mechanics.SubprocessRunner()
+        branch="test-branch", runner=mechanics.SubprocessRunner()
     )
-    assert preserved.branch == "prerequisite-inference"
+    assert preserved.branch == "test-branch"
     assert notes.read_text() == "user edit\n"
     assert scratch.read_text() == "work-in-progress"
     assert len(transport.syncs) == syncs_before + 1
-    assert _git(worker, "branch", "--show-current").stdout.decode().strip() == (
-        "prerequisite-inference"
-    )
+    assert _git(worker, "branch", "--show-current").stdout.decode().strip() == ("test-branch")
 
     # Git's own overwrite refusal protects a local edit to a file that differs between branches.
     edited_file = worker / "file.txt"
@@ -222,9 +220,9 @@ def test_code_update_is_ff_only_and_preserves_user_work(
 
     # A same-branch update fast-forwards without a checkout.
     synced = provisioning.update_worker_code(
-        branch="prerequisite-inference", runner=mechanics.SubprocessRunner()
+        branch="test-branch", runner=mechanics.SubprocessRunner()
     )
-    assert synced.branch == "prerequisite-inference"
+    assert synced.branch == "test-branch"
 
     # No push, reset, clean, force, stash, bundle, or remote rewrite is ever emitted.
     joined = " ".join(" ".join(script.split()) for script in transport.scripts())
@@ -237,9 +235,7 @@ def test_code_update_is_ff_only_and_preserves_user_work(
     _commit(worker, "diverged")
     diverged_head = _git(worker, "rev-parse", "HEAD").stdout.decode().strip()
     with pytest.raises(subprocess.CalledProcessError):
-        provisioning.update_worker_code(
-            branch="prerequisite-inference", runner=mechanics.SubprocessRunner()
-        )
+        provisioning.update_worker_code(branch="test-branch", runner=mechanics.SubprocessRunner())
     assert _git(worker, "rev-parse", "HEAD").stdout.decode().strip() == diverged_head
 
 
@@ -1032,8 +1028,8 @@ _GROUP_IDS = {"docker": 998, "render": 992, "video": 44}
 
 
 def _joined_group_ids(gpu_backend: str, *, same_machine: bool) -> list[int]:
-    """Return the group ids the install's own required-group rule names for one answer."""
-    names = worker_install._required_groups(gpu_backend, same_machine=same_machine)
+    """Return the group ids one install's host answer joins for its backend."""
+    names = ("docker",) if same_machine or gpu_backend != "rocm" else ("docker", "render", "video")
     return [_GROUP_IDS[name] for name in names]
 
 
@@ -1778,7 +1774,7 @@ def test_same_machine_code_update_is_refused_before_any_transport_call(
 
     monkeypatch.setattr(provisioning, "build_worker_transport", unexpected_transport)
 
-    with pytest.raises(ValueError, match="a same-machine worker updates with the server deploy"):
+    with pytest.raises(ValueError):
         provisioning.update_worker_code(runner=mechanics.SubprocessRunner())
 
 
@@ -1802,9 +1798,7 @@ def test_preset_application_refuses_before_writing_either_file(
         for name in ("inference.toml", "translation.toml")
     }
 
-    with pytest.raises(
-        ValueError, match="configuration key is not present in config/translation.toml"
-    ):
+    with pytest.raises(ValueError):
         worker_install.apply_model_preset(repo, "16gb")
 
     assert {

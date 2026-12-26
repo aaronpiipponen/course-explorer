@@ -355,8 +355,8 @@
           "use_ids": ["u:9b9b4f9af9fdda9092716510"]
         },
         {
-          "mark_node_ids": ["s:root:d:dbe06187b3e0044a3cc25550"],
-          "node_ids": ["s:root:d:dbe06187b3e0044a3cc25550"],
+          "mark_node_ids": [],
+          "node_ids": ["course:root"],
           "owner_group_id": "root",
           "piece_id": "p:3e3d4ea1f72ccedda6b7c7b6",
           "support_id": "s:root:p:3e3d4ea1f72ccedda6b7c7b6",
@@ -440,27 +440,21 @@
       "members": [
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:16acf7557ff2a4f4d98a5e09",
-          "source_node_id": "s:root:d:dbe06187b3e0044a3cc25550",
-          "target_node_id": "course:active-a"
-        },
-        {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:1e4d747d1b0a09920f8c0e38",
-          "source_node_id": "s:root:d:dbe06187b3e0044a3cc25550",
+          "member_id": "m:0fd6d38055e69b5aa2b6ebe0",
+          "source_node_id": "course:root",
           "target_node_id": "course:inactive-c"
         },
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:2e21a414ae087b87d045ac28",
-          "source_node_id": "s:root:d:dbe06187b3e0044a3cc25550",
-          "target_node_id": "course:inactive-b"
+          "member_id": "m:7a68b5caf270db25700c7ed1",
+          "source_node_id": "course:root",
+          "target_node_id": "course:active-a"
         },
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:305f3bb85932783ac712cc3e",
+          "member_id": "m:e4b2c0a3458d70f60640ebd3",
           "source_node_id": "course:root",
-          "target_node_id": "s:root:d:dbe06187b3e0044a3cc25550"
+          "target_node_id": "course:inactive-b"
         }
       ],
       "modules": [],
@@ -552,43 +546,43 @@
       ],
       "projection_contexts": [
         {
-          "children": [],
-          "context_id": "c:05b9ad9e9b95ad33e6bdc6a8",
-          "member_ids": ["m:16acf7557ff2a4f4d98a5e09"],
-          "owner_group_id": "root",
-          "piece_id": "p:7fa1a3cd6277e556ab232b19"
-        },
-        {
           "children": [
             {
-              "context_id": "c:05b9ad9e9b95ad33e6bdc6a8",
+              "context_id": "c:63b1268f338c825603b6e9a1",
               "slot": 0
             },
             {
-              "context_id": "c:a2cbdf82eb4fb0a4a3f43f79",
+              "context_id": "c:71db61b90e252fe4582a9da6",
               "slot": 1
             },
             {
-              "context_id": "c:916d4b959d62675196752b2f",
+              "context_id": "c:63d72fcd30e4fdd20d20f59e",
               "slot": 2
             }
           ],
           "context_id": "c:4dfbb8ff215355e7fc4092eb",
-          "member_ids": ["m:305f3bb85932783ac712cc3e"],
+          "member_ids": [],
           "owner_group_id": "root",
           "piece_id": "p:3e3d4ea1f72ccedda6b7c7b6"
         },
         {
           "children": [],
-          "context_id": "c:916d4b959d62675196752b2f",
-          "member_ids": ["m:1e4d747d1b0a09920f8c0e38"],
+          "context_id": "c:63b1268f338c825603b6e9a1",
+          "member_ids": ["m:7a68b5caf270db25700c7ed1"],
+          "owner_group_id": "root",
+          "piece_id": "p:7fa1a3cd6277e556ab232b19"
+        },
+        {
+          "children": [],
+          "context_id": "c:63d72fcd30e4fdd20d20f59e",
+          "member_ids": ["m:0fd6d38055e69b5aa2b6ebe0"],
           "owner_group_id": "root",
           "piece_id": "p:f00aba906ae5740e166c6fa6"
         },
         {
           "children": [],
-          "context_id": "c:a2cbdf82eb4fb0a4a3f43f79",
-          "member_ids": ["m:2e21a414ae087b87d045ac28"],
+          "context_id": "c:71db61b90e252fe4582a9da6",
+          "member_ids": ["m:e4b2c0a3458d70f60640ebd3"],
           "owner_group_id": "root",
           "piece_id": "p:3907765dca790cfe6ad15032"
         }
@@ -668,8 +662,8 @@
           "use_ids": ["u:f8e30fb356c4142628f306fe"]
         },
         {
-          "mark_node_ids": ["s:root:d:922b2aed0aa1761ec031d67f"],
-          "node_ids": ["s:root:d:922b2aed0aa1761ec031d67f"],
+          "mark_node_ids": [],
+          "node_ids": ["course:root"],
           "owner_group_id": "root",
           "piece_id": "p:bf5f88be14e0d8c00a36f548",
           "support_id": "s:root:p:bf5f88be14e0d8c00a36f548",
@@ -751,27 +745,21 @@
         },
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:26b442e4f2ea792e4cce30b8",
-          "source_node_id": "s:root:d:922b2aed0aa1761ec031d67f",
-          "target_node_id": "s:root:d:2accf84e5502fdd071236d15"
-        },
-        {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
           "member_id": "m:2d8ee2468ee71488136d3f64",
           "source_node_id": "s:root:d:2accf84e5502fdd071236d15",
           "target_node_id": "course:inactive-c"
         },
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:bfd8fbd89277695ccdc9dbf9",
-          "source_node_id": "s:root:d:2accf84e5502fdd071236d15",
-          "target_node_id": "course:active-a"
+          "member_id": "m:648fbe11120b850d1c027a2f",
+          "source_node_id": "course:root",
+          "target_node_id": "s:root:d:2accf84e5502fdd071236d15"
         },
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:ef002cb59e87dbcddc7f869a",
-          "source_node_id": "course:root",
-          "target_node_id": "s:root:d:922b2aed0aa1761ec031d67f"
+          "member_id": "m:bfd8fbd89277695ccdc9dbf9",
+          "source_node_id": "s:root:d:2accf84e5502fdd071236d15",
+          "target_node_id": "course:active-a"
         }
       ],
       "modules": [],
@@ -904,20 +892,20 @@
               "slot": 2
             }
           ],
-          "context_id": "c:2e45f2444ee8e81cb65b5399",
-          "member_ids": ["m:26b442e4f2ea792e4cce30b8"],
+          "context_id": "c:2a16ef32b063cb405cb2a983",
+          "member_ids": ["m:648fbe11120b850d1c027a2f"],
           "owner_group_id": "root",
           "piece_id": "p:3e9304745bba6b479d7eb59a"
         },
         {
           "children": [
             {
-              "context_id": "c:2e45f2444ee8e81cb65b5399",
+              "context_id": "c:2a16ef32b063cb405cb2a983",
               "slot": 0
             }
           ],
           "context_id": "c:4fce0bcabc6fa9fafc76b53a",
-          "member_ids": ["m:ef002cb59e87dbcddc7f869a"],
+          "member_ids": [],
           "owner_group_id": "root",
           "piece_id": "p:bf5f88be14e0d8c00a36f548"
         },
@@ -1011,8 +999,8 @@
           "use_ids": ["u:a46bfe832a1dbc8ec90ad392"]
         },
         {
-          "mark_node_ids": ["s:root:d:fc0b287cf6393c3d7cd4e64f"],
-          "node_ids": ["s:root:d:fc0b287cf6393c3d7cd4e64f"],
+          "mark_node_ids": [],
+          "node_ids": ["course:root"],
           "owner_group_id": "root",
           "piece_id": "p:2459e23b59f26fe5291c4f77",
           "support_id": "s:root:p:2459e23b59f26fe5291c4f77",
@@ -1118,8 +1106,8 @@
       "members": [
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:40d24fcf56d34a5e8f5a4afe",
-          "source_node_id": "s:root:d:fc0b287cf6393c3d7cd4e64f",
+          "member_id": "m:39599e3963dc76571b63aded",
+          "source_node_id": "course:root",
           "target_node_id": "s:root:d:69eb9a2f02df1678998edf0e"
         },
         {
@@ -1127,12 +1115,6 @@
           "member_id": "m:a5b91f6777de8dbfa12fc565",
           "source_node_id": "course:active-head",
           "target_node_id": "course:deep-tail"
-        },
-        {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:a756ab74a6093f5ea56e6323",
-          "source_node_id": "course:root",
-          "target_node_id": "s:root:d:fc0b287cf6393c3d7cd4e64f"
         },
         {
           "fact_id": "f:701dc8a8bc8482b7f38d433f",
@@ -1295,20 +1277,20 @@
               "slot": 1
             }
           ],
-          "context_id": "c:1af8ce9d5ad1d72072c08ba6",
-          "member_ids": ["m:40d24fcf56d34a5e8f5a4afe"],
+          "context_id": "c:527fc3688f055b51f3c9b576",
+          "member_ids": ["m:39599e3963dc76571b63aded"],
           "owner_group_id": "root",
           "piece_id": "p:cccdefcef8fc36ee851a0886"
         },
         {
           "children": [
             {
-              "context_id": "c:1af8ce9d5ad1d72072c08ba6",
+              "context_id": "c:527fc3688f055b51f3c9b576",
               "slot": 0
             }
           ],
           "context_id": "c:5a1989616fe80ada3bd5c9f2",
-          "member_ids": ["m:a756ab74a6093f5ea56e6323"],
+          "member_ids": [],
           "owner_group_id": "root",
           "piece_id": "p:2459e23b59f26fe5291c4f77"
         },
@@ -1428,8 +1410,8 @@
           "use_ids": ["u:190fff0b762527e992727c31"]
         },
         {
-          "mark_node_ids": ["s:root:d:73ecbf57f3e5438658f192c3"],
-          "node_ids": ["s:root:d:73ecbf57f3e5438658f192c3"],
+          "mark_node_ids": [],
+          "node_ids": ["s:root:d:f668b9fabc76c56e6d75c3b7"],
           "owner_group_id": "root",
           "piece_id": "p:a49e229032f11a5dd81b8a2b",
           "support_id": "s:root:p:a49e229032f11a5dd81b8a2b",
@@ -1437,7 +1419,7 @@
         },
         {
           "mark_node_ids": [],
-          "node_ids": ["s:root:d:1884c2341c4e7dc42482621b"],
+          "node_ids": ["s:root:d:f668b9fabc76c56e6d75c3b7"],
           "owner_group_id": "root",
           "piece_id": "p:df234e565ce22713ae17cec4",
           "support_id": "s:root:p:df234e565ce22713ae17cec4",
@@ -1513,33 +1495,27 @@
       "members": [
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:19de9c97da6ee7620bc01b00",
-          "source_node_id": "s:root:d:73ecbf57f3e5438658f192c3",
-          "target_node_id": "course:inactive-nested"
-        },
-        {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:397f1c69a57b2a4dff6489aa",
-          "source_node_id": "s:root:d:1884c2341c4e7dc42482621b",
+          "member_id": "m:1dfe13853a32a5a095ad2627",
+          "source_node_id": "s:root:d:f668b9fabc76c56e6d75c3b7",
           "target_node_id": "course:inactive-sibling"
         },
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:6392735037cb609cbaa611d3",
-          "source_node_id": "s:root:d:73ecbf57f3e5438658f192c3",
+          "member_id": "m:27e0eb730ee61ce77405cd7f",
+          "source_node_id": "course:root",
+          "target_node_id": "s:root:d:f668b9fabc76c56e6d75c3b7"
+        },
+        {
+          "fact_id": "f:60e71a4bcbed67b803e3c397",
+          "member_id": "m:332422fda8ddb1bd263f9291",
+          "source_node_id": "s:root:d:f668b9fabc76c56e6d75c3b7",
           "target_node_id": "course:active-nested"
         },
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:6af1f5c0714a0695bbe312fa",
-          "source_node_id": "course:root",
-          "target_node_id": "s:root:d:1884c2341c4e7dc42482621b"
-        },
-        {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:feea50af1629a6ae1f218510",
-          "source_node_id": "s:root:d:1884c2341c4e7dc42482621b",
-          "target_node_id": "s:root:d:73ecbf57f3e5438658f192c3"
+          "member_id": "m:f8f8dc9742c714b24e2a4913",
+          "source_node_id": "s:root:d:f668b9fabc76c56e6d75c3b7",
+          "target_node_id": "course:inactive-nested"
         }
       ],
       "modules": [],
@@ -1654,56 +1630,56 @@
       "projection_contexts": [
         {
           "children": [],
-          "context_id": "c:09a78f95d9dd036b8b1fa28d",
-          "member_ids": ["m:6392735037cb609cbaa611d3"],
+          "context_id": "c:4c5e53e82b0c0cfd58ac833d",
+          "member_ids": ["m:332422fda8ddb1bd263f9291"],
           "owner_group_id": "root",
           "piece_id": "p:7b4e89abef4944a5d6ae4ad6"
         },
         {
           "children": [
             {
-              "context_id": "c:ede80a92b00a44f33ad79ec8",
+              "context_id": "c:ad7bd9867d7e0c8f0f5964bf",
               "slot": 0
             },
             {
-              "context_id": "c:d474413624e5c48b44a62c3a",
+              "context_id": "c:ccbf807f9be5c6e99bada411",
               "slot": 1
             }
           ],
           "context_id": "c:4f731b03bbab039f46eb649f",
-          "member_ids": ["m:6af1f5c0714a0695bbe312fa"],
+          "member_ids": ["m:27e0eb730ee61ce77405cd7f"],
           "owner_group_id": "root",
           "piece_id": "p:df234e565ce22713ae17cec4"
         },
         {
-          "children": [],
-          "context_id": "c:d474413624e5c48b44a62c3a",
-          "member_ids": ["m:397f1c69a57b2a4dff6489aa"],
-          "owner_group_id": "root",
-          "piece_id": "p:532c0228fd4dca34b8108cf0"
-        },
-        {
           "children": [
             {
-              "context_id": "c:09a78f95d9dd036b8b1fa28d",
+              "context_id": "c:4c5e53e82b0c0cfd58ac833d",
               "slot": 0
             },
             {
-              "context_id": "c:ee65e979f6441f2e933f1496",
+              "context_id": "c:c4ef61c5a75e62babcf18102",
               "slot": 1
             }
           ],
-          "context_id": "c:ede80a92b00a44f33ad79ec8",
-          "member_ids": ["m:feea50af1629a6ae1f218510"],
+          "context_id": "c:ad7bd9867d7e0c8f0f5964bf",
+          "member_ids": [],
           "owner_group_id": "root",
           "piece_id": "p:a49e229032f11a5dd81b8a2b"
         },
         {
           "children": [],
-          "context_id": "c:ee65e979f6441f2e933f1496",
-          "member_ids": ["m:19de9c97da6ee7620bc01b00"],
+          "context_id": "c:c4ef61c5a75e62babcf18102",
+          "member_ids": ["m:f8f8dc9742c714b24e2a4913"],
           "owner_group_id": "root",
           "piece_id": "p:fd327c4cca7e04fb6a293399"
+        },
+        {
+          "children": [],
+          "context_id": "c:ccbf807f9be5c6e99bada411",
+          "member_ids": ["m:1dfe13853a32a5a095ad2627"],
+          "owner_group_id": "root",
+          "piece_id": "p:532c0228fd4dca34b8108cf0"
         }
       ],
       "projection_root_context_id": "c:4f731b03bbab039f46eb649f",
@@ -1775,16 +1751,16 @@
           "use_ids": ["u:4c049d5b61f8c53537bae95c"]
         },
         {
-          "mark_node_ids": ["s:root:d:1226aa800141c82be06fa00f"],
-          "node_ids": ["s:root:d:1226aa800141c82be06fa00f"],
+          "mark_node_ids": [],
+          "node_ids": ["course:root"],
           "owner_group_id": "root",
           "piece_id": "p:8763521e20937fdc2c92ed0b",
           "support_id": "s:root:p:8763521e20937fdc2c92ed0b",
           "use_ids": ["u:4d7bf9d692fe961558b89682"]
         },
         {
-          "mark_node_ids": ["s:root:d:50c2a82e627ba57fb81db32d"],
-          "node_ids": ["s:root:d:50c2a82e627ba57fb81db32d"],
+          "mark_node_ids": [],
+          "node_ids": ["course:root"],
           "owner_group_id": "root",
           "piece_id": "p:a9757915a89168bb049a9369",
           "support_id": "s:root:p:a9757915a89168bb049a9369",
@@ -1868,33 +1844,21 @@
       "members": [
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:2088cc336c6c83b36a680113",
+          "member_id": "m:4d1d70d2142d2a23e7f50337",
           "source_node_id": "course:root",
-          "target_node_id": "s:root:d:50c2a82e627ba57fb81db32d"
-        },
-        {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:2c1c4fdc178706df5d7ebfce",
-          "source_node_id": "s:root:d:1226aa800141c82be06fa00f",
           "target_node_id": "course:credit-high"
         },
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:6aa0054c32fe50f63f8ba82c",
-          "source_node_id": "s:root:d:1226aa800141c82be06fa00f",
-          "target_node_id": "course:credit-fit-inactive"
-        },
-        {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:7ce826893d88c30b5a0d1e83",
-          "source_node_id": "s:root:d:1226aa800141c82be06fa00f",
+          "member_id": "m:9d06153a04fb4decadbfc2cd",
+          "source_node_id": "course:root",
           "target_node_id": "course:credit-low"
         },
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:e7623dddeab0447dbffb5de2",
-          "source_node_id": "s:root:d:50c2a82e627ba57fb81db32d",
-          "target_node_id": "s:root:d:1226aa800141c82be06fa00f"
+          "member_id": "m:a646ffda6cff40acda9cac43",
+          "source_node_id": "course:root",
+          "target_node_id": "course:credit-fit-inactive"
         }
       ],
       "modules": [],
@@ -2007,56 +1971,56 @@
       "projection_contexts": [
         {
           "children": [],
-          "context_id": "c:3408fd775b802b7d895c0152",
-          "member_ids": ["m:6aa0054c32fe50f63f8ba82c"],
-          "owner_group_id": "root",
-          "piece_id": "p:7f2c227ac978d8737a0b51ff"
-        },
-        {
-          "children": [],
-          "context_id": "c:4c49351e72b441e752c0899b",
-          "member_ids": ["m:2c1c4fdc178706df5d7ebfce"],
+          "context_id": "c:2f0d67b32c5c69fc180a4eda",
+          "member_ids": ["m:4d1d70d2142d2a23e7f50337"],
           "owner_group_id": "root",
           "piece_id": "p:d7dda706847f7147789e2f5e"
         },
         {
           "children": [
             {
-              "context_id": "c:9ccb247083328f50a2af9c7c",
+              "context_id": "c:dfd14cfa7fdfbbe5133efda2",
               "slot": 0
             }
           ],
           "context_id": "c:9ad3a197dbeb624d6c290198",
-          "member_ids": ["m:2088cc336c6c83b36a680113"],
+          "member_ids": [],
           "owner_group_id": "root",
           "piece_id": "p:a9757915a89168bb049a9369"
         },
         {
-          "children": [
-            {
-              "context_id": "c:e0156019d773d94b43704107",
-              "slot": 0
-            },
-            {
-              "context_id": "c:4c49351e72b441e752c0899b",
-              "slot": 1
-            },
-            {
-              "context_id": "c:3408fd775b802b7d895c0152",
-              "slot": 2
-            }
-          ],
-          "context_id": "c:9ccb247083328f50a2af9c7c",
-          "member_ids": ["m:e7623dddeab0447dbffb5de2"],
+          "children": [],
+          "context_id": "c:a1c81610fcfcacb451d7dcec",
+          "member_ids": ["m:9d06153a04fb4decadbfc2cd"],
           "owner_group_id": "root",
-          "piece_id": "p:8763521e20937fdc2c92ed0b"
+          "piece_id": "p:f102058a02a3b6410b56fb46"
         },
         {
           "children": [],
-          "context_id": "c:e0156019d773d94b43704107",
-          "member_ids": ["m:7ce826893d88c30b5a0d1e83"],
+          "context_id": "c:d23a07c3106e71c28c53c5fc",
+          "member_ids": ["m:a646ffda6cff40acda9cac43"],
           "owner_group_id": "root",
-          "piece_id": "p:f102058a02a3b6410b56fb46"
+          "piece_id": "p:7f2c227ac978d8737a0b51ff"
+        },
+        {
+          "children": [
+            {
+              "context_id": "c:a1c81610fcfcacb451d7dcec",
+              "slot": 0
+            },
+            {
+              "context_id": "c:2f0d67b32c5c69fc180a4eda",
+              "slot": 1
+            },
+            {
+              "context_id": "c:d23a07c3106e71c28c53c5fc",
+              "slot": 2
+            }
+          ],
+          "context_id": "c:dfd14cfa7fdfbbe5133efda2",
+          "member_ids": [],
+          "owner_group_id": "root",
+          "piece_id": "p:8763521e20937fdc2c92ed0b"
         }
       ],
       "projection_root_context_id": "c:9ad3a197dbeb624d6c290198",
@@ -2127,7 +2091,7 @@
         },
         {
           "mark_node_ids": [],
-          "node_ids": ["s:root:d:babde7a35cf2199d959d7059"],
+          "node_ids": ["s:root:d:9636931758deb858467e40c0"],
           "owner_group_id": "root",
           "piece_id": "p:2fc5198eb6756c0f5d69e5bc",
           "support_id": "s:root:p:2fc5198eb6756c0f5d69e5bc",
@@ -2142,8 +2106,8 @@
           "use_ids": ["u:190fff0b762527e992727c31"]
         },
         {
-          "mark_node_ids": ["s:root:d:73ecbf57f3e5438658f192c3"],
-          "node_ids": ["s:root:d:73ecbf57f3e5438658f192c3"],
+          "mark_node_ids": [],
+          "node_ids": ["s:root:d:9636931758deb858467e40c0"],
           "owner_group_id": "root",
           "piece_id": "p:a49e229032f11a5dd81b8a2b",
           "support_id": "s:root:p:a49e229032f11a5dd81b8a2b",
@@ -2219,32 +2183,26 @@
       "members": [
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:0cdf2edd432f7ad4f2295ca3",
-          "source_node_id": "s:root:d:babde7a35cf2199d959d7059",
-          "target_node_id": "s:root:d:73ecbf57f3e5438658f192c3"
-        },
-        {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:11fdd56b8e53deafc5183620",
-          "source_node_id": "course:root",
-          "target_node_id": "s:root:d:babde7a35cf2199d959d7059"
-        },
-        {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:19de9c97da6ee7620bc01b00",
-          "source_node_id": "s:root:d:73ecbf57f3e5438658f192c3",
-          "target_node_id": "course:inactive-nested"
-        },
-        {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:2cbf52f92ca22ae50a04d728",
-          "source_node_id": "s:root:d:babde7a35cf2199d959d7059",
+          "member_id": "m:4c956bf4694699cdb0fcb9ce",
+          "source_node_id": "s:root:d:9636931758deb858467e40c0",
           "target_node_id": "course:active-ok"
         },
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:6392735037cb609cbaa611d3",
-          "source_node_id": "s:root:d:73ecbf57f3e5438658f192c3",
+          "member_id": "m:8ca312ac658ff513961c92aa",
+          "source_node_id": "s:root:d:9636931758deb858467e40c0",
+          "target_node_id": "course:inactive-nested"
+        },
+        {
+          "fact_id": "f:60e71a4bcbed67b803e3c397",
+          "member_id": "m:8fb0fbe297ec0ce6beaef3bc",
+          "source_node_id": "course:root",
+          "target_node_id": "s:root:d:9636931758deb858467e40c0"
+        },
+        {
+          "fact_id": "f:60e71a4bcbed67b803e3c397",
+          "member_id": "m:e487ccebc1c8cdd885320751",
+          "source_node_id": "s:root:d:9636931758deb858467e40c0",
           "target_node_id": "course:active-nested"
         }
       ],
@@ -2361,53 +2319,53 @@
         {
           "children": [
             {
-              "context_id": "c:09a78f95d9dd036b8b1fa28d",
+              "context_id": "c:6a8ebef86c6f72f6fe4beb87",
               "slot": 0
             },
             {
-              "context_id": "c:ee65e979f6441f2e933f1496",
+              "context_id": "c:b0e3d390c6c4c828b0910e89",
               "slot": 1
             }
           ],
-          "context_id": "c:02806181a1774cb7bf90dda7",
-          "member_ids": ["m:0cdf2edd432f7ad4f2295ca3"],
+          "context_id": "c:13018d184f4e9938a7ba74f1",
+          "member_ids": [],
           "owner_group_id": "root",
           "piece_id": "p:a49e229032f11a5dd81b8a2b"
         },
         {
-          "children": [],
-          "context_id": "c:09a78f95d9dd036b8b1fa28d",
-          "member_ids": ["m:6392735037cb609cbaa611d3"],
-          "owner_group_id": "root",
-          "piece_id": "p:7b4e89abef4944a5d6ae4ad6"
-        },
-        {
           "children": [
             {
-              "context_id": "c:02806181a1774cb7bf90dda7",
+              "context_id": "c:13018d184f4e9938a7ba74f1",
               "slot": 0
             },
             {
-              "context_id": "c:ab5ae469e25d9559064eb96c",
+              "context_id": "c:721984f9299da7e6db26c13d",
               "slot": 1
             }
           ],
           "context_id": "c:1649abb7f57c2b8a48b8028c",
-          "member_ids": ["m:11fdd56b8e53deafc5183620"],
+          "member_ids": ["m:8fb0fbe297ec0ce6beaef3bc"],
           "owner_group_id": "root",
           "piece_id": "p:2fc5198eb6756c0f5d69e5bc"
         },
         {
           "children": [],
-          "context_id": "c:ab5ae469e25d9559064eb96c",
-          "member_ids": ["m:2cbf52f92ca22ae50a04d728"],
+          "context_id": "c:6a8ebef86c6f72f6fe4beb87",
+          "member_ids": ["m:e487ccebc1c8cdd885320751"],
+          "owner_group_id": "root",
+          "piece_id": "p:7b4e89abef4944a5d6ae4ad6"
+        },
+        {
+          "children": [],
+          "context_id": "c:721984f9299da7e6db26c13d",
+          "member_ids": ["m:4c956bf4694699cdb0fcb9ce"],
           "owner_group_id": "root",
           "piece_id": "p:250413d4f2a81fb70cdc5be7"
         },
         {
           "children": [],
-          "context_id": "c:ee65e979f6441f2e933f1496",
-          "member_ids": ["m:19de9c97da6ee7620bc01b00"],
+          "context_id": "c:b0e3d390c6c4c828b0910e89",
+          "member_ids": ["m:8ca312ac658ff513961c92aa"],
           "owner_group_id": "root",
           "piece_id": "p:fd327c4cca7e04fb6a293399"
         }
@@ -2473,36 +2431,36 @@
       "active_only": true,
       "bindings": [
         {
-          "mark_node_ids": ["s:root:d:c0767f063d5a1f957c0820b0"],
-          "node_ids": ["s:root:d:c0767f063d5a1f957c0820b0"],
+          "mark_node_ids": [],
+          "node_ids": ["s:root:d:d324e14fa1e52376ab2247dc"],
           "owner_group_id": "root",
           "piece_id": "p:1721ac035a8dad9b77050ac9",
           "support_id": "s:root:p:1721ac035a8dad9b77050ac9",
-          "use_ids": ["u:b960e818dbf5bf8a94e9400b"]
+          "use_ids": ["u:de76e301aa7b571b1e79340e"]
         },
         {
-          "mark_node_ids": ["s:root:d:4f71328504cf5c97a72a4a1a"],
-          "node_ids": ["s:root:d:4f71328504cf5c97a72a4a1a"],
+          "mark_node_ids": ["s:root:d:d324e14fa1e52376ab2247dc"],
+          "node_ids": ["s:root:d:d324e14fa1e52376ab2247dc"],
           "owner_group_id": "root",
           "piece_id": "p:1b81c355c1cb8d5e67ae1010",
           "support_id": "s:root:p:1b81c355c1cb8d5e67ae1010",
-          "use_ids": ["u:d6942afcf6b688622ede9385"]
-        },
-        {
-          "mark_node_ids": ["s:root:d:301fe5d5912ebf0dd475b282"],
-          "node_ids": ["s:root:d:301fe5d5912ebf0dd475b282"],
-          "owner_group_id": "root",
-          "piece_id": "p:3e95167acbfff04e61ca0d59",
-          "support_id": "s:root:p:3e95167acbfff04e61ca0d59",
-          "use_ids": ["u:a8e871111791154fef69409e"]
+          "use_ids": ["u:c213d98e4b6f42a64bf38b65"]
         },
         {
           "mark_node_ids": [],
-          "node_ids": ["s:root:d:c0767f063d5a1f957c0820b0"],
+          "node_ids": ["s:root:d:d324e14fa1e52376ab2247dc"],
+          "owner_group_id": "root",
+          "piece_id": "p:3e95167acbfff04e61ca0d59",
+          "support_id": "s:root:p:3e95167acbfff04e61ca0d59",
+          "use_ids": ["u:6cf5403978f05406a6d653f6"]
+        },
+        {
+          "mark_node_ids": [],
+          "node_ids": ["s:root:d:d324e14fa1e52376ab2247dc"],
           "owner_group_id": "root",
           "piece_id": "p:a1a13b182079175ec77a5010",
           "support_id": "s:root:p:a1a13b182079175ec77a5010",
-          "use_ids": ["u:6f96ccbf44f71f70d353595e"]
+          "use_ids": ["u:c32dd9a84aeb7c2074fb36ff"]
         }
       ],
       "completed_node_keys": [],
@@ -2552,37 +2510,21 @@
       "inferred_coverage": [],
       "members": [
         {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:20ad26f9cf23f0120dd700b3",
-          "source_node_id": "s:root:d:c0767f063d5a1f957c0820b0",
-          "target_node_id": "s:root:d:57edfd335984613a82f748fc"
-        },
-        {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:356a06e4a3ec6f4d22f2b15f",
-          "source_node_id": "s:root:d:301fe5d5912ebf0dd475b282",
-          "target_node_id": "s:root:d:c0767f063d5a1f957c0820b0"
-        },
-        {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:6e5da866772cb6cc1a54aa23",
-          "source_node_id": "s:root:d:4f71328504cf5c97a72a4a1a",
-          "target_node_id": "s:root:d:301fe5d5912ebf0dd475b282"
-        },
-        {
           "fact_id": "f:701dc8a8bc8482b7f38d433f",
-          "member_id": "m:be2e31226b03a6e3a20842a8",
+          "member_id": "m:c5554d00b3e64f9730f9640e",
           "source_node_id": "course:root",
-          "target_node_id": "s:root:d:4f71328504cf5c97a72a4a1a"
+          "target_node_id": "s:root:d:d324e14fa1e52376ab2247dc"
         }
       ],
       "modules": [
         {
           "code": null,
+          "credits_max": null,
+          "credits_min": null,
           "group_id": "module-zero",
           "module_type": "StudyModule",
           "name_en": "Module module-zero-v1",
-          "name_fi": null,
+          "name_fi": "Module module-zero-v1",
           "source_version_id": "module-zero-v1"
         }
       ],
@@ -2670,85 +2612,85 @@
       ],
       "projection_contexts": [
         {
-          "children": [
-            {
-              "context_id": "c:ac925d8d8946c14701c18932",
-              "slot": 0
-            }
-          ],
-          "context_id": "c:07b5915d493a959dd8111a34",
-          "member_ids": ["m:6e5da866772cb6cc1a54aa23"],
+          "children": [],
+          "context_id": "c:4f39e52cdbd820ac85b6985e",
+          "member_ids": [],
           "owner_group_id": "root",
-          "piece_id": "p:3e95167acbfff04e61ca0d59"
+          "piece_id": "p:a1a13b182079175ec77a5010"
         },
         {
           "children": [
             {
-              "context_id": "c:07b5915d493a959dd8111a34",
+              "context_id": "c:cf3f82371ff9869ef0d3febf",
               "slot": 0
             }
           ],
-          "context_id": "c:60bf598a6f27fe23135ae849",
-          "member_ids": ["m:be2e31226b03a6e3a20842a8"],
+          "context_id": "c:7630eb721d8f7226ded8f705",
+          "member_ids": ["m:c5554d00b3e64f9730f9640e"],
           "owner_group_id": "root",
           "piece_id": "p:1b81c355c1cb8d5e67ae1010"
         },
         {
           "children": [
             {
-              "context_id": "c:d909468ad6f479209245d235",
+              "context_id": "c:e0407a1720dd11106b07da8e",
               "slot": 0
             }
           ],
-          "context_id": "c:ac925d8d8946c14701c18932",
-          "member_ids": ["m:356a06e4a3ec6f4d22f2b15f"],
+          "context_id": "c:cf3f82371ff9869ef0d3febf",
+          "member_ids": [],
           "owner_group_id": "root",
-          "piece_id": "p:1721ac035a8dad9b77050ac9"
+          "piece_id": "p:3e95167acbfff04e61ca0d59"
         },
         {
-          "children": [],
-          "context_id": "c:d909468ad6f479209245d235",
-          "member_ids": ["m:20ad26f9cf23f0120dd700b3"],
+          "children": [
+            {
+              "context_id": "c:4f39e52cdbd820ac85b6985e",
+              "slot": 0
+            }
+          ],
+          "context_id": "c:e0407a1720dd11106b07da8e",
+          "member_ids": [],
           "owner_group_id": "root",
-          "piece_id": "p:a1a13b182079175ec77a5010"
+          "piece_id": "p:1721ac035a8dad9b77050ac9"
         }
       ],
-      "projection_root_context_id": "c:60bf598a6f27fe23135ae849",
+      "projection_root_context_id": "c:7630eb721d8f7226ded8f705",
       "root_diagnostic_ids": [],
       "root_group_id": "root",
-      "root_use_id": "u:d6942afcf6b688622ede9385",
+      "root_use_id": "u:c213d98e4b6f42a64bf38b65",
       "uses": [
+        {
+          "children": ["u:de76e301aa7b571b1e79340e"],
+          "diagnostic_ids": [],
+          "fact_id": "f:60e71a4bcbed67b803e3c397",
+          "member_group_ids": [],
+          "piece_id": "p:3e95167acbfff04e61ca0d59",
+          "use_id": "u:6cf5403978f05406a6d653f6"
+        },
+        {
+          "children": ["u:6cf5403978f05406a6d653f6"],
+          "diagnostic_ids": [],
+          "fact_id": "f:701dc8a8bc8482b7f38d433f",
+          "member_group_ids": ["inactive"],
+          "piece_id": "p:1b81c355c1cb8d5e67ae1010",
+          "use_id": "u:c213d98e4b6f42a64bf38b65"
+        },
         {
           "children": [],
           "diagnostic_ids": [],
           "fact_id": "f:60e71a4bcbed67b803e3c397",
           "member_group_ids": [],
           "piece_id": "p:a1a13b182079175ec77a5010",
-          "use_id": "u:6f96ccbf44f71f70d353595e"
+          "use_id": "u:c32dd9a84aeb7c2074fb36ff"
         },
         {
-          "children": ["u:b960e818dbf5bf8a94e9400b"],
-          "diagnostic_ids": [],
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_group_ids": [],
-          "piece_id": "p:3e95167acbfff04e61ca0d59",
-          "use_id": "u:a8e871111791154fef69409e"
-        },
-        {
-          "children": ["u:6f96ccbf44f71f70d353595e"],
+          "children": ["u:c32dd9a84aeb7c2074fb36ff"],
           "diagnostic_ids": [],
           "fact_id": "f:60e71a4bcbed67b803e3c397",
           "member_group_ids": [],
           "piece_id": "p:1721ac035a8dad9b77050ac9",
-          "use_id": "u:b960e818dbf5bf8a94e9400b"
-        },
-        {
-          "children": ["u:a8e871111791154fef69409e"],
-          "diagnostic_ids": [],
-          "fact_id": "f:701dc8a8bc8482b7f38d433f",
-          "member_group_ids": ["inactive"],
-          "piece_id": "p:1b81c355c1cb8d5e67ae1010",
-          "use_id": "u:d6942afcf6b688622ede9385"
+          "use_id": "u:de76e301aa7b571b1e79340e"
         }
       ]
     }
@@ -2760,36 +2702,36 @@
       "active_only": true,
       "bindings": [
         {
-          "mark_node_ids": ["s:root:d:055ce96d4738b0b8de0ea760"],
-          "node_ids": ["s:root:d:055ce96d4738b0b8de0ea760"],
+          "mark_node_ids": [],
+          "node_ids": ["s:root:d:d324e14fa1e52376ab2247dc"],
           "owner_group_id": "root",
           "piece_id": "p:07fff51d4afd2d6af9acbac9",
           "support_id": "s:root:p:07fff51d4afd2d6af9acbac9",
-          "use_ids": ["u:72357585f54fef66b635a437"]
-        },
-        {
-          "mark_node_ids": ["s:root:d:c0767f063d5a1f957c0820b0"],
-          "node_ids": ["s:root:d:c0767f063d5a1f957c0820b0"],
-          "owner_group_id": "root",
-          "piece_id": "p:1721ac035a8dad9b77050ac9",
-          "support_id": "s:root:p:1721ac035a8dad9b77050ac9",
-          "use_ids": ["u:b960e818dbf5bf8a94e9400b"]
+          "use_ids": ["u:977eb29e670dd20418ea8c3f"]
         },
         {
           "mark_node_ids": [],
-          "node_ids": ["s:root:d:c0767f063d5a1f957c0820b0"],
+          "node_ids": ["s:root:d:d324e14fa1e52376ab2247dc"],
+          "owner_group_id": "root",
+          "piece_id": "p:1721ac035a8dad9b77050ac9",
+          "support_id": "s:root:p:1721ac035a8dad9b77050ac9",
+          "use_ids": ["u:de76e301aa7b571b1e79340e"]
+        },
+        {
+          "mark_node_ids": [],
+          "node_ids": ["s:root:d:d324e14fa1e52376ab2247dc"],
           "owner_group_id": "root",
           "piece_id": "p:a1a13b182079175ec77a5010",
           "support_id": "s:root:p:a1a13b182079175ec77a5010",
-          "use_ids": ["u:6f96ccbf44f71f70d353595e"]
+          "use_ids": ["u:c32dd9a84aeb7c2074fb36ff"]
         },
         {
-          "mark_node_ids": ["s:root:d:5a4a8a8d6396211c70b6b5bf"],
-          "node_ids": ["s:root:d:5a4a8a8d6396211c70b6b5bf"],
+          "mark_node_ids": ["s:root:d:d324e14fa1e52376ab2247dc"],
+          "node_ids": ["s:root:d:d324e14fa1e52376ab2247dc"],
           "owner_group_id": "root",
           "piece_id": "p:c14b67167fe572c99d7fb3bf",
           "support_id": "s:root:p:c14b67167fe572c99d7fb3bf",
-          "use_ids": ["u:fc0dad4176dbe435335f9f3a"]
+          "use_ids": ["u:7502eda7fa09333efa0ec7e9"]
         }
       ],
       "completed_node_keys": [],
@@ -2839,37 +2781,21 @@
       "inferred_coverage": [],
       "members": [
         {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:20ad26f9cf23f0120dd700b3",
-          "source_node_id": "s:root:d:c0767f063d5a1f957c0820b0",
-          "target_node_id": "s:root:d:57edfd335984613a82f748fc"
-        },
-        {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:a7a94f10fe484ffacf6607e5",
-          "source_node_id": "s:root:d:055ce96d4738b0b8de0ea760",
-          "target_node_id": "s:root:d:c0767f063d5a1f957c0820b0"
-        },
-        {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:c4855d6544992aa62369af7c",
-          "source_node_id": "s:root:d:5a4a8a8d6396211c70b6b5bf",
-          "target_node_id": "s:root:d:055ce96d4738b0b8de0ea760"
-        },
-        {
           "fact_id": "f:701dc8a8bc8482b7f38d433f",
-          "member_id": "m:f9957b964a2747b3b8327a01",
+          "member_id": "m:c5554d00b3e64f9730f9640e",
           "source_node_id": "course:root",
-          "target_node_id": "s:root:d:5a4a8a8d6396211c70b6b5bf"
+          "target_node_id": "s:root:d:d324e14fa1e52376ab2247dc"
         }
       ],
       "modules": [
         {
           "code": null,
+          "credits_max": null,
+          "credits_min": null,
           "group_id": "module-zero",
           "module_type": "StudyModule",
           "name_en": "Module module-zero-v1",
-          "name_fi": null,
+          "name_fi": "Module module-zero-v1",
           "source_version_id": "module-zero-v1"
         }
       ],
@@ -2957,85 +2883,85 @@
       ],
       "projection_contexts": [
         {
-          "children": [
-            {
-              "context_id": "c:d909468ad6f479209245d235",
-              "slot": 0
-            }
-          ],
-          "context_id": "c:420a25aef7b0899932e3d9f3",
-          "member_ids": ["m:a7a94f10fe484ffacf6607e5"],
-          "owner_group_id": "root",
-          "piece_id": "p:1721ac035a8dad9b77050ac9"
-        },
-        {
-          "children": [
-            {
-              "context_id": "c:420a25aef7b0899932e3d9f3",
-              "slot": 0
-            }
-          ],
-          "context_id": "c:7d7295b69892ab4308603c03",
-          "member_ids": ["m:c4855d6544992aa62369af7c"],
-          "owner_group_id": "root",
-          "piece_id": "p:07fff51d4afd2d6af9acbac9"
-        },
-        {
           "children": [],
-          "context_id": "c:d909468ad6f479209245d235",
-          "member_ids": ["m:20ad26f9cf23f0120dd700b3"],
+          "context_id": "c:4f39e52cdbd820ac85b6985e",
+          "member_ids": [],
           "owner_group_id": "root",
           "piece_id": "p:a1a13b182079175ec77a5010"
         },
         {
           "children": [
             {
-              "context_id": "c:7d7295b69892ab4308603c03",
+              "context_id": "c:fb20bd0f5f8d290dce6036dd",
               "slot": 0
             }
           ],
-          "context_id": "c:f2f9daab68031ed6b9a3208d",
-          "member_ids": ["m:f9957b964a2747b3b8327a01"],
+          "context_id": "c:bce6d9b7267a0af52e5bff7d",
+          "member_ids": ["m:c5554d00b3e64f9730f9640e"],
           "owner_group_id": "root",
           "piece_id": "p:c14b67167fe572c99d7fb3bf"
+        },
+        {
+          "children": [
+            {
+              "context_id": "c:4f39e52cdbd820ac85b6985e",
+              "slot": 0
+            }
+          ],
+          "context_id": "c:e0407a1720dd11106b07da8e",
+          "member_ids": [],
+          "owner_group_id": "root",
+          "piece_id": "p:1721ac035a8dad9b77050ac9"
+        },
+        {
+          "children": [
+            {
+              "context_id": "c:e0407a1720dd11106b07da8e",
+              "slot": 0
+            }
+          ],
+          "context_id": "c:fb20bd0f5f8d290dce6036dd",
+          "member_ids": [],
+          "owner_group_id": "root",
+          "piece_id": "p:07fff51d4afd2d6af9acbac9"
         }
       ],
-      "projection_root_context_id": "c:f2f9daab68031ed6b9a3208d",
+      "projection_root_context_id": "c:bce6d9b7267a0af52e5bff7d",
       "root_diagnostic_ids": [],
       "root_group_id": "root",
-      "root_use_id": "u:fc0dad4176dbe435335f9f3a",
+      "root_use_id": "u:7502eda7fa09333efa0ec7e9",
       "uses": [
+        {
+          "children": ["u:977eb29e670dd20418ea8c3f"],
+          "diagnostic_ids": [],
+          "fact_id": "f:701dc8a8bc8482b7f38d433f",
+          "member_group_ids": ["inactive"],
+          "piece_id": "p:c14b67167fe572c99d7fb3bf",
+          "use_id": "u:7502eda7fa09333efa0ec7e9"
+        },
+        {
+          "children": ["u:de76e301aa7b571b1e79340e"],
+          "diagnostic_ids": [],
+          "fact_id": "f:60e71a4bcbed67b803e3c397",
+          "member_group_ids": [],
+          "piece_id": "p:07fff51d4afd2d6af9acbac9",
+          "use_id": "u:977eb29e670dd20418ea8c3f"
+        },
         {
           "children": [],
           "diagnostic_ids": [],
           "fact_id": "f:60e71a4bcbed67b803e3c397",
           "member_group_ids": [],
           "piece_id": "p:a1a13b182079175ec77a5010",
-          "use_id": "u:6f96ccbf44f71f70d353595e"
+          "use_id": "u:c32dd9a84aeb7c2074fb36ff"
         },
         {
-          "children": ["u:b960e818dbf5bf8a94e9400b"],
-          "diagnostic_ids": [],
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_group_ids": [],
-          "piece_id": "p:07fff51d4afd2d6af9acbac9",
-          "use_id": "u:72357585f54fef66b635a437"
-        },
-        {
-          "children": ["u:6f96ccbf44f71f70d353595e"],
+          "children": ["u:c32dd9a84aeb7c2074fb36ff"],
           "diagnostic_ids": [],
           "fact_id": "f:60e71a4bcbed67b803e3c397",
           "member_group_ids": [],
           "piece_id": "p:1721ac035a8dad9b77050ac9",
-          "use_id": "u:b960e818dbf5bf8a94e9400b"
-        },
-        {
-          "children": ["u:72357585f54fef66b635a437"],
-          "diagnostic_ids": [],
-          "fact_id": "f:701dc8a8bc8482b7f38d433f",
-          "member_group_ids": ["inactive"],
-          "piece_id": "p:c14b67167fe572c99d7fb3bf",
-          "use_id": "u:fc0dad4176dbe435335f9f3a"
+          "use_id": "u:de76e301aa7b571b1e79340e"
         }
       ]
     }

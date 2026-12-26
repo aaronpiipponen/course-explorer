@@ -1,12 +1,12 @@
 /**
- * Local official narrowing over the one cached minimal catalogue.
+ * Local official narrowing over the one cached full official catalogue.
  *
  * The matching and ordering follow the server-owned official substring contract: the displayed
  * official name wins with the other official name as fallback, code containment never needs a
  * name, and the sort is active first, named before unnamed, normalized name, normalized code and
  * canonical ID. Module rows take the programme-first order ahead of that key, and one row carries a
- * whole canonical group with every eligible candidate. Strings compare by Unicode code point, and
- * no locale collation applies.
+ * whole canonical group with every stored candidate, the policy versions first. Strings compare by
+ * Unicode code point, and no locale collation applies.
  *
  * Normalization and sort keys are built once per catalogue array, so typing a query scans
  * precomputed text and never repeats normalization for every keystroke.
@@ -160,8 +160,8 @@ type CandidateEntry = {
 type ModuleEntry = {
   groupId: string;
   candidates: readonly ModuleCandidate[];
-  /** Each language's candidates in the row's exact tie-break order. */
-  ordered: Record<DisplayLanguage, readonly CandidateEntry[]>;
+  /** The served candidates in report order, with the policy versions first. */
+  entries: readonly CandidateEntry[];
 };
 
 const moduleIndexes = new WeakMap<
@@ -196,39 +196,26 @@ function moduleIndex(
 ): readonly ModuleEntry[] {
   let index = moduleIndexes.get(modules);
   if (index !== undefined) return index;
-  index = modules.map((module) => {
-    const candidates = module.candidates.map((candidate) =>
+  index = modules.map((module) => ({
+    groupId: module.group_id,
+    candidates: module.candidates,
+    entries: module.candidates.map((candidate) =>
       buildCandidateEntry(module.group_id, candidate),
-    );
-    const order = (language: DisplayLanguage) =>
-      [...candidates].sort((left, right) => {
-        const keyOrder = compareKeys(left.key[language], right.key[language]);
-        if (keyOrder !== 0) return keyOrder;
-        return compareCodePoints(
-          left.candidate.source_version_id,
-          right.candidate.source_version_id,
-        );
-      });
-    return {
-      groupId: module.group_id,
-      candidates: module.candidates,
-      ordered: { en: order("en"), fi: order("fi") },
-    };
-  });
+    ),
+  }));
   moduleIndexes.set(modules, index);
   return index;
 }
 
 /**
- * Return one row per canonical module group that any eligible candidate matches.
+ * Return one row per canonical module group that any stored candidate matches.
  *
  * An empty normalized query returns no rows. A group row carries the displayed candidate's
- * official kind, code and names and every eligible candidate of the group, so a query that matches
+ * official kind, code and names and every stored candidate of the group, so a query that matches
  * one sibling shows the whole group without choosing a version. Programmes precede other modules,
  * then the displayed name and code decide the order and the canonical group identity breaks an
- * otherwise equal tie. Several matching candidates of one group take the displayed-name and code
- * order with the exact version identity as the tie-break, and the first of them supplies the row's
- * display fields. Modules have no activity filter.
+ * otherwise equal tie. Candidates are tried in served order, the policy versions first, and the
+ * first matching one supplies the row's display fields. Modules have no activity filter.
  */
 export function narrowModules(
   modules: CatalogueReport["modules"],
@@ -244,7 +231,7 @@ export function narrowModules(
   }[] = [];
   for (const entry of moduleIndex(modules)) {
     let display: CandidateEntry | null = null;
-    for (const candidate of entry.ordered[language]) {
+    for (const candidate of entry.entries) {
       const name = candidate.normalizedName[language];
       if (
         candidate.normalizedCode.includes(normalizedQuery) ||
@@ -273,4 +260,47 @@ export function narrowModules(
     return compareKeys(left.key, right.key);
   });
   return rows.map((row) => row.group);
+}
+
+/**
+ * Return the group row of one module identity, or null when the catalogue stores no version for
+ * it.
+ *
+ * The row carries every stored candidate and the display fields of the first served candidate,
+ * which is a policy version when the module has one.
+ */
+export function moduleGroup(
+  modules: CatalogueReport["modules"],
+  groupId: string,
+): ModuleLookupGroup | null {
+  const entry = moduleEntries(modules).get(groupId);
+  const display = entry?.entries[0];
+  if (!entry || !display) return null;
+  return {
+    group_id: entry.groupId,
+    module_type: display.candidate.module_type,
+    code: display.candidate.code,
+    name_fi: display.candidate.name_fi,
+    name_en: display.candidate.name_en,
+    candidates: entry.candidates,
+  };
+}
+
+const moduleEntryMaps = new WeakMap<
+  CatalogueReport["modules"],
+  ReadonlyMap<string, ModuleEntry>
+>();
+
+/** Return the module index keyed by group identity, built once per catalogue. */
+function moduleEntries(
+  modules: CatalogueReport["modules"],
+): ReadonlyMap<string, ModuleEntry> {
+  let entries = moduleEntryMaps.get(modules);
+  if (!entries) {
+    entries = new Map(
+      moduleIndex(modules).map((entry) => [entry.groupId, entry]),
+    );
+    moduleEntryMaps.set(modules, entries);
+  }
+  return entries;
 }

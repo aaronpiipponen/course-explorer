@@ -1,8 +1,9 @@
 /** One configured feedback answer control rendered from its current field definition. */
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { AnimatePresence, motion } from "framer-motion";
-import type { DragEvent } from "react";
+import { useState, type DragEvent } from "react";
 import type { FeedbackFieldDefinition } from "../../api/feedback";
+import { useMenuTap } from "../../shared/useMenuTap";
 import { useReducedMotion } from "../../shared/useReducedMotion";
 import { useWording } from "../../shared/useWording";
 
@@ -54,6 +55,8 @@ export function FeedbackField({
 }) {
   const { t } = useWording();
   const reducedMotion = useReducedMotion();
+  const [selectOpen, setSelectOpen] = useState(false);
+  const selectTap = useMenuTap(selectOpen, setSelectOpen);
   const label = field.label[language];
   const inputId = `feedback-field-${field.id}`;
   const labelId = `${inputId}-label`;
@@ -149,7 +152,11 @@ export function FeedbackField({
         <span className="feedback-label" id={labelId}>
           {label}
         </span>
-        <DropdownMenu.Root modal={false}>
+        <DropdownMenu.Root
+          modal={false}
+          open={selectOpen}
+          onOpenChange={setSelectOpen}
+        >
           <DropdownMenu.Trigger asChild>
             <button
               className="feedback-select"
@@ -159,6 +166,10 @@ export function FeedbackField({
               aria-invalid={invalid}
               aria-describedby={describedBy}
               disabled={disabled}
+              onClick={selectTap.onClick}
+              onPointerDown={selectTap.onPointerDown}
+              onPointerMove={selectTap.onPointerMove}
+              onPointerCancel={selectTap.onPointerCancel}
             >
               <span
                 className={`feedback-select-value${chosen === null ? " is-placeholder" : ""}`}

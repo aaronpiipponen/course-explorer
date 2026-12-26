@@ -1,4 +1,4 @@
-/** Shared pill actions used by comparison and graph controls. */
+/** Shared pill and icon-only action buttons used by the app's controls. */
 .pill-btn {
   padding: 5px 12px;
   border: 1px solid rgb(255 255 255 / 25%);
@@ -22,4 +22,33 @@
 .pill-btn.danger:hover {
   border-color: #ff8aa8;
   background: rgb(255 138 168 / 12%);
+}
+/* One icon-only action button, shared by the profile and basis controls. */
+.icon-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  color: #fff;
+  background: transparent;
+  cursor: pointer;
+}
+.icon-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-btn:hover {
+  border-color: #b07be8;
+  background: rgb(90 30 156 / 25%);
+}
+.icon-btn.danger:hover,
+.icon-btn.danger:focus-visible {
+  border-color: rgb(255 138 168 / 60%);
+  color: #ff8aa8;
+  background: rgb(255 138 168 / 10%);
 }

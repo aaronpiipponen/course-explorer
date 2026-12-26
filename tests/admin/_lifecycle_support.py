@@ -39,7 +39,7 @@ INITIAL_ACTION_ALIAS = "LIFECYCLE_TEST_INITIAL_ACTION"
 
 
 class SupportStage:
-    """One local stage that writes real unit files and honours live run intent."""
+    """One local stage that writes real unit files and honors live run intent."""
 
     retains_after_stop = True
     server_worker_module = "course_explorer_admin.worker"

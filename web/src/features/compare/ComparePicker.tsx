@@ -1,4 +1,5 @@
 /** Floating official substring picker using the shared plain lookup rows. */
+import { useState } from "react";
 import type { CatalogueCourse } from "../../api/types";
 import { useProfileSelector } from "../../state/useProfileSelector";
 import { setComparePickerActiveOnly, setComparePickerQuery } from "./actions";
@@ -17,6 +18,8 @@ export function ComparePicker({
   onPick: (course: CatalogueCourse) => void;
 }) {
   const open = target !== null;
+  const [shownTarget, setShownTarget] = useState<0 | 1 | null>(target);
+  if (target !== null && target !== shownTarget) setShownTarget(target);
   const { store, value: query } = useProfileSelector(
     (state) => state.compare.pickerQuery,
   );
@@ -36,7 +39,8 @@ export function ComparePicker({
       >
         <div className="compare-picker-top">
           <span className="compare-eyebrow">
-            // {t("choose course {slot}", { slot: target === 0 ? "A" : "B" })}
+            //{" "}
+            {t("choose course {slot}", { slot: shownTarget === 0 ? "A" : "B" })}
           </span>
           <button className="pill-btn" type="button" onClick={onClose}>
             {t("Close")}

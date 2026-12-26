@@ -1,4 +1,4 @@
-/** Shared modal panel presentation for compare replacement and root selection. */
+/** The frame of every dialog, rendered by `Dialog`. */
 .dialog-scrim {
   position: fixed;
   z-index: 39;
@@ -18,7 +18,7 @@
   transform: translate(-50%, -50%);
   border: 1px solid #b07be8;
   border-radius: 16px;
-  background: #0a0a0f;
+  background: var(--color-panel);
   box-shadow:
     0 0 0 4px rgb(176 123 232 / 10%),
     0 40px 120px rgb(0 0 0 / 90%),
@@ -132,6 +132,7 @@
 }
 .dialog-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   justify-content: flex-end;
@@ -140,17 +141,6 @@
 /* The cancel control holds the left edge, and the remaining actions stay together at the right. */
 .dialog-foot > :first-child {
   margin-right: auto;
-}
-.dialog-foot-wrap {
-  flex-wrap: wrap;
-}
-/* The module confirmation keeps its three short actions on one row. */
-.module-remove-foot {
-  flex-wrap: nowrap;
-  gap: 6px;
-}
-.module-remove-foot > button {
-  padding: 8px 10px;
 }
 .dialog-cancel {
   margin-top: 0;

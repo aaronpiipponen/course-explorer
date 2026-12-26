@@ -14,22 +14,30 @@ from pydantic import BaseModel
 
 from course_explorer.administration import administrative_json, atomic_write_private_text
 from course_explorer.comparison import commands as comparison_commands
+from course_explorer.curriculum import CourseSummary, RepresentedCourseSummary
 from course_explorer.datasets import DatasetPointer, DatasetReceipt
 from course_explorer.example_data import EXAMPLE_SOURCE_ATTRIBUTION
 from course_explorer.hashing import json_sha256
 from course_explorer.instance import UNIVERSITIES
 from course_explorer.next_courses import commands as next_courses_commands
 from course_explorer.prerequisite import commands as prerequisite_commands
+from course_explorer.prerequisite.graph import PrerequisiteCompileLimitError
 from course_explorer.recommendations import commands as recommendation_commands
+from course_explorer.recommendations import module_commands as recommended_module_commands
 from course_explorer.search import commands as search_commands
-from course_explorer.search import lookup_commands
+from course_explorer.search import lookup_commands, module_commands, prerequisite_coverage
+from course_explorer.search.projection import LookupProjection
 from course_explorer.study_structure import commands as study_structure_commands
+from course_explorer_web import serving_cache
 from course_explorer_web.app import app
 from course_explorer_web.dataset import SERVING_GENERATION_ENV, resolve_serving_dataset
 from course_explorer_web.routes.comparison import ComparisonRequest
+from course_explorer_web.routes.module_search import ModuleSearchRequest
 from course_explorer_web.routes.next_courses import NextCoursesRequest
 from course_explorer_web.routes.prerequisite_inputs import PrerequisiteGraphRequest
+from course_explorer_web.routes.prerequisites_covered import PrerequisitesCoveredRequest
 from course_explorer_web.routes.recommendations import RecommendationsRequest
+from course_explorer_web.routes.recommended_modules import RecommendedModulesRequest
 from course_explorer_web.routes.search import SearchRequest
 from course_explorer_web.serving import MEASURE_GRAPH_HEADER
 from course_explorer_web.serving_cache import (
@@ -41,30 +49,51 @@ from tests.datasets._support import sample_receipt
 from tests.web.conftest import refresh_serving_settings
 
 _DRAWING_LIMIT = 137
+_COMPILED_PIECES_LIMIT = 151
 _COMPACT_NODE_LIMIT = 4242
+_EMPTY_FILTER_OPTIONS = {
+    "academic_year_start": 2026,
+    "course_academic_years": [],
+    "module_academic_years": [],
+    "course_credits_min": None,
+    "course_credits_max": None,
+    "module_credits_min": None,
+    "module_credits_max": None,
+    "credit_filter_step": "0.5",
+    "module_types": [],
+}
 
 
 def _assert_shared_read(endpoint: str, serving, kwargs: dict[str, object]) -> None:
     """Prove a representative route reads the shared serving objects.
 
-    Every route receives the shared session factory. The search, comparison, prerequisites,
-    next-courses, recommendations and course-summaries routes receive the preloaded lookup
-    projection. The next-courses route receives the shared report cache, and the study-structure
-    route receives the shared fragment store and the configured academic year start.
+    Every route except module search, recommendations and recommended modules receives the shared
+    session factory. The search, comparison, prerequisites, next-courses, prerequisites-covered,
+    recommendations, recommended-modules and course-summaries routes receive the preloaded lookup
+    projection. The next-courses and coverage routes receive the shared next-course report cache,
+    the coverage route receives the coverage owner, and the study-structure route receives the
+    shared fragment store and the configured academic year start.
     """
     bundle = preloaded_serving_settings()
     cache = serving_caches(serving)
-    assert kwargs["session_factory"] is cache.database.factory()
+    if endpoint not in (
+        "/api/module-search",
+        "/api/recommendations",
+        "/api/recommended-modules",
+    ):
+        assert kwargs["session_factory"] is cache.database.factory()
     if endpoint in (
         "/api/search",
         "/api/comparison",
         "/api/prerequisites",
         "/api/next-courses",
+        "/api/prerequisites-covered",
         "/api/recommendations",
+        "/api/recommended-modules",
         "/api/course-summaries",
     ):
         assert kwargs["projection"] is preloaded_lookup_projection()
-    if endpoint in ("/api/search", "/api/comparison", "/api/recommendations"):
+    if endpoint in ("/api/search", "/api/comparison"):
         assert kwargs["embedding_settings"] is bundle.embedding
         assert kwargs["embedding_configuration_hash"] == bundle.embedding_configuration_hash
     if endpoint == "/api/search":
@@ -74,19 +103,36 @@ def _assert_shared_read(endpoint: str, serving, kwargs: dict[str, object]) -> No
             reads = cache.artifacts.embedding_reads()
             assert kwargs["hub"] == reads.hubs[0]
             assert kwargs["search_group_count"] == reads.search.group_count
+            assert kwargs["search_active_group_scope"] == reads.search.active_group_scope
         else:
             assert kwargs["hub"] is None
             assert kwargs["search_group_count"] is None
+            assert kwargs["search_active_group_scope"] is None
     if endpoint in ("/api/comparison", "/api/recommendations"):
         reads = cache.artifacts.embedding_reads()
         assert kwargs["hub"] == reads.hubs[0]
         assert kwargs["outcomes_hub"] == reads.hubs[1]
     if endpoint == "/api/recommendations":
+        reads = cache.artifacts.embedding_reads()
         assert kwargs["shared_store"] is reads.shared_store
-        assert kwargs["next_course_cache"] is cache.next_course_reports
-        assert kwargs["centroid_cache"] is cache.course_centroids
-    if endpoint == "/api/next-courses":
+        for removed in (
+            "database_settings",
+            "session_factory",
+            "embedding_settings",
+            "embedding_configuration_hash",
+        ):
+            assert removed not in kwargs
+    if endpoint == "/api/recommended-modules":
+        reads = cache.artifacts.embedding_reads()
+        assert kwargs["shared_store"] is reads.shared_store
+        assert kwargs["inactive_only_versions"] is cache.module_reads.inactive_only_versions
+        assert kwargs["build_year_rows"] is cache.module_reads.build_year_rows
+        for removed in ("database_settings", "session_factory"):
+            assert removed not in kwargs
+    if endpoint in ("/api/next-courses", "/api/prerequisites-covered"):
         assert kwargs["report_cache"] is cache.next_course_reports
+    if endpoint == "/api/prerequisites-covered":
+        assert kwargs["coverage"] is cache.prerequisite_coverage
     if endpoint == "/api/study-structure":
         assert kwargs["fragment_store"] is cache.artifacts.study_fragments
         assert kwargs["academic_year_start"] == bundle.academic_year_start
@@ -214,6 +260,12 @@ _FEATURE_READ_CASES = (
         recommendation_commands,
         "run_recommendations_command",
     ),
+    _FeatureReadCase(
+        "/api/recommended-modules",
+        {"display_language": "fi"},
+        recommended_module_commands,
+        "run_recommended_modules_command",
+    ),
 )
 
 _INFERENCE_CASES = (
@@ -239,16 +291,17 @@ _INFERENCE_CASES = (
         requested_field="include_inferred",
     ),
     _PolicyCase(
-        "/api/recommendations",
-        {"display_language": "fi"},
-        RecommendationsRequest,
-        recommendation_commands,
-        "run_recommendations_command",
+        "/api/prerequisites-covered",
+        {},
+        PrerequisitesCoveredRequest,
+        prerequisite_coverage,
+        "run_prerequisites_covered_command",
         site_switch="WEB_INFERENCE_ENABLED",
         policy_field="include_inferred",
         requested_field="include_inferred",
     ),
 )
+
 
 _SEARCH_CASE = _PolicyCase(
     "/api/search",
@@ -261,10 +314,21 @@ _SEARCH_CASE = _PolicyCase(
     requested_field=None,
 )
 
+_MODULE_SEARCH_CASE = _PolicyCase(
+    "/api/module-search",
+    {"query": "synthetic query", "display_language": "fi"},
+    ModuleSearchRequest,
+    module_commands,
+    "run_module_search_command",
+    site_switch="WEB_EMBEDDINGS_ENABLED",
+    policy_field="include_semantic",
+    requested_field=None,
+)
+
 _CASE_IDS = (
     "graph",
     "next courses",
-    "recommendations",
+    "coverage",
 )
 
 _CACHED_READS = (
@@ -298,11 +362,25 @@ _CACHED_READS = (
         "run_next_courses_command",
     ),
     _CachedRead(
+        "/api/prerequisites-covered",
+        {},
+        PrerequisitesCoveredRequest,
+        prerequisite_coverage,
+        "run_prerequisites_covered_command",
+    ),
+    _CachedRead(
         "/api/recommendations",
         {"display_language": "fi"},
         RecommendationsRequest,
         recommendation_commands,
         "run_recommendations_command",
+    ),
+    _CachedRead(
+        "/api/recommended-modules",
+        {"display_language": "fi"},
+        RecommendedModulesRequest,
+        recommended_module_commands,
+        "run_recommended_modules_command",
     ),
     _CachedRead(
         "/api/course-summaries",
@@ -330,7 +408,9 @@ _CACHED_IDS = (
     "comparison",
     "graph",
     "next-courses",
+    "coverage",
     "recommendations",
+    "recommended-modules",
     "summaries",
     "catalogue",
     "structures",
@@ -355,15 +435,11 @@ def _policy_parameters() -> list[pytest.param]:
                         ),
                     )
                 )
-    for site in (False, True):
-        parameters.append(
-            pytest.param(
-                _SEARCH_CASE,
-                site,
-                None,
-                id=f"search-site-{'on' if site else 'off'}",
+    for name, case in (("search", _SEARCH_CASE), ("module-search", _MODULE_SEARCH_CASE)):
+        for site in (False, True):
+            parameters.append(
+                pytest.param(case, site, None, id=f"{name}-site-{'on' if site else 'off'}")
             )
-        )
     return parameters
 
 
@@ -380,18 +456,19 @@ def _policy_expected(
     )
     if case.drawing_limit:
         expected["max_drawing_elements"] = _DRAWING_LIMIT
+        expected["max_compiled_pieces"] = _COMPILED_PIECES_LIMIT
     return expected
 
 
 @pytest.mark.parametrize(
     "case",
     _FEATURE_READ_CASES,
-    ids=("comparison", "recommendations"),
+    ids=("comparison", "recommendations", "recommended-modules"),
 )
 def test_disabled_embedding_features_refuse_reads(
     monkeypatch: pytest.MonkeyPatch, case: _FeatureReadCase, embeddings_off: None
 ) -> None:
-    """An embeddings-off site refuses both embedding reads before its command runs.
+    """An embeddings-off site refuses each embedding read before its command runs.
 
     A read that needs no embedding feature still serves the catalogue from the same opened set,
     whose embedding reads are absent.
@@ -413,11 +490,11 @@ def test_disabled_embedding_features_refuse_reads(
     assert catalogue.json() == {
         "courses": [],
         "modules": [],
+        "filter_options": _EMPTY_FILTER_OPTIONS,
         "dataset_identity": resolve_serving_dataset().identity,
     }
     off_cache = serving_caches(resolve_serving_dataset())
     assert off_cache.artifacts.embeddings is None
-    assert off_cache.course_centroids is None
 
 
 @pytest.mark.parametrize(
@@ -441,6 +518,7 @@ def test_site_feature_switch_bounds_delegated_policy(
         site_value if case.site_switch == "WEB_INFERENCE_ENABLED" else "1",
     )
     monkeypatch.setenv("PREREQUISITE_GRAPH_MAX_ELEMENTS", str(_DRAWING_LIMIT))
+    monkeypatch.setenv("PREREQUISITE_GRAPH_MAX_COMPILED_PIECES", str(_COMPILED_PIECES_LIMIT))
     monkeypatch.setenv("PREREQUISITE_PATH_MAX_COMPACT_NODES", str(_COMPACT_NODE_LIMIT))
     monkeypatch.setenv(SERVING_GENERATION_ENV, "a" * 32)
     refresh_serving_settings()
@@ -470,6 +548,20 @@ def test_site_feature_switch_bounds_delegated_policy(
     expected = _policy_expected(case, body, site_enabled, requested)
     received_kwargs = received[0]
     assert {name: received_kwargs[name] for name in expected} == expected
+    if case.endpoint == "/api/module-search":
+        # The module search reads no database. It reads the hub, shared store and preloaded module
+        # reads according to the site's embedding switch.
+        assert "database_settings" not in received_kwargs
+        assert "session_factory" not in received_kwargs
+        assert received_kwargs["projection"] is preloaded_lookup_projection()
+        assert (
+            received_kwargs["inactive_only_versions"]
+            is serving_caches(serving).module_reads.inactive_only_versions
+        )
+        reads = serving_caches(serving).artifacts.embedding_reads() if site_enabled else None
+        assert received_kwargs["hub"] == (None if reads is None else reads.hubs[0])
+        assert received_kwargs["shared_store"] is (None if reads is None else reads.shared_store)
+        return
     assert received_kwargs["database_settings"] == serving.settings
     _assert_shared_read(case.endpoint, serving, received_kwargs)
     if case.endpoint == "/api/search":
@@ -514,7 +606,9 @@ def _cached_read_expected(
         "/api/comparison",
         "/api/prerequisites",
         "/api/next-courses",
+        "/api/prerequisites-covered",
         "/api/recommendations",
+        "/api/recommended-modules",
     ):
         kwargs = case.model.model_validate(case.body).model_dump()
     else:
@@ -523,7 +617,9 @@ def _cached_read_expected(
         kwargs["include_semantic"] = True
     if case.endpoint == "/api/prerequisites":
         kwargs["max_drawing_elements"] = _DRAWING_LIMIT
-    kwargs["database_settings"] = serving.settings
+        kwargs["max_compiled_pieces"] = _COMPILED_PIECES_LIMIT
+    if case.endpoint not in ("/api/recommendations", "/api/recommended-modules"):
+        kwargs["database_settings"] = serving.settings
     return case.positional, kwargs
 
 
@@ -550,6 +646,7 @@ def test_cached_reads_report_one_serving_dataset_identity(
     monkeypatch.setenv("ADMIN_STATE_ROOT", "state")
     monkeypatch.setenv("PREREQUISITE_PATH_MAX_COMPACT_NODES", str(_COMPACT_NODE_LIMIT))
     monkeypatch.setenv("PREREQUISITE_GRAPH_MAX_ELEMENTS", str(_DRAWING_LIMIT))
+    monkeypatch.setenv("PREREQUISITE_GRAPH_MAX_COMPILED_PIECES", str(_COMPILED_PIECES_LIMIT))
     monkeypatch.setenv("WEB_EMBEDDINGS_ENABLED", "1")
     monkeypatch.setenv("WEB_INFERENCE_ENABLED", "1")
     monkeypatch.setenv("POSTGRES_DB", "raw_test")
@@ -574,7 +671,7 @@ def test_cached_reads_report_one_serving_dataset_identity(
     assert feature.json()["study_plan_script"] == UNIVERSITIES["example"].study_plan_script
     assert feature.json()["study_plan_formats"] == list(UNIVERSITIES["example"].study_plan_formats)
     assert feature.json()["prerequisites_enabled"] is True
-    assert "instance_key" not in feature.json()
+    assert feature.json()["instance_key"] == "example"
     if selected:
         assert feature.json()["source_attribution"] == {
             "en": UNIVERSITIES["example"].source_attribution_en,
@@ -588,8 +685,16 @@ def test_cached_reads_report_one_serving_dataset_identity(
         assert response.json() == {
             "courses": [],
             "modules": [],
+            "filter_options": _EMPTY_FILTER_OPTIONS,
             "dataset_identity": initial_identity,
         }
+        filters = client.post("/api/catalogue/filters", json={})
+        assert filters.json() == {
+            "filter_options": _EMPTY_FILTER_OPTIONS,
+            "dataset_identity": initial_identity,
+        }
+        keys = client.post("/api/plan-keys", json={})
+        assert keys.json() == {"keys": "AAECAwQ", "dataset_identity": initial_identity}
         assert calls == []
         return
     expected_response: dict[str, object] = {
@@ -601,7 +706,13 @@ def test_cached_reads_report_one_serving_dataset_identity(
         expected_response["assumed_course_credits"] = "5"
     assert response.json() == expected_response
     assert len(calls) == 1
-    served = calls[0].kwargs["database_settings"]
+
+    def served_settings(call: _Recorded):
+        if case.endpoint in ("/api/recommendations", "/api/recommended-modules"):
+            return resolve_serving_dataset().settings
+        return call.kwargs["database_settings"]
+
+    served = served_settings(calls[0])
     assert served.postgres_db == ("selected_one" if selected else "raw_test")
     args, kwargs = _cached_read_expected(case, resolve_serving_dataset())
     assert calls[0].args == args
@@ -621,9 +732,7 @@ def test_cached_reads_report_one_serving_dataset_identity(
     assert client.post("/api/features", json={}).json()["dataset_identity"] == next_identity
     response = client.post(case.endpoint, json=case.body)
     assert response.json()["dataset_identity"] == next_identity
-    assert calls[-1].kwargs["database_settings"].postgres_db == (
-        "selected_one" if selected else "raw_test"
-    )
+    assert served_settings(calls[-1]).postgres_db == ("selected_one" if selected else "raw_test")
 
     # A selected receipt switch changes the identity without changing the generation.
     if selected:
@@ -634,7 +743,7 @@ def test_cached_reads_report_one_serving_dataset_identity(
         assert client.post("/api/features", json={}).json()["dataset_identity"] == switched
         response = client.post(case.endpoint, json=case.body)
         assert response.json()["dataset_identity"] == switched
-        assert calls[-1].kwargs["database_settings"].postgres_db == "selected_two"
+        assert served_settings(calls[-1]).postgres_db == "selected_two"
 
         # Rewriting the selected receipt without touching the pointer is read on the next request.
         rewritten = returned.model_copy(update={"database_name": "selected_three"})
@@ -647,7 +756,7 @@ def test_cached_reads_report_one_serving_dataset_identity(
         assert response.json()["dataset_identity"] == switched
         assert resolve_serving_dataset().settings.postgres_db == "selected_three"
         if case.endpoint != "/api/catalogue":
-            assert calls[-1].kwargs["database_settings"].postgres_db == "selected_three"
+            assert served_settings(calls[-1]).postgres_db == "selected_three"
 
     # The ordinary paired resolver and the feature read agree on the resolved identity.
     features = json.loads(client.post("/api/features", json={}).text)
@@ -678,10 +787,57 @@ def test_graph_read_marks_the_root_id_and_its_official_code_for_measurement(
     assert (response.headers.get(MEASURE_GRAPH_HEADER) == "1") is measured
 
 
+@pytest.mark.parametrize(
+    ("target", "measured"),
+    (("group-root", True), ("COMP.CS.100", True), ("comp.cs.100", False)),
+    ids=("canonical-id", "official-code", "other-spelling"),
+)
+def test_refused_compile_answers_typed_and_is_measured_like_a_graph(
+    monkeypatch: pytest.MonkeyPatch, target: str, measured: bool
+) -> None:
+    """A compile refusal answers its typed 422 body and is measured under the graph's two target
+    spellings."""
+    monkeypatch.setenv(SERVING_GENERATION_ENV, "a" * 32)
+    refresh_serving_settings()
+    summary = CourseSummary(
+        group_id="group-root",
+        name_en="Course",
+        code="COMP.CS.100",
+        credits_min=None,
+        credits_max=None,
+        is_active=True,
+        official_url="https://example.invalid",
+    )
+    projection = LookupProjection(
+        courses=(),
+        active_courses=(),
+        modules=(),
+        by_group_id={
+            "group-root": RepresentedCourseSummary(
+                summary=summary,
+                source_version_id="source-v1",
+                source_hash="a" * 64,
+            )
+        },
+    )
+    monkeypatch.setattr(serving_cache, "_preloaded_projection", projection)
+
+    def refuse(**_kwargs: object) -> object:
+        raise PrerequisiteCompileLimitError("group-root")
+
+    monkeypatch.setattr(prerequisite_commands, "run_prerequisite_command", refuse)
+
+    response = TestClient(app).post("/api/prerequisites", json={"target_code": target})
+
+    assert response.status_code == 422
+    assert response.json()["reason"] == "graph_too_large"
+    assert (response.headers.get(MEASURE_GRAPH_HEADER) == "1") is measured
+
+
 def test_prerequisites_off_refuses_graph_and_next_courses(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A prerequisites-off site refuses both reads before either command runs and reports the switch."""
+    """A prerequisites-off site refuses every prerequisite read before its command runs."""
     monkeypatch.setenv("WEB_EMBEDDINGS_ENABLED", "1")
     monkeypatch.setenv("WEB_INFERENCE_ENABLED", "1")
     monkeypatch.setenv("WEB_PREREQUISITES_ENABLED", "0")
@@ -692,10 +848,14 @@ def test_prerequisites_off_refuses_graph_and_next_courses(
 
     monkeypatch.setattr(prerequisite_commands, "run_prerequisite_command", refuse_reached_command)
     monkeypatch.setattr(next_courses_commands, "run_next_courses_command", refuse_reached_command)
+    monkeypatch.setattr(
+        prerequisite_coverage, "run_prerequisites_covered_command", refuse_reached_command
+    )
     client = TestClient(app)
     for endpoint, body in (
         ("/api/prerequisites", {"target_code": "COMP.CS.100"}),
         ("/api/next-courses", {"display_language": "fi"}),
+        ("/api/prerequisites-covered", {}),
     ):
         response = client.post(endpoint, json=body)
         assert response.status_code == 403

@@ -1,15 +1,19 @@
-/** Compact prerequisite-module boundary with graph-only marks and member expansion. */
+/** Compact prerequisite-module box with graph-only marks, a version-year tag and the module action menu. */
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useProfileSelector } from "../../../state/useProfileSelector";
 import { toggleNodeCompleted, toggleNodeExcluded } from "../actions";
 import { useAction } from "../../../shared/useAction";
 import type { GraphNodeData } from "./CourseNode";
 import { ErrorNotice } from "../../../shared/ErrorNotice";
 import { useWording } from "../../../shared/useWording";
+import { ModuleMenu } from "../../../shared/module/ModuleMenu";
+import { useCourseMenuTrigger } from "../../../shared/course/useCourseMenuTrigger";
+import { yearLabel } from "./fallbackNotes";
+import { useGraphMenuCentering } from "./useGraphMenuCentering";
 import { useGraphNodeHeight } from "./usePhoneGraphSizes";
 
-/** Render one module boundary node with its marks and member expansion. */
+/** Render one module boundary node with its marks and action menu. */
 export function ModuleNode({ data }: NodeProps & { data: GraphNodeData }) {
   const markKey = data.markKey;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -28,6 +32,23 @@ export function ModuleNode({ data }: NodeProps & { data: GraphNodeData }) {
   const { runAction, error } = useAction();
   const { language, t } = useWording();
   const state = data.state;
+  const module = data.module!;
+  const [open, setOpen] = useState(false);
+  const onMenuOpen = useGraphMenuCentering(data.phone);
+  useEffect(() => {
+    if (data.interactionDisabled) setOpen(false);
+  }, [data.interactionDisabled]);
+  const { tap, changeOpen } = useCourseMenuTrigger({
+    open,
+    onOpenChange: (value) => {
+      setOpen(value);
+      data.onNodeOpen(data.id, value);
+    },
+    phone: data.phone,
+    getRevealTarget: (trigger) =>
+      data.phone ? trigger.closest<HTMLElement>(".graph-module") : null,
+    onMenuOpen,
+  });
   return (
     <div
       ref={rootRef}
@@ -35,22 +56,39 @@ export function ModuleNode({ data }: NodeProps & { data: GraphNodeData }) {
       className={`graph-module${manuallyCompleted || state?.completed_by_courses ? " done" : ""}${excluded ? " excl" : ""}`}
     >
       <Handle type="target" position={Position.Top} />
-      <button
-        className="graph-module-body"
-        type="button"
-        onClick={() => data.onMembers(data.id)}
+      <ModuleMenu
+        module={module}
+        members={data.members ?? []}
+        open={open}
+        onOpenChange={changeOpen}
       >
+        <button
+          className="tile-trigger"
+          type="button"
+          aria-label={t("{code} {name}", {
+            code: module.code ?? "",
+            name: data.title,
+          })}
+          {...tap}
+        />
+      </ModuleMenu>
+      <div className="graph-module-body">
         <span className="graph-module-line">
           <span className="code">{t("module")}</span>
         </span>
         <b>{data.title}</b>
         <span className="graph-module-facts">
-          <span>{data.subtitle} ▾</span>
+          <span>{data.subtitle}</span>
+          {data.fallbackYear !== undefined && (
+            <i className="tile-tag" title={t("Module version of another year")}>
+              {yearLabel(data.fallbackYear)}
+            </i>
+          )}
         </span>
         {state?.completed_by_courses && !manuallyCompleted && (
           <i className="tile-tag">{t("fulfilled")}</i>
         )}
-      </button>
+      </div>
       <div className="tile-actions nodrag nopan nowheel">
         <button
           type="button"

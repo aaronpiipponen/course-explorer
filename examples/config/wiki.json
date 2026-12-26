@@ -8,73 +8,13 @@
   },
   "sections": [
     {
-      "title": "Guides",
-      "description": "How to use the app: a first session, each tab, profiles and language, Sisu and Peppi import and feedback.",
+      "title": "Getting started",
+      "description": "The first session, the phone layout and feedback.",
       "page": {
         "id": "quickstart",
         "path": "docs/guides/README.md",
         "nav": "Quickstart",
         "children": [
-          {
-            "id": "guide-search",
-            "path": "docs/guides/search.md",
-            "nav": "Searching for courses",
-            "children": []
-          },
-          {
-            "id": "guide-compare",
-            "path": "docs/guides/compare.md",
-            "nav": "Comparing two courses",
-            "children": []
-          },
-          {
-            "id": "guide-prerequisites",
-            "path": "docs/guides/prerequisites.md",
-            "nav": "Exploring prerequisites",
-            "children": []
-          },
-          {
-            "id": "guide-discover",
-            "path": "docs/guides/discover.md",
-            "nav": "Discovering courses",
-            "children": []
-          },
-          {
-            "id": "guide-structure",
-            "path": "docs/guides/structure-of-studies.md",
-            "nav": "Structure of studies",
-            "children": []
-          },
-          {
-            "id": "guide-structure-edit",
-            "path": "docs/guides/editing-structure-of-studies.md",
-            "nav": "Editing a structure of studies",
-            "children": []
-          },
-          {
-            "id": "guide-profiles",
-            "path": "docs/guides/profiles-and-language.md",
-            "nav": "Profiles and language",
-            "children": []
-          },
-          {
-            "id": "guide-study-plan-import",
-            "path": "docs/guides/importing-a-study-plan.md",
-            "nav": "Importing a study plan",
-            "children": []
-          },
-          {
-            "id": "guide-sisu-import",
-            "path": "docs/guides/sisu-import.md",
-            "nav": "Importing a Sisu plan",
-            "children": []
-          },
-          {
-            "id": "guide-peppi-import",
-            "path": "docs/guides/peppi-import.md",
-            "nav": "Importing a Peppi plan",
-            "children": []
-          },
           {
             "id": "guide-phone",
             "path": "docs/guides/phone.md",
@@ -85,6 +25,197 @@
             "id": "guide-feedback",
             "path": "docs/guides/feedback.md",
             "nav": "Sending feedback",
+            "children": []
+          }
+        ]
+      }
+    },
+    {
+      "title": "Finding courses",
+      "description": "Search, compare and discover courses, and read each result.",
+      "page": {
+        "id": "finding-courses",
+        "path": "docs/guides/finding-courses/README.md",
+        "nav": "Which tool to use",
+        "children": [
+          {
+            "id": "guide-search",
+            "path": "docs/guides/search.md",
+            "nav": "Searching courses and modules",
+            "children": []
+          },
+          {
+            "id": "guide-compare",
+            "path": "docs/guides/compare.md",
+            "nav": "Comparing two courses",
+            "children": []
+          },
+          {
+            "id": "guide-discover",
+            "path": "docs/guides/discover.md",
+            "nav": "Discovering courses",
+            "children": []
+          }
+        ]
+      }
+    },
+    {
+      "title": "Planning studies",
+      "description": "Check prerequisites, build a structure of studies and edit it.",
+      "page": {
+        "id": "planning-studies",
+        "path": "docs/guides/planning-studies/README.md",
+        "nav": "Planning step by step",
+        "children": [
+          {
+            "id": "guide-prerequisites",
+            "path": "docs/guides/prerequisites.md",
+            "nav": "Exploring prerequisites",
+            "children": []
+          },
+          {
+            "id": "guide-structure",
+            "path": "docs/guides/structure-of-studies.md",
+            "nav": "Planning a structure of studies",
+            "children": [
+              {
+                "id": "guide-structure-edit",
+                "path": "docs/guides/editing-structure-of-studies.md",
+                "nav": "Editing a structure of studies",
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "title": "Profiles and plans",
+      "description": "Keep profiles, switch language and import a Sisu or Peppi plan.",
+      "page": {
+        "id": "profiles-and-plans",
+        "path": "docs/guides/profiles-and-plans/README.md",
+        "nav": "Keeping and moving a plan",
+        "children": [
+          {
+            "id": "guide-profiles",
+            "path": "docs/guides/profiles-and-language.md",
+            "nav": "Profiles and language",
+            "children": []
+          },
+          {
+            "id": "guide-study-plan-import",
+            "path": "docs/guides/importing-a-study-plan.md",
+            "nav": "Importing a study plan",
+            "children": [
+              {
+                "id": "guide-sisu-import",
+                "path": "docs/guides/sisu-import.md",
+                "nav": "Importing a Sisu plan",
+                "children": []
+              },
+              {
+                "id": "guide-peppi-import",
+                "path": "docs/guides/peppi-import.md",
+                "nav": "Importing a Peppi plan",
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "title": "Operations",
+      "description": "Running the administration command, the preparation stages, the worker, the Selected and Working datasets, and the administration console.",
+      "page": {
+        "id": "operations",
+        "path": "docs/operations/README.md",
+        "nav": "Operations overview",
+        "children": [
+          {
+            "id": "operator-menu",
+            "path": "docs/operations/operator-menu.md",
+            "nav": "Operator menu",
+            "children": []
+          },
+          {
+            "id": "setup-and-preflight",
+            "path": "docs/operations/setup-and-preflight.md",
+            "nav": "Setup and preflight",
+            "children": []
+          },
+          {
+            "id": "admin-console",
+            "path": "docs/operations/admin-console/README.md",
+            "nav": "Administration console",
+            "children": [
+              {
+                "id": "admin-console-dashboard",
+                "path": "docs/operations/admin-console/dashboard.md",
+                "nav": "Dashboard",
+                "children": []
+              },
+              {
+                "id": "admin-console-data-preparation",
+                "path": "docs/operations/admin-console/data-preparation.md",
+                "nav": "Data preparation",
+                "children": []
+              },
+              {
+                "id": "admin-console-inference",
+                "path": "docs/operations/admin-console/inference.md",
+                "nav": "Inference",
+                "children": []
+              },
+              {
+                "id": "admin-console-logs",
+                "path": "docs/operations/admin-console/logs.md",
+                "nav": "Logs",
+                "children": []
+              },
+              {
+                "id": "admin-console-settings",
+                "path": "docs/operations/admin-console/settings.md",
+                "nav": "Settings",
+                "children": []
+              },
+              {
+                "id": "admin-console-feedback",
+                "path": "docs/operations/admin-console/feedback.md",
+                "nav": "Feedback",
+                "children": []
+              },
+              {
+                "id": "admin-console-dataset-roles",
+                "path": "docs/operations/admin-console/dataset-roles.md",
+                "nav": "Dataset roles",
+                "children": []
+              },
+              {
+                "id": "admin-console-access",
+                "path": "docs/operations/admin-console/access-and-records.md",
+                "nav": "Console access and records",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "stage-lifecycle",
+            "path": "docs/operations/stage-lifecycle.md",
+            "nav": "Stage lifecycle",
+            "children": []
+          },
+          {
+            "id": "worker-sessions",
+            "path": "docs/operations/worker-sessions.md",
+            "nav": "Worker sessions",
+            "children": []
+          },
+          {
+            "id": "datasets",
+            "path": "docs/operations/datasets.md",
+            "nav": "Datasets",
             "children": []
           }
         ]
@@ -292,12 +423,6 @@
                 "path": "docs/backend/interfaces/administration-commands.md",
                 "nav": "Administration commands",
                 "children": []
-              },
-              {
-                "id": "self-host-and-deploy-commands",
-                "path": "docs/backend/interfaces/self-host-and-deploy-commands.md",
-                "nav": "Self-host and deploy",
-                "children": []
               }
             ]
           }
@@ -358,131 +483,12 @@
       }
     },
     {
-      "title": "Operations",
-      "description": "Running the administration command, the preparation stages, the worker, the Selected and Working datasets, and the administration console.",
-      "page": {
-        "id": "operations",
-        "path": "docs/operations/README.md",
-        "nav": "Operations overview",
-        "children": [
-          {
-            "id": "operator-menu",
-            "path": "docs/operations/operator-menu.md",
-            "nav": "Operator menu",
-            "children": []
-          },
-          {
-            "id": "setup-and-preflight",
-            "path": "docs/operations/setup-and-preflight.md",
-            "nav": "Setup and preflight",
-            "children": []
-          },
-          {
-            "id": "admin-console",
-            "path": "docs/operations/admin-console/README.md",
-            "nav": "Administration console",
-            "children": [
-              {
-                "id": "admin-console-dashboard",
-                "path": "docs/operations/admin-console/dashboard.md",
-                "nav": "Dashboard",
-                "children": []
-              },
-              {
-                "id": "admin-console-data-preparation",
-                "path": "docs/operations/admin-console/data-preparation.md",
-                "nav": "Data preparation",
-                "children": []
-              },
-              {
-                "id": "admin-console-inference",
-                "path": "docs/operations/admin-console/inference.md",
-                "nav": "Inference",
-                "children": []
-              },
-              {
-                "id": "admin-console-logs",
-                "path": "docs/operations/admin-console/logs.md",
-                "nav": "Logs",
-                "children": []
-              },
-              {
-                "id": "admin-console-settings",
-                "path": "docs/operations/admin-console/settings.md",
-                "nav": "Settings",
-                "children": []
-              },
-              {
-                "id": "admin-console-dataset-roles",
-                "path": "docs/operations/admin-console/dataset-roles.md",
-                "nav": "Dataset roles",
-                "children": []
-              },
-              {
-                "id": "admin-console-feedback",
-                "path": "docs/operations/admin-console/feedback.md",
-                "nav": "Feedback",
-                "children": []
-              },
-              {
-                "id": "admin-console-access",
-                "path": "docs/operations/admin-console/access-and-records.md",
-                "nav": "Console access and records",
-                "children": []
-              }
-            ]
-          },
-          {
-            "id": "stage-lifecycle",
-            "path": "docs/operations/stage-lifecycle.md",
-            "nav": "Stage lifecycle",
-            "children": []
-          },
-          {
-            "id": "worker-sessions",
-            "path": "docs/operations/worker-sessions.md",
-            "nav": "Worker sessions",
-            "children": []
-          },
-          {
-            "id": "datasets",
-            "path": "docs/operations/datasets.md",
-            "nav": "Datasets",
-            "children": []
-          }
-        ]
-      }
-    },
-    {
-      "title": "Reference",
-      "description": "Terms and the licence.",
-      "page": {
-        "id": "reference",
-        "path": "docs/reference/README.md",
-        "nav": "Reference guide",
-        "children": [
-          {
-            "id": "glossary",
-            "path": "docs/reference/glossary.md",
-            "nav": "Glossary",
-            "children": []
-          },
-          {
-            "id": "licence",
-            "path": "docs/reference/licence.md",
-            "nav": "Licence",
-            "children": []
-          }
-        ]
-      }
-    },
-    {
-      "title": "Experiments",
-      "description": "The experiments behind the system: questions, setups, measurements, results and open questions.",
+      "title": "Development logs",
+      "description": "The experiment runs behind the system's choices, with their results, failed approaches and open questions.",
       "page": {
         "id": "experiments",
         "path": "docs/experiments/README.md",
-        "nav": "Experiments overview",
+        "nav": "About the logs",
         "children": [
           {
             "id": "inference-experiments",
@@ -626,13 +632,19 @@
               {
                 "id": "recommendation-nearest-neighbours",
                 "path": "docs/experiments/recommendations/nearest-neighbour-retrieval.md",
-                "nav": "Nearest-neighbour retrieval",
+                "nav": "Nearest-neighbor retrieval",
                 "children": []
               },
               {
                 "id": "native-recommendation-scoring",
                 "path": "docs/experiments/recommendations/native-recommendation-scoring.md",
                 "nav": "Native recommendation scoring",
+                "children": []
+              },
+              {
+                "id": "recommendation-module-ranking",
+                "path": "docs/experiments/recommendations/module-ranking-and-candidate-scan.md",
+                "nav": "Module ranking and scan",
                 "children": []
               }
             ]
@@ -701,6 +713,12 @@
                 "id": "serving-capacity",
                 "path": "docs/experiments/runtime-storage-and-serving/serving-capacity.md",
                 "nav": "Serving capacity",
+                "children": []
+              },
+              {
+                "id": "serving-capacity-with-module-reads",
+                "path": "docs/experiments/runtime-storage-and-serving/serving-capacity-with-module-reads.md",
+                "nav": "Capacity with module reads",
                 "children": []
               },
               {
@@ -776,6 +794,29 @@
                 "children": []
               }
             ]
+          }
+        ]
+      }
+    },
+    {
+      "title": "Reference",
+      "description": "Terms and the license.",
+      "page": {
+        "id": "reference",
+        "path": "docs/reference/README.md",
+        "nav": "Reference guide",
+        "children": [
+          {
+            "id": "glossary",
+            "path": "docs/reference/glossary.md",
+            "nav": "Glossary",
+            "children": []
+          },
+          {
+            "id": "license",
+            "path": "docs/reference/license.md",
+            "nav": "License",
+            "children": []
           }
         ]
       }

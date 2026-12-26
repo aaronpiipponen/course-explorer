@@ -5,8 +5,7 @@ from __future__ import annotations
 import pytest
 
 from course_explorer.next_courses import commands as command_module
-from course_explorer.next_courses.service import NextCourseMode
-from course_explorer.prerequisite.commands import PrerequisiteCalculationBasis
+from course_explorer.next_courses.service import DiscoveryBasis, NextCourseMode
 
 
 def test_next_courses_command_validates_inputs_and_shortcuts_empty_basis(monkeypatch) -> None:
@@ -19,6 +18,8 @@ def test_next_courses_command_validates_inputs_and_shortcuts_empty_basis(monkeyp
     monkeypatch.setattr(command_module, "_database_context", _fail)
     with pytest.raises(ValueError):
         command_module.run_next_courses_command(selected_courses=["   "], display_language="en")
+    with pytest.raises(ValueError):
+        command_module.run_next_courses_command(custom_courses=["   "], display_language="en")
     with pytest.raises(ValueError):
         command_module.run_next_courses_command(display_language="en", basis="bogus")
     with pytest.raises(ValueError):
@@ -43,7 +44,14 @@ def test_next_courses_command_validates_inputs_and_shortcuts_empty_basis(monkeyp
     assert empty.results == ()
     assert empty.selected_group_ids == ()
     assert empty.completed_group_ids == ()
-    assert empty.basis is PrerequisiteCalculationBasis.COMPLETED
+    assert empty.custom_group_ids == ()
+    assert empty.basis is DiscoveryBasis.COMPLETED
     assert empty.mode is NextCourseMode.ALL
     assert empty.include_inferred is False
     assert empty.active_only is True
+
+    # An empty custom list with the custom basis is the empty chosen basis, not an error.
+    custom = command_module.run_next_courses_command(display_language="en", basis="custom")
+    assert custom.basis is DiscoveryBasis.CUSTOM
+    assert custom.custom_group_ids == ()
+    assert custom.results == ()

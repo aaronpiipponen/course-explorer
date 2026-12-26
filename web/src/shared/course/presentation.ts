@@ -24,16 +24,16 @@ export function courseName(
   return localizedName(language, course.name_fi, course.name_en, course.code);
 }
 
-/** Return one course's credit range as display text. */
-export function courseCredits(
-  course: Pick<CourseSummary, "credits_min" | "credits_max">,
+/** Return one course's or module's credit range as display text. */
+export function creditsText(
+  entry: { credits_min: string | null; credits_max: string | null },
   language: DisplayLanguage,
 ): string {
-  if (course.credits_min === null) {
+  if (entry.credits_min === null) {
     return uiText(language, "Credits unknown");
   }
-  const low = Number(course.credits_min);
-  const high = course.credits_max === null ? null : Number(course.credits_max);
+  const low = Number(entry.credits_min);
+  const high = entry.credits_max === null ? null : Number(entry.credits_max);
   const value = high === null || low === high ? `${low}` : `${low}–${high}`;
   return uiText(language, "{value} cr", { value });
 }

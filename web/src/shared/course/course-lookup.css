@@ -1,4 +1,4 @@
-/** Shared narrowing-box rows and states reused by Compare, Prerequisites and Structure. */
+/** Shared narrowing-box controls, result rows, states and floating results panel. */
 .course-lookup-controls {
   display: flex;
   align-items: center;
@@ -6,7 +6,7 @@
   padding: 3px 8px 3px 16px;
   border: 1px solid rgb(255 255 255 / 25%);
   border-radius: 12px;
-  background: #0a0a0f;
+  background: var(--color-panel);
 }
 .course-lookup-controls:focus-within {
   border-color: #b07be8;
@@ -36,6 +36,33 @@
 }
 .course-lookup-filters {
   margin-top: 8px;
+}
+/* The shared floating results panel a lookup can place over its caller's list. */
+.floating-results {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  left: 0;
+  z-index: 8;
+  overflow: hidden;
+  border: 1px solid #b07be8;
+  border-radius: 14px;
+  background: var(--color-panel);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 90%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-10px);
+}
+.floating-results.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition:
+    opacity var(--phone-rise-duration) ease,
+    transform 0.32s var(--phone-rise-ease),
+    visibility 0s;
 }
 .course-lookup-list {
   position: relative;
@@ -74,13 +101,20 @@
   border: 1px solid rgb(255 255 255 / 12%);
   border-radius: 10px;
   color: #fff;
-  background: #0a0a0f;
+  background: var(--color-panel);
   text-align: left;
   font-size: 13px;
   cursor: pointer;
+  transition: background-color 0.25s ease;
 }
 .course-lookup-list .lookup-virtual-row > .prow:hover {
   background: rgb(255 255 255 / 4%);
+}
+.course-lookup-list .lookup-virtual-row > .prow.cur {
+  background: rgb(90 30 156 / 30%);
+}
+.course-lookup-list .lookup-virtual-row > .prow.cur:hover {
+  background: rgb(90 30 156 / 38%);
 }
 .course-lookup-list .lookup-virtual-row > .prow > .code {
   overflow: hidden;
@@ -125,7 +159,12 @@
 .course-lookup-skeleton {
   height: 38px;
   border-top: 1px solid rgb(255 255 255 / 12%);
-  background: linear-gradient(90deg, #0a0a0f 25%, #17131f 50%, #0a0a0f 75%);
+  background: linear-gradient(
+    90deg,
+    var(--color-panel) 25%,
+    #17131f 50%,
+    var(--color-panel) 75%
+  );
   background-size: 200% 100%;
   animation: course-lookup-shimmer 1.1s infinite;
 }

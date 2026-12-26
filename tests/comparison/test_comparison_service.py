@@ -57,7 +57,7 @@ def _settings() -> SearchSettings:
     )
 
 
-# The zero hub makes centring an identity on these synthetic vectors, so the raw-cosine
+# The zero hub makes centering an identity on these synthetic vectors, so the raw-cosine
 # expectations below hold. The dedicated hub test proves a non-zero hub changes the result.
 _HUB = (0.0, 0.0)
 
@@ -87,12 +87,12 @@ def test_hub_subtraction_removes_a_shared_component() -> None:
     assert comparison_verdict(centred, settings=settings) == "unrelated"
     # One subtraction primitive serves the single-row and multi-row forms component by component.
     assert subtract_hub((1.0, 0.1), shared) == (0.0, 0.1)
-    assert subtract_hub_rows(
-        ((1.0, 0.1), (1.0, -0.1)),
-        (TeachingTextField.CONTENT, TeachingTextField.OUTCOMES),
-        shared,
-        (1.0, 0.0),
-    ).tolist() == [[0.0, 0.1], [0.0, -0.1]]
+    row_vectors = ((1.0, 0.1), (1.0, -0.1))
+    row_fields = (TeachingTextField.CONTENT, TeachingTextField.OUTCOMES)
+    outcome_hub = (1.0, 0.2)
+    subtracted_rows = subtract_hub_rows(row_vectors, row_fields, shared, outcome_hub)
+    assert subtracted_rows[0].tolist() == [0.0, 0.1]
+    assert subtracted_rows[1, 1] == -0.1 - 0.2
 
 
 def test_comparison_identical_chunks_are_fully_similar_and_overlapping() -> None:

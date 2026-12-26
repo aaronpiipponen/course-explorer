@@ -42,6 +42,25 @@ function RouteTag({ state }: { state: RouteSummary["state"] }) {
           : "x";
   return <i className={`route-tag ${cls}`}>{t(TAG_KEYS[state])}</i>;
 }
+
+/** Read whether the route list overflows in the card's final open layout. */
+function measureRouteScrolls(frame: HTMLElement): boolean {
+  const clone = frame.cloneNode(true) as HTMLElement;
+  clone.style.visibility = "hidden";
+  clone.style.pointerEvents = "none";
+  const panel = clone.querySelector<HTMLElement>(".route-panel");
+  panel?.classList.add("expanded");
+  panel?.classList.remove("anim");
+  const list = clone.querySelector<HTMLElement>(".route-expanded");
+  list?.classList.add("open");
+  list?.classList.remove("anim");
+  const scroll = clone.querySelector<HTMLElement>(".route-list-scroll");
+  scroll?.classList.remove("scrolls");
+  frame.parentElement?.append(clone);
+  const scrolls = scroll !== null && scroll.scrollHeight > scroll.clientHeight;
+  clone.remove();
+  return scrolls;
+}
 /** Render one route result with its problems and course rows. */
 export function RoutePanel({
   view,
@@ -63,6 +82,10 @@ export function RoutePanel({
   // the disclosure collapses, so the panel animates out with its rows instead of vanishing.
   const [retained, setRetained] = useState<RouteSummary | null>(null);
   const [retainedExpanded, setRetainedExpanded] = useState(false);
+  // A list that fits keeps the card's full width, and one that overflows reserves its gutter
+  // before the expansion starts, so no row shifts while the list opens.
+  const [listScrolls, setListScrolls] = useState(false);
+  const listScrollRef = useRef<HTMLDivElement>(null);
   // An action that needs the settled screen waits for the fold that the leaving route starts.
   const pendingAfterFold = useRef<(() => void) | null>(null);
   useEffect(() => {
@@ -123,6 +146,21 @@ export function RoutePanel({
     shownView !== null &&
     ["exact", "approximate", "shortfall"].includes(shownView.state) &&
     shownView.rows.length > 0;
+  const listOpen = !route.calculating && expanded && canExpand;
+  /**
+   * Measure a hidden clone of the card in its final open layout, then let the live card
+   * expand from its closed frame.
+   */
+  const expandRoute = () => {
+    const scroll = listScrollRef.current;
+    const frame = scroll?.closest<HTMLElement>(".route-frame");
+    if (!frame) {
+      route.setExpanded(true);
+      return;
+    }
+    setListScrolls(measureRouteScrolls(frame));
+    route.setExpanded(true);
+  };
   /** Collapse the list, and on the phone the sheet folds before the layout switches. */
   const collapseRoute = () => {
     if (!sheetCollapse) {
@@ -153,48 +191,67 @@ export function RoutePanel({
               {route.calculating ? (
                 <>
                   <i className="route-spinner" />
-                  {t("Calculating…")}
+                  <span className="route-total-text">{t("Calculating…")}</span>
                 </>
               ) : shownView !== null && shownView.newCredits !== null ? (
-                t("{new} new · {full} full route", {
-                  new: shownView.newCredits,
-                  full: shownView.fullCredits ?? "",
-                })
+                <span className="route-total-text">
+                  {t("{new} new · {full} full route", {
+                    new: shownView.newCredits,
+                    full: shownView.fullCredits ?? "",
+                  })}
+                </span>
               ) : shownView !== null ? (
-                t(HEADER_KEYS[shownView.state])
+                <span className="route-total-text">
+                  {t(HEADER_KEYS[shownView.state])}
+                </span>
               ) : null}
             </b>
-            {!route.calculating && shownView !== null && (
-              <RouteTag state={shownView.state} />
-            )}
-            {!route.calculating &&
-              shownView !== null &&
-              shownView.usesAssumedCredits && (
-                <span className="assumed-note">
-                  {t("Assumed credits used")}
-                </span>
-              )}
-            {!route.calculating && canExpand && (
-              <button
-                className="pill-btn route-expand"
-                type="button"
-                aria-expanded={expanded}
-                aria-controls="route-course-list"
-                onClick={() =>
-                  expanded ? collapseRoute() : route.setExpanded(true)
-                }
-              >
-                {t(expanded ? "Collapse" : "Expand")}
-              </button>
-            )}
-            <button
-              className="pill-btn route-clear"
-              type="button"
-              aria-label={t("Clear minimum route")}
-              onClick={() => route.clear()}
+            <div
+              className={`route-head-status${!route.calculating && shownView !== null ? " open" : ""}`}
             >
-              {t("Clear")}
-            </button>
+              {!route.calculating && shownView !== null && (
+                <div className="route-head-status-inner">
+                  <RouteTag state={shownView.state} />
+                  {shownView.usesAssumedCredits && (
+                    <span className="assumed-note">
+                      {t("Assumed credits used")}
+                    </span>
+                  )}
+                  {canExpand && (
+                    <button
+                      className="pill-btn route-expand"
+                      type="button"
+                      aria-expanded={expanded}
+                      aria-controls="route-course-list"
+                      onClick={expanded ? collapseRoute : expandRoute}
+                    >
+                      <span className="route-expand-labels">
+                        <span
+                          className={expanded ? undefined : "on"}
+                          aria-hidden={expanded}
+                        >
+                          {t("Expand")}
+                        </span>
+                        <span
+                          className={expanded ? "on" : undefined}
+                          aria-hidden={!expanded}
+                        >
+                          {t("Collapse")}
+                        </span>
+                      </span>
+                    </button>
+                  )}
+                  <button
+                    className="pill-btn route-clear"
+                    type="button"
+                    aria-label={t("Clear minimum route")}
+                    onClick={() => route.clear()}
+                  >
+                    {t("Clear")}
+                  </button>
+                </div>
+              )}
+            </div>
           </header>
         )}
         {route.error && (
@@ -246,62 +303,66 @@ export function RoutePanel({
         )}
         {shownView !== null && (
           <Disclosure
-            open={!route.calculating && expanded && canExpand}
-            className="route-list-disclosure"
-            clipClassName="thin-scrollbar"
+            open={listOpen}
+            className="route-expanded"
+            instant={sheetCollapse !== undefined}
           >
-            <div id="route-course-list" className="route-list">
-              {shownView.rows.map((row, index) =>
-                row.kind === "course" ? (
-                  <div
-                    className="route-row"
-                    key={`${row.course.group_id}-${row.covered}-${index}`}
-                  >
-                    <CourseListRow
-                      course={row.course}
-                      reveal
-                      hideCredits
-                      showMarkers
-                    />
-                  </div>
-                ) : (
-                  <p className="route-opaque" key={`${row.key}-${index}`}>
-                    {row.key} · {row.credits}
-                  </p>
-                ),
-              )}
+            <div
+              ref={listScrollRef}
+              className={`route-list-scroll thin-scrollbar${listScrolls ? " scrolls" : ""}`}
+            >
+              <div id="route-course-list" className="route-list">
+                {shownView.rows.map((row, index) =>
+                  row.kind === "course" ? (
+                    <div
+                      className="route-row"
+                      key={`${row.course.group_id}-${index}`}
+                    >
+                      <CourseListRow
+                        course={row.course}
+                        reveal
+                        hideCredits
+                        showMarkers
+                      />
+                    </div>
+                  ) : (
+                    <p className="route-opaque" key={`${row.key}-${index}`}>
+                      {row.key} · {row.credits}
+                    </p>
+                  ),
+                )}
+              </div>
             </div>
+            {shownView.missingCourseIds.length > 0 && (
+              <div className="route-foot">
+                <button
+                  className="pill-btn route-add"
+                  type="button"
+                  disabled={closing}
+                  onClick={() => {
+                    const addAll = () =>
+                      runAction(() =>
+                        freeChoice.add(shownView.missingCourseIds),
+                      );
+                    // The route's own basis is gone once the missing courses are added, so it
+                    // always closes and collapses rather than staying on screen. The add
+                    // lands after the phone sheet has folded, so its notice opens on a
+                    // settled screen.
+                    if (expanded && sheetExit) {
+                      pendingAfterFold.current = addAll;
+                      route.clear();
+                      return;
+                    }
+                    addAll();
+                    route.clear();
+                  }}
+                >
+                  {t("Add all missing courses to structure")}
+                </button>
+              </div>
+            )}
           </Disclosure>
         )}
-        {!route.calculating &&
-          expanded &&
-          canExpand &&
-          shownView !== null &&
-          shownView.missingCourseIds.length > 0 && (
-            <div className="route-foot">
-              <button
-                className="pill-btn route-add"
-                type="button"
-                disabled={closing}
-                onClick={() => {
-                  const addAll = () =>
-                    runAction(() => freeChoice.add(shownView.missingCourseIds));
-                  // The route's own basis is gone once the missing courses are added, so it
-                  // always closes and collapses rather than staying on screen. The add lands
-                  // after the phone sheet has folded, so its notice opens on a settled screen.
-                  if (expanded && sheetExit) {
-                    pendingAfterFold.current = addAll;
-                    route.clear();
-                    return;
-                  }
-                  addAll();
-                  route.clear();
-                }}
-              >
-                {t("Add all missing courses to structure")}
-              </button>
-            </div>
-          )}
         {actionError && <ErrorNotice error={actionError} language={language} />}
       </div>
     </Disclosure>

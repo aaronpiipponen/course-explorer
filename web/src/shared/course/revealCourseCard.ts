@@ -77,7 +77,8 @@ export function revealCourseCard(
   };
 }
 
-function isScrollContainer(element: HTMLElement): boolean {
+/** Report whether an element scrolls vertically and has more content than it shows. */
+export function isScrollContainer(element: HTMLElement): boolean {
   const { overflowY } = getComputedStyle(element);
   return (
     (overflowY === "auto" || overflowY === "scroll") &&

@@ -15,6 +15,7 @@ from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from alembic import command
@@ -36,7 +37,7 @@ from tests.support.database import scratch_database
 from tests.support.repository import bind_repository_root
 from tests.web._router_support import WorkerHarness
 
-FEEDBACK_HEAD = "20261103_feedback_0004"
+FEEDBACK_HEAD = "20261127_feedback_0005"
 SYNTHETIC_SERVING_GENERATION = "f" * 32
 FEEDBACK_TABLES = {"feedback_attachments", "feedback_submissions"}
 FEEDBACK_HTTP_ORIGIN = "https://feedback.example.org"
@@ -132,9 +133,6 @@ def feedback_http(
             WEB_WORKERS="2",
             ADMISSION_ENABLED="1" if admission_enabled else "0",
         )
-        monkeypatch.setattr(
-            feedback_routes, "load_feedback_intake_settings", lambda: intake_settings
-        )
         definition_root = (
             write_example_config_tree(tmp_path / "definition")
             if database is None
@@ -161,6 +159,14 @@ def feedback_http(
 
             feedback_context = local_feedback_context
         monkeypatch.setattr(feedback_routes, "feedback_context", feedback_context)
+        monkeypatch.setattr(
+            feedback_routes,
+            "preloaded_serving_settings",
+            lambda: SimpleNamespace(
+                dataset=SimpleNamespace(identity="dataset-identity-test"),
+                feedback=intake_settings,
+            ),
+        )
 
         @contextmanager
         def start() -> Iterator[FeedbackHttpSite]:

@@ -81,19 +81,20 @@ public:
     }
 
     /* Whether any subset in the family includes one of the supplied variables. */
-    bool any_var_in(int handle, const std::unordered_set<int> &variables) const
+    bool any_var_in(int handle, const std::unordered_set<int> &variables)
     {
         if (handle < 2) return false;
-        std::vector<int> pending{handle};
-        std::unordered_set<int> visited;
-        while (!pending.empty()) {
-            int current = pending.back();
-            pending.pop_back();
-            if (current < 2 || !visited.insert(current).second) continue;
+        pending_scratch_.clear();
+        visited_scratch_.clear();
+        pending_scratch_.push_back(handle);
+        while (!pending_scratch_.empty()) {
+            int current = pending_scratch_.back();
+            pending_scratch_.pop_back();
+            if (current < 2 || !visited_scratch_.insert(current).second) continue;
             const Node &node = nodes_[current - 2];
             if (variables.count(node.var) != 0) return true;
-            pending.push_back(node.low);
-            pending.push_back(node.high);
+            pending_scratch_.push_back(node.low);
+            pending_scratch_.push_back(node.high);
         }
         return false;
     }
@@ -261,6 +262,8 @@ private:
     int64_t filter_lower_ = 0;
     int64_t filter_upper_ = 0;
     bool filter_has_upper_ = false;
+    std::vector<int> pending_scratch_;
+    std::unordered_set<int> visited_scratch_;
 };
 
 struct EvalRes {

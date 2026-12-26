@@ -32,13 +32,18 @@ from course_explorer.enums import (
     IngestionRunStatus,
     OfficialTextField,
     SourceObjectType,
+    TeachingTextField,
+    TeachingTextOrigin,
 )
 from course_explorer.inference.context import (
     InferenceCandidatePacket,
+    InferenceCourseEmbeddingIdentity,
     InferenceCourseReference,
+    InferencePacketCourse,
+    InferencePacketPromptText,
+    InferencePacketText,
     InferenceSelectionReferences,
     InferenceTargetPacket,
-    _packet_course,
     course_reference,
     processing_text_sha256,
     request_descriptors_from_packet,
@@ -295,12 +300,60 @@ def materialize(factory: object, references: InferenceSelectionReferences) -> In
     """Materialize compact references into one transient packet from the current catalogue."""
     courses_by_group, effective_by_group = _catalogue_maps(factory)
 
-    def course(reference: InferenceCourseReference):
-        return _packet_course(
-            courses_by_group[reference.group_id],
-            effective_by_group[reference.group_id],
-            prompt_fields=tuple(OfficialTextField),
-            prompt_languages=("fi", "en"),
+    teaching_fields = {field.value for field in TeachingTextField}
+
+    def course(reference: InferenceCourseReference) -> InferencePacketCourse:
+        canonical = courses_by_group[reference.group_id]
+        effective = effective_by_group[reference.group_id]
+        representative = canonical.representative
+        if representative is None:
+            raise ValueError(f"packet course {canonical.group_id} has no selected representative")
+        prompt_texts = [
+            InferencePacketPromptText(
+                field=OfficialTextField(cell.field.value),
+                language=cell.language,
+                text=cell.text,
+                origin=cell.origin,
+            )
+            for cell in effective.texts
+            if cell.field.value in teaching_fields
+        ]
+        for field in OfficialTextField:
+            if field.value in teaching_fields:
+                continue
+            for language in ("fi", "en"):
+                text = representative.texts.get(field, {}).get(language)
+                if text is not None and text.strip():
+                    prompt_texts.append(
+                        InferencePacketPromptText(
+                            field=field,
+                            language=language,
+                            text=text,
+                            origin=TeachingTextOrigin.OFFICIAL,
+                        )
+                    )
+        return InferencePacketCourse(
+            identity=InferenceCourseEmbeddingIdentity(
+                group_id=canonical.group_id,
+                source_version_id=representative.source_version_id,
+                representative_source_sha256=representative.source_hash,
+            ),
+            course_code=representative.code,
+            is_active=canonical.is_active,
+            activity_as_of_academic_year_start=canonical.activity_as_of_academic_year_start,
+            activity_window_years=canonical.activity_window_years,
+            texts=tuple(
+                InferencePacketText(
+                    field=cell.field,
+                    language=cell.language,
+                    text=cell.text,
+                    origin=cell.origin,
+                    text_sha256=cell.text_hash,
+                    source_text_sha256=cell.source_text_hash,
+                )
+                for cell in effective.texts
+            ),
+            prompt_texts=tuple(prompt_texts),
         )
 
     return InferenceTargetPacket(

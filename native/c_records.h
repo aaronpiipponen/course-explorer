@@ -83,6 +83,8 @@ struct CourseModuleRecord {
     const char *code;
     const char *name_fi;
     const char *name_en;
+    const char *target_credits_min;
+    const char *target_credits_max;
     uint8_t has_code;
     uint8_t has_name_fi;
     uint8_t has_name_en;
@@ -132,12 +134,7 @@ struct CourseDisplayNodeRecord {
     const char *owner_group_id;
     const char *course_group_id;
     const char *module_group_id;
-    int32_t require_min;
-    int32_t require_max;
-    const char *credits_min;
-    const char *credits_max;
-    int32_t count_min;
-    int32_t count_max;
+    int32_t fallback_year;
     const char *referenced_group_id;
     const char *reason;
     const char *detail;

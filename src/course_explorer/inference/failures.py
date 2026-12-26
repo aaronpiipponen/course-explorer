@@ -9,7 +9,7 @@ count and exhaustion flag (for generation the sole writer records one safe episo
 This aggregate only summarizes an exhausted bounded pass), :class:`TargetContextError` is the fixed
 content-free signal that no configured execution route fits an oversized packet, and
 :class:`InferenceTargetsFailed` is the content-free terminal signal the job emits only after useful
-publication. Unknown programmer, infrastructure and control errors stay loud and are never relabelled
+publication. Unknown programmer, infrastructure and control errors stay loud and are never relabeled
 through these types.
 """
 

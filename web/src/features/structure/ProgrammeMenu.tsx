@@ -1,6 +1,7 @@
 /** One top-level programme's "..." menu: replace, reset and delete that programme. */
 import { useRef, useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { useMenuTap } from "../../shared/useMenuTap";
 import { useWording } from "../../shared/useWording";
 
 /** Render one programme's replace, reset and delete menu. */
@@ -16,6 +17,7 @@ export function ProgrammeMenu({
   onDelete(): void;
 }) {
   const [open, setOpen] = useState(false);
+  const tap = useMenuTap(open, setOpen);
   const trigger = useRef<HTMLButtonElement>(null);
   const { t } = useWording();
   // The trigger holds focus while the confirmation a menu item opens is displayed.
@@ -31,6 +33,10 @@ export function ProgrammeMenu({
           type="button"
           aria-label={t("Programme actions for {name}", { name })}
           aria-expanded={open}
+          onClick={tap.onClick}
+          onPointerDown={tap.onPointerDown}
+          onPointerMove={tap.onPointerMove}
+          onPointerCancel={tap.onPointerCancel}
         >
           ⋯
         </button>

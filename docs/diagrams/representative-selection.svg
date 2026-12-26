@@ -1,14 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 576" role="img"
      aria-labelledby="t d" font-family="system-ui, sans-serif">
-  <title id="t">Representative version selection</title>
-  <desc id="d">Every version of one course is checked for a curriculum-period membership year at or
-  before the current academic year. A version listed only after the current academic year has no such
-  year and takes part in neither ranking. When a version has one, the candidates keep each version's greatest
-  eligible year and are ordered by the current academic year, then by the greatest year inside the
-  activity window, then by the greatest earlier year, with ties broken by the greater source
-  modification ordinal and then the greatest exact source version identity. When no version has such
-  a year, the versions with no membership at all are ranked by the greater source modification
-  ordinal and then the greatest exact source version identity.</desc>
+  <title id="t">Course representative version selection</title>
+  <desc id="d">The representative version of one course is chosen from its versions. Every version of the
+  course is checked for a curriculum-period membership year at or before the current academic year. A
+  version listed only after the current academic year has no such year and takes part in neither
+  ranking. When a version has one, the candidates keep each version's greatest eligible year and are
+  ordered by the current academic year, then by the greatest year inside the activity window, then by
+  the greatest earlier year, with ties broken by the greater source modification ordinal and then the
+  greatest exact source version identity. When no version has such a year, the versions with no
+  membership at all are ranked by the greater source modification ordinal and then the greatest exact
+  source version identity.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
             markerWidth="8" markerHeight="8" orient="auto-start-reverse">

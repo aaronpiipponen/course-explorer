@@ -32,6 +32,9 @@ export const PHONE_RISE_EASE: [number, number, number, number] = [
   0.22, 0.8, 0.2, 1,
 ];
 
+/** The option switch's selected-pill motion, shared with the Coverage basis cell. */
+export const SWITCH_SECONDS = 0.32;
+
 /** Mark a bottom surface as folding away, so the notice makes room back at once. */
 function setPhoneSurfaceClosing(closing: boolean): void {
   document.body.classList.toggle(CLOSING_CLASS, closing);

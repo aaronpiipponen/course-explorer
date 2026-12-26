@@ -13,11 +13,17 @@ from course_explorer_web.feedback_intake import (
     FEEDBACK_DEFINITION_PATH,
     FEEDBACK_SUBMISSION_PATH,
 )
-from course_explorer_web.serving import SHELL_ROUTES, route_of
+from course_explorer_web.serving import (
+    DISCOVERY_ROUTES,
+    DOCS_PAGE_ROUTE_PREFIX,
+    SHELL_ROUTES,
+    route_of,
+)
 
 # The two fixed feedback API paths report their own labels like the other API routes do.
 _FEEDBACK_ROUTES = frozenset({FEEDBACK_DEFINITION_PATH, FEEDBACK_SUBMISSION_PATH})
 _ASSET_ROUTE = "/assets"
+_DOCS_PAGE_ROUTE = "/docs/{page}"
 _UNMATCHED_ROUTE = "unmatched"
 
 
@@ -64,14 +70,18 @@ class UsageMiddleware:
 def _route_label(scope: Scope) -> str:
     """Return one request's fixed route label from its path.
 
-    Exactly the three shell paths, the nine fixed API paths and the two feedback API paths
-    report themselves. The mounted asset directory reports one fixed label for a served file and a
-    missing one alike. Every other path reports the unmatched label, so no requested path, asset
-    name or query is ever part of the label.
+    Exactly the four shell paths and the two discovery documents report themselves. Any path under
+    the documentation page prefix reports one fixed label, so no page id is ever part of the label.
+    The fourteen fixed API paths and the two feedback API paths report themselves. The mounted asset
+    directory reports one fixed label for a served file and a missing one alike. Every other path
+    reports the unmatched label, so no requested path, asset name or query is ever part of the
+    label.
     """
     path = scope["path"]
-    if path in SHELL_ROUTES:
+    if path in SHELL_ROUTES or path in DISCOVERY_ROUTES:
         return path
+    if path.startswith(DOCS_PAGE_ROUTE_PREFIX):
+        return _DOCS_PAGE_ROUTE
     if route_of(path) is not None or path in _FEEDBACK_ROUTES:
         return path
     if path == _ASSET_ROUTE or path.startswith(f"{_ASSET_ROUTE}/"):

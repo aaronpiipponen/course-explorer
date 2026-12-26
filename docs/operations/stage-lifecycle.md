@@ -20,7 +20,7 @@ A start or resume that another owner refuses names that owner and writes no stag
 
 ## The durable states
 
-One record holds the current state of a stage, and one immutable receipt per session holds the identity and the options of that session. The receipt is written when the session is created and never changes.
+One record holds the current state of a stage. One immutable receipt per session holds the identity and the options of that session. The receipt is written when the session is created and never changes.
 
 | State | Meaning |
 |---|---|
@@ -32,13 +32,17 @@ One record holds the current state of a stage, and one immutable receipt per ses
 | completed | The work of the session finished. |
 | failed | The run ended with an error, and the stage holds the content-free failure record. |
 
-A status read adds one projected state, interrupted, in place of starting or running when the recorded owned process is not alive. No command writes it, and the projection writes nothing. A start resumes the retained session when its work identity matches this device. Ingestion and embedding retain their work after a stop. A start on an idle session of theirs whose work is incomplete and whose identity differs selects the fresh session's options and takes its reservations before it moves that session's receipt and state to `superseded-<session_id>` under the stage controller directory, and the report names the superseded identity. A refused reservation leaves the retained receipt and state in place. Translation and inference finalize their work at a stop, so a start on their idle state creates a fresh session. A paused, interrupted, stopped or failed session whose identity differs refuses, and it leaves the retained work in place.
+A status read adds one projected state, interrupted, in place of starting or running when the recorded owned process is not alive. No command writes it, and the projection writes nothing.
+
+A start resumes the retained session when its work identity matches this device. Ingestion and embedding retain their work after a stop. A start on an idle session of theirs whose work is incomplete and whose identity differs selects the fresh session's options and takes its reservations. It then moves that session's receipt and state to `superseded-<session_id>` under the stage controller directory, and the report names the superseded identity. A refused reservation leaves the retained receipt and state in place.
+
+Translation and inference finalize their work at a stop, so a start on their idle state creates a fresh session. A paused, interrupted, stopped or failed session whose identity differs refuses, and it leaves the retained work in place.
 
 ![One stage moves from idle through starting to running as its worker reports, and the run then ends at a durable boundary as completed, failed, paused, or stopped. A status read projects the interrupted state while a starting or running stage has no live owned process, a resume returns a paused stage to starting, and a stop action from any non-idle state finalizes the session and publishes idle.](/docs/diagrams/stage-lifecycle.svg)
 
 ## Starting a session
 
-A start on a stage with no state creates a fresh session. The stage chooses its options, records a work identity from those options and its validated configuration, records the revision of the running checkout, and publishes starting. An ingestion start adopts the one partial capture the stage retained, and it fails when more than one candidate exists.
+A start on a stage with no state creates a fresh session. The stage chooses its options and records a work identity from those options and its validated configuration. It records the revision of the running checkout, and publishes starting. An ingestion start adopts the one partial capture the stage retained. It fails when more than one candidate exists.
 
 A start on a stage with a state continues that session when the retained identity matches this device. A retained ingestion session also re-reads its capture manifest, requires a regular file, and compares its bytes with the recorded hash when one is recorded. Which of the two happens follows from the retained state.
 
@@ -52,15 +56,21 @@ A start on a stage with a state continues that session when the retained identit
 | Anything else that matches this device | Re-arms the retained session |
 | A paused, interrupted, stopped or failed session that does not match this device | Refuses, and leaves the retained state in place |
 
-A resume follows the same compatibility rule as a start and is refused with a safe error when the stage retained no session. A resume with a mismatched identity refuses with `retained lifecycle work configuration does not match this device; stop the session and use start`. A retained capture whose manifest records a different period selection from the periods the resumed run computes refuses to resume with `selected curriculum periods changed on resume`. Remove that retained run directory before starting a new capture.
+A resume follows the same compatibility rule as a start, and it is refused with a safe error when the stage retained no session. A resume with a mismatched identity refuses with `retained lifecycle work configuration does not match this device; stop the session and use start`. A retained capture whose manifest records a different period selection from the periods the resumed run computes refuses to resume with `selected curriculum periods changed on resume`. Remove that retained run directory before starting a new capture.
 
 ## Pause and stop
 
-A pause publishes a pause request and waits for the owned worker to exit, and the run then ends at its next durable boundary. The stage runs its release hook, which for a remote stage hands the unloaded pause to the worker session and releases the owned worker resources, and the command then releases the services the session started. The session, its receipt, its progress, and its stored work are all retained. A pause never overwrites a pending stop. A pause releases no reservation of the session, because the retained session resumes under the same owner.
+A pause publishes a pause request and waits for the owned worker to exit. The run then ends at its next durable boundary.
 
-A stop publishes a stop request, waits for the owned worker to exit, and then finalizes the session. Finalization writes the completed work through the owning writer, releases the services the session started, deletes the local runner logs of the session, releases the session's reservations, and publishes idle. In the stop that finalizes a session, a release failure records the content-free stop failure at the local cleanup step and leaves the state non-idle. An idle state releases its reservations without recording a stop failure. The stop records whether the work had finished, so an idle state after a completed run holds the work as complete and an idle state after a partial run holds pending work. Either way, the stage holds the session receipt and the progress it recorded.
+The stage runs its release hook, which for a remote stage hands the unloaded pause to the worker session and releases the owned worker resources. The command then releases the services the session started.
 
-Ownership decides what a pause or a stop releases. The state records only the resources this session created or started, so the release never touches a service the session did not start. A local stage requests the database service, and the embedding stage also requests the embedding service, so only the embedding service is a session-owned temporary service that the stage stops and deletes.
+The session, its receipt, its progress, and its stored work are all retained. A pause never overwrites a pending stop. A pause releases no reservation of the session, because the retained session resumes under the same owner.
+
+A stop publishes a stop request, waits for the owned worker to exit, and then finalizes the session. Finalization writes the completed work through the owning writer, releases the services the session started, deletes the local runner logs of the session, releases the session's reservations, and publishes idle.
+
+In the stop that finalizes a session, a release failure records the content-free stop failure at the local cleanup step and leaves the state non-idle. An idle state releases its reservations without recording a stop failure. The stop records whether the work had finished, so an idle state after a completed run holds the work as complete and an idle state after a partial run holds pending work. Either way, the stage holds the session receipt and the progress it recorded.
+
+Ownership decides what a pause or a stop releases. The state records only the resources this session created or started, so the release never touches a service the session did not start. A local stage requests the database service, and the embedding stage also requests the embedding service. Only the embedding service is a session-owned temporary service that the stage stops and deletes.
 
 > [!WARNING]
 > An ingestion stop that reaches idle deletes every raw capture run under `RAW_DATA_ROOT` in `config/curriculum.toml` except the one the stage retains for an incomplete capture. After a completed capture, no raw capture run is retained. A failed stop deletes nothing.
@@ -68,7 +78,7 @@ Ownership decides what a pause or a stop releases. The state records only the re
 > [!IMPORTANT]
 > A stop with partial coverage is a valid end of a run. The stage returns to idle with the pending rows marked, and the next start takes that work up.
 
-A stop that fails at one of its steps records a content-free stop failure and fails loudly. The record names the step that was executing, the exception class, and an available integer status, and the owned resources and the retained evidence are left in place. A following stop retries from the real state and clears the record when it completes.
+A stop that fails at one of its steps records a content-free stop failure and fails loudly. The record names the step that was executing, the exception class, and an available integer status. The owned resources and the retained evidence are left in place. A following stop retries from the real state and clears the record when it completes.
 
 ## The boundaries of a run
 
@@ -85,9 +95,9 @@ Normalization is one transaction. It reads the completed capture, validates it, 
 
 ## Active time and coverage
 
-A stage measures active time only while it is running and its recorded start time is known, so the idle time between two runs does not inflate the measured rate or the projected remaining time. A backward step of the host clock contributes no elapsed time, so the measured active time never decreases.
+A stage measures active time only while it is running and its recorded start time is known. The idle time between two runs therefore does not inflate the measured rate or the projected remaining time. A backward step of the host clock contributes no elapsed time, so the measured active time never decreases.
 
-Coverage counts the stored rows of the role the report names, so it says what has been written and not what the run is doing. The two facts are independent. A stage returns to idle after a completed run with complete coverage, and it also returns to idle after a partial run with pending rows. The [Full-catalogue inference run](/docs/experiments/inference/full-catalogue-inference-run.md) report records a run that stopped part-way and resumed to a complete cycle. The coverage reports are described in the [Operator menu](/docs/operations/operator-menu.md#coverage-and-summaries).
+Coverage counts the stored rows of the role the report names, so it says what has been written and not what the run is doing. The two facts are independent. A stage returns to idle after a completed run with complete coverage, and it also returns to idle after a partial run with pending rows. The [Full-catalogue inference run](/docs/experiments/inference/full-catalogue-inference-run.md) development log records a run that stopped part-way and resumed to a complete cycle. The coverage reports are described in the [Operator menu](/docs/operations/operator-menu.md#coverage-and-summaries).
 
 ## The worker at a stop
 
@@ -95,10 +105,7 @@ A remote stage finalizes on the worker and returns the finished copy before it r
 
 ## The periodic reboot
 
-The worker restarts after a configured amount of model run time while `WORKER_GPU_REBOOT_ENABLED` in
-`config/worker.toml` is on, and `WORKER_GPU_REBOOT_INTERVAL_MINUTES` in the same file sets the
-interval. [Worker sessions](/docs/operations/worker-sessions.md#the-periodic-reboot) states the
-configured values, the clock, the samples, the restart proof and the resumed session.
+The worker restarts after a configured amount of model run time while `WORKER_GPU_REBOOT_ENABLED` in `config/worker.toml` is on. `WORKER_GPU_REBOOT_INTERVAL_MINUTES` in the same file sets the interval. [Worker sessions](/docs/operations/worker-sessions.md#the-periodic-reboot) states the configured values, the clock, the samples, the restart proof and the resumed session.
 
 ## Failures and recovery
 

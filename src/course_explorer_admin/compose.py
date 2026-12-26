@@ -4,13 +4,15 @@ The bridge projects the validated raw database, embedding runtime, instance, sha
 feedback settings onto the Compose interpolation aliases, writes them into an invocation-owned
 mode-0700 temporary directory as a mode-0600 file, runs ``docker compose`` with that file, and
 removes the directory when the subprocess completes. It adds the three account identity aliases and
-the four host-path aliases, whose values are the Docker host's absolute paths, so a command run
+the five host-path aliases, whose values are the Docker host's absolute paths, so a command run
 inside the administration container names the same containers, volumes and build contexts as the
 same command run on the host. It also projects the repository-relative ``ADMIN_STATE_ROOT`` and the
 feedback application store's password for the site service. A caller-supplied Compose project name
 is forwarded as an explicit ``--project-name``. The account's Docker socket access decides whether
 the command needs a ``sudo`` prefix, and a ``same-machine`` worker configuration adds the ``worker``
-profile and the generated ``docker-compose.worker.yml`` override to every command on that host.
+profile and the generated ``docker-compose.worker.yml`` override to every command on that host. A
+mutating verb on a project whose containers were started from another checkout is refused before
+the command runs.
 """
 
 from __future__ import annotations
@@ -43,6 +45,9 @@ COMPOSE_PROJECT_NAME_ALIAS = "COMPOSE_PROJECT_NAME"
 DOCKER_SOCKET_PATH: Path = Path("/var/run/docker.sock")
 # The service-environment alias that carries the Docker host's absolute checkout path.
 HOST_ROOT_ALIAS = "COURSE_EXPLORER_HOST_ROOT"
+# The service-environment alias that carries the Docker host's absolute Git common directory: the
+# checkout's own `.git`, or the shared repository a linked worktree's `.git` file names.
+GIT_COMMON_DIR_ALIAS = "COURSE_EXPLORER_GIT_COMMON_DIR"
 # The service-environment alias that carries the Docker host's absolute SSH directory.
 SSH_DIRECTORY_ALIAS = "COURSE_EXPLORER_SSH_DIR"
 # The Docker host's home directory, which holds the host-built runtime tree the worker container
@@ -51,6 +56,11 @@ HOST_HOME_ALIAS = HOST_HOME_ENVIRONMENT_ALIAS
 # The profile and the generated override that add the same-machine worker service to the stack.
 WORKER_PROFILE = "worker"
 WORKER_OVERRIDE_FILENAME = "docker-compose.worker.yml"
+# The Compose verbs that change containers and volumes. A bridge command carrying one of these on
+# a project whose containers were started from another checkout is refused.
+MUTATING_VERBS = frozenset({"up", "down", "build", "restart", "stop", "rm"})
+# The label Compose writes on every container of a project, naming the checkout that started it.
+PROJECT_DIRECTORY_LABEL = "com.docker.compose.project.working_dir"
 
 
 def docker_needs_sudo() -> bool:
@@ -78,6 +88,23 @@ def host_checkout_root() -> Path:
     """
     value = os.environ.get(HOST_ROOT_ALIAS)
     return Path(value) if value else administration.repository_root()
+
+
+def host_git_common_dir() -> Path:
+    """Return the Docker host's absolute Git common directory of the checkout.
+
+    Inside a container the value comes from the service environment, because a linked worktree's
+    `.git` file names a host path the container does not have. A host process asks Git.
+    """
+    value = os.environ.get(GIT_COMMON_DIR_ALIAS)
+    if value:
+        return Path(value)
+    output = subprocess.check_output(
+        ("git", "rev-parse", "--path-format=absolute", "--git-common-dir"),
+        cwd=host_checkout_root(),
+        text=True,
+    )
+    return Path(output.strip())
 
 
 def host_ssh_directory() -> Path:
@@ -131,6 +158,7 @@ def compose_environment() -> dict[str, str]:
         "COURSE_EXPLORER_GID": str(os.getgid()),
         "COURSE_EXPLORER_DOCKER_GID": str(DOCKER_SOCKET_PATH.stat().st_gid),
         HOST_ROOT_ALIAS: str(host_checkout_root()),
+        GIT_COMMON_DIR_ALIAS: str(host_git_common_dir()),
         HOST_HOME_ALIAS: str(host_home()),
         SSH_DIRECTORY_ALIAS: str(host_ssh_directory()),
         "ADMIN_SHARED_ROOT": str(shared.shared_root),
@@ -174,6 +202,65 @@ def _split_arguments(argv: Sequence[str]) -> tuple[bool, list[str]]:
     return non_interactive, arguments[1:]
 
 
+def _compose_base(
+    *,
+    root: Path,
+    project_name: str | None,
+    same_machine: bool,
+    bridge: Path,
+) -> tuple[str, ...]:
+    """Return the Compose command prefix that both the guard and the real command share."""
+    return (
+        "compose",
+        "--project-directory",
+        str(root),
+        "--file",
+        str(root / "docker-compose.yml"),
+        *(("--file", str(root / WORKER_OVERRIDE_FILENAME)) if same_machine else ()),
+        *(() if not project_name else ("--project-name", project_name)),
+        "--env-file",
+        str(bridge),
+        *(("--profile", WORKER_PROFILE) if same_machine else ()),
+    )
+
+
+def _refuse_foreign_project(prefix: Sequence[str], base: Sequence[str], root: Path) -> None:
+    """Refuse a mutating command on a project whose containers came from another checkout.
+
+    The project name is stable, so a Compose command run from a second checkout reaches the
+    container set the first checkout started. Each container's Compose project directory is the
+    checkout that created it, and a value that differs from this checkout refuses the command. A
+    failed Docker read raises rather than admitting the command.
+    """
+    listed = subprocess.run(
+        (*prefix, *base, "ps", "--all", "--quiet"),
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    ids = (listed.stdout or "").split()
+    if not ids:
+        return
+    inspected = subprocess.run(
+        (
+            *prefix,
+            "inspect",
+            "--format",
+            '{{index .Config.Labels "' + PROJECT_DIRECTORY_LABEL + '"}}',
+            *ids,
+        ),
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    for line in (inspected.stdout or "").splitlines():
+        value = line.strip()
+        if value and Path(value) != root:
+            raise ValueError(
+                f"the compose project belongs to the checkout {value}; run this command there"
+            )
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run one Compose command with a locally generated temporary environment-file bridge.
 
@@ -183,6 +270,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     the same project from a host process and from inside a container. A ``same-machine`` worker
     configuration adds the ``worker`` profile and the generated worker override, so every command on
     that host sees the worker service.
+
+    A mutating verb (``up``, ``down``, ``build``, ``restart``, ``stop`` or ``rm``) is refused when
+    the project's containers were started from another checkout, so one worktree cannot change the
+    site another worktree runs. Reading verbs run as given.
     """
     arguments = sys.argv[1:] if argv is None else argv
     non_interactive, compose_arguments = _split_arguments(arguments)
@@ -193,21 +284,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     os.chmod(directory, 0o700)
     try:
         bridge = _write_bridge(directory, compose_environment())
-        command = (
-            *docker_prefix(non_interactive=non_interactive),
-            "compose",
-            "--project-directory",
-            str(root),
-            "--file",
-            str(root / "docker-compose.yml"),
-            *(("--file", str(root / WORKER_OVERRIDE_FILENAME)) if same_machine else ()),
-            *(() if not project_name else ("--project-name", project_name)),
-            "--env-file",
-            str(bridge),
-            *(("--profile", WORKER_PROFILE) if same_machine else ()),
-            *compose_arguments,
+        base = _compose_base(
+            root=root,
+            project_name=project_name,
+            same_machine=same_machine,
+            bridge=bridge,
         )
-        completed = subprocess.run(command, check=False)
+        prefix = docker_prefix(non_interactive=non_interactive)
+        verb = next((item for item in compose_arguments if not item.startswith("-")), None)
+        if verb in MUTATING_VERBS:
+            _refuse_foreign_project(prefix, base, root)
+        completed = subprocess.run(
+            (*prefix, *base, *compose_arguments),
+            check=False,
+        )
         return completed.returncode
     finally:
         shutil.rmtree(directory, ignore_errors=True)

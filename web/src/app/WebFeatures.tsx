@@ -14,7 +14,14 @@ type Loaded =
   | { status: "ready"; features: WebFeaturesReport };
 
 /** Load served feature switches and the display label, set the page title and provide them to the application shell. */
-export function WebFeatures({ children }: { children: ReactNode }) {
+export function WebFeatures({
+  servedPage = null,
+  children,
+}: {
+  /** The server's docs page, which stays on screen until the features are read. */
+  servedPage?: ReactNode;
+  children: ReactNode;
+}) {
   const { language, t } = useWording();
   const [loaded, setLoaded] = useState<Loaded>({ status: "pending" });
   useEffect(() => {
@@ -38,9 +45,11 @@ export function WebFeatures({ children }: { children: ReactNode }) {
   }, []);
   if (loaded.status === "pending")
     return (
-      <p className="features-loading" role="status">
-        {t("Loading site features")}
-      </p>
+      servedPage ?? (
+        <p className="features-loading" role="status">
+          {t("Loading site features")}
+        </p>
+      )
     );
   if (loaded.status === "failed")
     return <ErrorNotice error={loaded.error} language={language} />;

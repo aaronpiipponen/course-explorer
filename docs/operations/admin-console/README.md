@@ -1,16 +1,20 @@
 # Administration console
 
-The administration console is a separate signed-in browser application that runs fixed administration commands, including feedback commands the operator menu does not offer, and shows their reports.
+The administration console is a separate signed-in browser application that runs fixed administration commands and shows their reports.
 
-The console uses a narrow desktop layout. A phone renders that layout scaled to the screen, with the same tabs, panels and controls.
+It runs the feedback commands that the operator menu does not offer. The console uses a narrow desktop layout. A phone renders that layout scaled to the screen, with the same tabs, panels and controls.
 
 ## Signing in
 
-Open the console's address. The sign-in screen appears before any panel, with the `course-explorer/<display label>` mark, the **Administration** heading, the **Username** and **Password** fields and the **Sign in** button.
+Open the console's address. The sign-in screen appears before any panel. It carries the `course-explorer/<display label>` mark, the **Administration** heading, the **Username** and **Password** fields and the **Sign in** button.
 
 ![The sign-in card with the site mark, the Administration heading, the empty Username and Password fields and the Sign in button](/docs/screenshots/admin-console-sign-in.png)
 
-Enter the site's username and password, then select **Sign in**. A wrong username or password shows **Invalid username or password.** and clears the password field. A network or server failure shows **The sign-in attempt failed.**, and a console that cannot read its session at start shows **The administration console is unavailable.**
+Enter the site's username and password, then select **Sign in**.
+
+- A wrong username or password shows **Invalid username or password.** and clears the password field.
+- A network or server failure shows **The sign-in attempt failed.**
+- A console that cannot read its session at start shows **The administration console is unavailable.**
 
 Three consecutive failed sign-ins lock the site. The third failure leaves a blank page, and the site then refuses every request, including a request that carries the correct credential. The lock is cleared only by hand. [Console access and records](/docs/operations/admin-console/access-and-records.md#failed-attempts-and-the-lock) states how the lock is cleared. A successful sign-in resets the consecutive failure count.
 
@@ -18,7 +22,7 @@ Opening many fresh sign-in sessions within a short time can temporarily delay an
 
 ## The header
 
-The signed-in header carries the `course-explorer/<display label>` mark, the **Admin** label and the six tabs: **Dashboard**, **Data preparation**, **Inference**, **Logs**, **Settings** and **Feedback**. The right side holds **GitHub**, **Docs**, **App** and **Sign out**. At 1180 px wide or narrower the header and the tab row wrap onto more than one row, and every tab and control is reachable.
+The signed-in header carries the `course-explorer/<display label>` mark, the **Admin** label and the six tabs: **Dashboard**, **Data preparation**, **Inference**, **Logs**, **Settings** and **Feedback**. The right side holds **GitHub**, **Docs**, **App** and **Sign out**. At 1180 px wide or narrower, the header and the tab row wrap onto more than one row, and every tab and control is reachable.
 
 ![The console header with the site mark, the Admin label, the tabs and the GitHub, Docs, App and Sign out controls](/docs/screenshots/admin-console-header.png)
 
@@ -31,7 +35,9 @@ Every tab holds its panels mounted for the signed-in session, so a switch betwee
 
 ## How panels refresh
 
-An automatic panel reads once when the signed-in console opens and then reads again after the configured interval, measured from the end of the previous read. The example settings set the interval to one minute. A panel's marker shows a dot, **auto** and the time since its last successful read, in seconds, minutes, hours or days. Before the first success the marker shows **no read**, and a first read in progress shows **Reading…**.
+An automatic panel reads once when the signed-in console opens. It then reads again after the configured interval, measured from the end of the previous read. The example settings set the interval to one minute.
+
+A panel's marker shows a dot, **auto** and the time since its last successful read, in seconds, minutes, hours or days. Before the first success the marker shows **no read**, and a first read in progress shows **Reading…**.
 
 The console reads while its browser tab is visible. A hidden browser tab cancels a scheduled read and aborts a read in flight without showing a failure. The return to the tab reads once immediately and then resumes the interval. A switch between console tabs does not pause or restart a read.
 
@@ -39,7 +45,15 @@ A few panels read only on request, because their read reaches the worker. The wo
 
 ## Confirmations
 
-Some actions ask for confirmation before they run. Each dialog names the action it runs. The backup and dataset deletions name the file or dataset they remove, a dataset copy names its source dataset and database, and a feedback deletion names the exact feedback identity and submission time. The feedback confirmation states that it removes the local feedback and stored images, and that it does not delete a GitHub issue or GitHub-hosted images. A worker code update names the branch. For a stage, **Stop** opens **Stop Ingestion** with **Stop the Ingestion stage.**, and the **Stop Translation** and **Stop Embedding** dialogs name their stage the same way. **Cancel**, Escape and a click outside the dialog close it and run nothing. **Confirm** runs the action.
+Some actions ask for confirmation before they run. Each dialog names the action it runs.
+
+- A backup or dataset deletion names the file or dataset it removes.
+- A dataset copy names its source dataset and database.
+- A feedback deletion names the exact feedback identity and submission time. Its dialog also states that it removes the local feedback and stored images, and that it does not delete a GitHub issue or GitHub-hosted images.
+- A worker code update names the branch.
+- For a stage, **Stop** opens **Stop Ingestion** with **Stop the Ingestion stage.** The **Stop Translation** and **Stop Embedding** dialogs name their stage the same way.
+
+**Cancel**, Escape and a click outside the dialog close it and run nothing. **Confirm** runs the action.
 
 Actions that do not ask for confirmation run immediately when selected. A stage's **Start**, **Pause** and **Resume** are examples.
 

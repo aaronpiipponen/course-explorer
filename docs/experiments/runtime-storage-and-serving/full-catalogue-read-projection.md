@@ -1,8 +1,10 @@
 # Full-catalogue read projection
 
-This report measures whether narrowing the full-catalogue reads to the columns and identities their callers use changed any result or the time a command or read takes.
+This log measures whether narrowing the full-catalogue reads to the columns and identities their callers use changed any result or the time a command or read takes.
 
-**Evidence status:** Comparative. **Run date:** not recorded. The measurements were taken no later than 7 October 2026.
+**Development log.** The run date is not recorded, and the measurements were taken no later than 7 October 2026. The runs recorded no machine specification, and the command times were not decomposed.
+
+**Outcome:** adopted. The three command outputs were byte-identical, and unified search fell from 15.5 to 19.0 s to 2.6 to 2.9 s while the full-scope coverage read fell from 13.5 s to 0.28 s.
 
 ## The question
 
@@ -101,7 +103,7 @@ The chart draws every measurement at its recorded bounds, and a measurement with
 
 ![Full-catalogue command and read wall times before and after the read projection. Unified search falls from a 15.5 to 19 second range to 2.6 to 2.9 seconds, the coverage command falls from 18.6 to 6.14 seconds, and both reads stay far below the command times they sit inside.](/docs/charts/runtime-loading-full-catalogue-reads.svg)
 
-The coverage command includes work beyond the coverage read, so its 6.14 s and the read's 0.28 s measure different spans. The represented-course summary read is one part of a search command that takes 2.6 to 2.9 s, and it replaced a full course read that took 4.15 s. The before column is the baseline a follow-up compares against.
+The coverage command includes work beyond the coverage read, so its 6.14 s and the read's 0.28 s measure different spans. The represented-course summary read is one part of a search command that takes 2.6 to 2.9 s. It replaced a full course read that took 4.15 s. The before column is the baseline a follow-up compares against.
 
 ## Parity
 
@@ -131,4 +133,4 @@ Each question below is untested.
 - How much of each command's reduction the narrower read accounts for, since no command was decomposed.
 - The memory the projected reads retain.
 - The whole-request HTTP latency of unified search, which no run measured.
-- Whether approximate nearest-neighbour indexing or path-solver dominance pruning changes the command times. Neither ran in this line.
+- Whether approximate nearest-neighbor indexing or path-solver dominance pruning changes the command times. Neither ran in this line.

@@ -1,0 +1,3 @@
+# Bulky experiment outputs stay outside history, so a pickle that does reach history is opaque
+# evidence and not a diffable file.
+*.pickle -diff

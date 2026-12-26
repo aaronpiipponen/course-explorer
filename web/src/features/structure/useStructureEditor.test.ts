@@ -19,6 +19,7 @@ import type {
 } from "./CourseMoveConfirmDialog";
 import {
   buildProgrammeForest,
+  courseHolders,
   indexResolved,
   programmeKey,
   resolveStructure,
@@ -34,6 +35,7 @@ import { useCourseDrag, type CourseDrag } from "./useCourseDrag";
 const baseRule = (patch: Partial<StructureRule>): StructureRule => ({
   node_type: "CompositeRule",
   sibling_position: 0,
+  local_id: null,
   require_min: null,
   require_max: null,
   all_mandatory: null,
@@ -61,10 +63,12 @@ const courseSummary = (id: string, code: string): CourseSummary => ({
 const moduleSummary = (id: string, code: string): ModuleSummary => ({
   group_id: id,
   source_version_id: `sisu-${id}`,
-  module_type: "Module",
+  module_type: "StudyModule",
   code,
   name_fi: null,
   name_en: `${code} module`,
+  credits_min: null,
+  credits_max: null,
 });
 /** The same official summary carrying the degree metadata a served nested holder has. */
 const degreeSummary = (id: string, code: string): ModuleSummary => ({
@@ -108,10 +112,12 @@ const report = (
   children: StructureRule[],
 ): StudyStructureReport => ({
   academic_year_start: 2026,
+  member_group_ids: [],
   root: {
     module: summary,
     target_credits_min: null,
     target_credits_max: null,
+    year_tag: null,
     rule: baseRule({ all_mandatory: true, children }),
   },
 });
@@ -148,17 +154,15 @@ const until = async (check: () => boolean, label: string) => {
   throw new Error(`Timed out waiting for ${label}`);
 };
 
-/** Mount one editor hook over the real store, read cache and supplied edits. */
+/** Mount one editor hook over the real store, read cache and supplied content. */
 function mountEditor({
   store,
   resolved,
-  edits,
   content,
   confirmMoves,
 }: {
   store: ReturnType<typeof createBrowserStore>;
   resolved: ResolvedNode;
-  edits: StructureEdits;
   content: PlacedContent;
   confirmMoves: (request: CourseMoveRequest) => Promise<CourseMoveAnswer>;
 }) {
@@ -170,7 +174,6 @@ function mountEditor({
   const Harness = () => {
     editor = useStructureEditor({
       resolved,
-      edits,
       freeIds: [],
       content,
       extend: () => content,
@@ -265,6 +268,7 @@ describe("structure editor module confirmation", () => {
         module: degreeSummary("mod-opt", "MOD-OPT"),
         target_credits_min: null,
         target_credits_max: null,
+        year_tag: null,
         rule: baseRule({
           node_type: "CourseUnitRule",
           course: courseSummary("c-source", "C-SOURCE"),
@@ -285,7 +289,7 @@ describe("structure editor module confirmation", () => {
         programmeGroupIds: ["prog-a"],
         moduleVersions: {},
         ...edits,
-        placedCourseIds: placed,
+        courseHolders: courseHolders(resolved),
         courseOrder: [],
       },
     }));
@@ -299,7 +303,6 @@ describe("structure editor module confirmation", () => {
     const Harness = () => {
       editor = useStructureEditor({
         resolved,
-        edits,
         freeIds: [],
         content,
         extend: () => content,
@@ -401,6 +404,7 @@ describe("structure editor module confirmation", () => {
       module: degreeSummary("mod-optional", "MOD-OPTIONAL"),
       target_credits_min: null,
       target_credits_max: null,
+      year_tag: null,
       rule: baseRule({
         all_mandatory: true,
         children: [courseChild("o-required", "O-REQUIRED", 0)],
@@ -410,6 +414,7 @@ describe("structure editor module confirmation", () => {
       module: degreeSummary("mod-nested", "NESTED"),
       target_credits_min: null,
       target_credits_max: null,
+      year_tag: null,
       rule: baseRule({
         all_mandatory: true,
         children: [
@@ -493,7 +498,7 @@ describe("structure editor module confirmation", () => {
             "prog-b": "sisu-prog-b",
           },
           ...baseEdits,
-          placedCourseIds: placed,
+          courseHolders: courseHolders(resolved),
           courseOrder: [
             "b-course",
             "b-optional",
@@ -513,7 +518,6 @@ describe("structure editor module confirmation", () => {
       const Harness = () => {
         editor = useStructureEditor({
           resolved,
-          edits: baseEdits,
           freeIds: [],
           content,
           extend: () => content,
@@ -639,6 +643,115 @@ describe("structure editor module confirmation", () => {
     }
   });
 
+  it("keeps top-level programmes on move-with-reset Keep and removes pulled programmes on drawer reset", async () => {
+    const modM = report(moduleSummary("mod-m", "MOD-M"), [
+      courseChild("c-m", "C-M", 0),
+    ]);
+    const modH = report(moduleSummary("mod-h", "MOD-H"), [
+      courseChild("c-h", "C-H", 0),
+      baseRule({
+        node_type: "ModuleRule",
+        sibling_position: 1,
+        module: modM.root,
+      }),
+    ]);
+    const progA = report(degreeSummary("prog-a", "PROG-A"), [
+      courseChild("c-a", "C-A", 0),
+      optionalModule(modH.root),
+    ]);
+    const content = contentOf([progA, modH, modM]);
+    const edits = emptyEdits();
+    const programmes = ["prog-a", "mod-h", "mod-m"];
+    const tree = buildProgrammeForest([progA, modH, modM]);
+    const resolved = resolveStructure(tree, edits, content);
+    const store = createBrowserStore(localStorage);
+    const placed = resolved.subtree.map((course) => course.group_id);
+    store.updateCurrent((state) => ({
+      ...state,
+      selectedCourseIds: placed,
+      completedCourseIds: ["c-h"],
+      structure: {
+        programmeGroupIds: programmes,
+        moduleVersions: {},
+        ...edits,
+        courseHolders: courseHolders(resolved),
+        courseOrder: [],
+      },
+    }));
+    const requests: CourseMoveRequest[] = [];
+    const answers: CourseMoveAnswer[] = ["reset-all", "keep"];
+    const mounted = mountEditor({
+      store,
+      resolved,
+      content,
+      confirmMoves: async (request) => {
+        requests.push(request);
+        return answers.shift() ?? true;
+      },
+    });
+    try {
+      await mounted.render();
+      const group = indexResolved(resolved)
+        .byKey.get(programmeKey("prog-a"))
+        ?.node.ruleGroups.find(
+          (item) => item.key === `${programmeKey("prog-a")}/1`,
+        );
+      const entry = group?.options[0].entries[0];
+      if (!entry || entry.kind !== "node" || !entry.node.module)
+        throw new Error("The move fixture module is missing");
+      await act(async () => {
+        await mounted.editor()!.selectRuleModule(entry.node.module!, {
+          entry,
+          origin: entry.origin!,
+        });
+      });
+      expect(requests).toHaveLength(2);
+      expect(requests[0].resetOptions).toBe("reset-all");
+      expect(
+        requests[1]!.moduleMoves?.some(
+          ({ module }) => module.group_id === "mod-m",
+        ),
+      ).toBe(true);
+      const afterMove = currentState(createBrowserStore(localStorage));
+      expect(afterMove.structure.programmeGroupIds).toEqual([
+        "prog-a",
+        "mod-m",
+      ]);
+      const movedResolved = indexResolved(
+        resolveStructure(
+          buildProgrammeForest([progA, modM]),
+          afterMove.structure,
+          content,
+        ),
+      );
+      const hNode = movedResolved.moduleAt.get("mod-h")?.node;
+      expect(hNode).toBeDefined();
+      expect(hNode?.key).not.toBe(programmeKey("mod-h"));
+      expect(movedResolved.moduleAt.get("mod-m")?.node.key).toBe(
+        programmeKey("mod-m"),
+      );
+
+      await act(async () => {
+        mounted.editor()!.resetNode(hNode!, false, true);
+      });
+      const afterReset = currentState(createBrowserStore(localStorage));
+      expect(afterReset.structure.programmeGroupIds).toEqual(["prog-a"]);
+      const resetResolved = indexResolved(
+        resolveStructure(
+          buildProgrammeForest([progA]),
+          afterReset.structure,
+          content,
+        ),
+      );
+      const mNode = resetResolved.moduleAt.get("mod-m")?.node;
+      expect(mNode).toBeDefined();
+      expect(mNode?.key).not.toBe(programmeKey("mod-m"));
+      expect(mNode?.key).toContain(hNode!.key);
+    } finally {
+      await mounted.unmount();
+    }
+  });
+
   it("names the containing module when a chosen course moves", async () => {
     const fixture = chosenCourseFixture();
     expect(
@@ -648,7 +761,6 @@ describe("structure editor module confirmation", () => {
     const editor = mountEditor({
       store,
       resolved: fixture.resolved,
-      edits: fixture.edits,
       content: fixture.content,
       confirmMoves: () => Promise.resolve(true),
     });
@@ -688,7 +800,6 @@ describe("structure editor module confirmation", () => {
     if (!entry || entry.kind !== "node" || !entry.node.module)
       throw new Error("The fixture optional module is missing");
     const store = createBrowserStore(localStorage);
-    const placed = resolved.subtree.map((course) => course.group_id);
     store.updateCurrent((state) => ({
       ...state,
       selectedCourseIds: ["c-chosen", "c-kept"],
@@ -697,7 +808,7 @@ describe("structure editor module confirmation", () => {
         programmeGroupIds: ["prog-a", "prog-b"],
         moduleVersions: {},
         ...fixture.edits,
-        placedCourseIds: placed,
+        courseHolders: courseHolders(resolved),
         courseOrder: [],
       },
     }));
@@ -706,7 +817,6 @@ describe("structure editor module confirmation", () => {
     const editor = mountEditor({
       store,
       resolved,
-      edits: fixture.edits,
       content,
       confirmMoves: (request) => {
         requested = request;
@@ -797,7 +907,7 @@ describe("structure editor module confirmation", () => {
         programmeGroupIds: ["prog-a", "prog-c"],
         moduleVersions: {},
         ...edits,
-        placedCourseIds: placed,
+        courseHolders: courseHolders(resolved),
         courseOrder: [],
       },
     }));
@@ -805,7 +915,6 @@ describe("structure editor module confirmation", () => {
     const editor = mountEditor({
       store,
       resolved,
-      edits,
       content,
       confirmMoves: () => {
         confirmations += 1;
@@ -856,12 +965,11 @@ describe("structure editor module confirmation", () => {
         true,
       );
       saved = read();
-      expect(saved.state.structure.coursePlacements["a-one"]).toBe(
-        UNPLACED_KEY,
-      );
+      expect(saved.state.structure.coursePlacements["a-one"]).toBeNull();
+      expect(saved.state.selectedCourseIds).toContain("a-one");
+      expect(saved.state.structure.courseHolders?.["a-one"]).toBeUndefined();
       at = placement(saved.projection, "a-one");
-      expect(at.node?.node.key).toBe(UNPLACED_KEY);
-      expect(at.added).toBe(true);
+      expect(at.node).toBeUndefined();
       // A loose completed course moves into an otherwise empty module and keeps its completion.
       expect(editor.editor()!.dropCourse("loose-done", emptyKey, null)).toBe(
         true,
@@ -932,14 +1040,13 @@ describe("structure editor module confirmation", () => {
         programmeGroupIds: ["prog-a", "prog-b"],
         moduleVersions: {},
         ...fixture.edits,
-        placedCourseIds: placed,
+        courseHolders: courseHolders(resolved),
         courseOrder: [],
       },
     }));
     const editor = mountEditor({
       store,
       resolved,
-      edits: fixture.edits,
       content,
       confirmMoves: () => Promise.resolve(false),
     });
@@ -987,6 +1094,52 @@ describe("structure editor module confirmation", () => {
       expect(
         projection.subtree.filter((course) => course.group_id === "c-chosen"),
       ).toHaveLength(1);
+      expect(editor.editor()!.error).toBeNull();
+    } finally {
+      await editor.unmount();
+    }
+  });
+
+  it("keeps a course added to Unplaced studies loose, without a holder", async () => {
+    const fixture = chosenCourseFixture();
+    const tree = buildProgrammeForest([fixture.programme]);
+    const resolved = resolveStructure(tree, fixture.edits, fixture.content);
+    const store = createBrowserStore(localStorage);
+    store.updateCurrent((state) => ({
+      ...state,
+      selectedCourseIds: resolved.subtree.map((course) => course.group_id),
+      structure: {
+        programmeGroupIds: ["prog-a"],
+        moduleVersions: {},
+        ...fixture.edits,
+        courseHolders: courseHolders(resolved),
+        courseOrder: [],
+      },
+    }));
+    const editor = mountEditor({
+      store,
+      resolved,
+      content: fixture.content,
+      confirmMoves: () => Promise.resolve(false),
+    });
+    try {
+      await editor.render();
+      const choice = [...indexResolved(resolved).byKey.values()].find(
+        (node) => node.node.kind === "choice",
+      );
+      const entry = choice?.chosen[0]?.entries[0];
+      if (!entry || entry.kind !== "course")
+        throw new Error("The chosen course entry is missing");
+      const unplaced = indexResolved(resolved).byKey.get(UNPLACED_KEY);
+      if (!unplaced) throw new Error("Unplaced studies is missing");
+      editor.editor()!.addCourse(entry.course, unplaced.node);
+      const saved = currentState(createBrowserStore(localStorage));
+      expect(saved.selectedCourseIds).toContain("c-chosen");
+      expect(saved.structure.coursePlacements["c-chosen"] ?? null).toBeNull();
+      expect(saved.structure.courseHolders?.["c-chosen"]).toBeUndefined();
+      const others = courseHolders(resolved);
+      delete others["c-chosen"];
+      expect(saved.structure.courseHolders).toEqual(others);
       expect(editor.editor()!.error).toBeNull();
     } finally {
       await editor.unmount();
@@ -1047,14 +1200,13 @@ describe("structure editor module confirmation", () => {
         programmeGroupIds: ["prog-a", "prog-b"],
         moduleVersions: {},
         ...edits,
-        placedCourseIds: placed,
+        courseHolders: courseHolders(resolved),
         courseOrder,
       },
     }));
     const editor = mountEditor({
       store,
       resolved,
-      edits,
       content,
       confirmMoves: () => Promise.resolve(false),
     });

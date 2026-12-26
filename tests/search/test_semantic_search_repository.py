@@ -5,12 +5,13 @@ scoped stored-chunk read.
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import Engine
+from sqlalchemy import Engine, func, select, update
 
 from course_explorer.comparison import commands as comparison_commands
 from course_explorer.comparison.commands import CourseComparisonReport
 from course_explorer.constants import COURSE_EMBEDDING_DIMENSION
 from course_explorer.curriculum_repository import CurriculumRepository
+from course_explorer.db.models import Course, CourseEmbeddingSearchBlock
 from course_explorer.db.session import session_scope
 from course_explorer.embeddings.generation import embedding_configuration_sha256
 from course_explorer.embeddings.read import TeachingEmbeddingRepository
@@ -20,7 +21,6 @@ from course_explorer.enums import (
     TeachingTextOrigin,
 )
 from course_explorer.instance import UNIVERSITIES
-from course_explorer.recommendations.service import rank_recommendation_candidates
 from course_explorer.search.repository import SemanticSearchRepository
 from course_explorer.search.service import CourseSearchService
 from tests.search._repository_support import (
@@ -31,25 +31,26 @@ from tests.search._repository_support import (
     _seed_semantic_courses,
     embedding_settings,
     search_settings,
-    seed_neighbors,
 )
 
 pytestmark = [
     pytest.mark.integration,
 ]
 
-# A zero hub keeps centring an identity so the raw-cosine expectations below stay provable.
+# A zero hub keeps centering an identity so the raw-cosine expectations below stay provable.
 ZERO_HUB = (0.0,) * COURSE_EMBEDDING_DIMENSION
 
 
-def _packed(factory) -> int:
-    """Build the packed search relation from the seeded chunks and return its group count."""
+def _packed(factory) -> tuple[int, int]:
+    """Build the packed search relation and return its group count and active group scope."""
     with session_scope(factory) as session:
-        group_count, _blocks = CourseEmbeddingSearchRepository(session).replace_all(
+        repository = CourseEmbeddingSearchRepository(session)
+        group_count, _blocks = repository.replace_all(
             embedding_configuration_hash=embedding_configuration_sha256(embedding_settings()),
             hub=ZERO_HUB,
         )
-    return group_count
+        active_group_scope = repository.active_group_scope()
+    return group_count, active_group_scope
 
 
 def test_exact_cosine_uses_best_completed_compatible_chunk_without_cap(
@@ -79,7 +80,10 @@ def test_exact_cosine_uses_best_completed_compatible_chunk_without_cap(
             text="name b",
             cosine=0.49,
         )
-    repository = SemanticSearchRepository(factory, group_count=_packed(factory))
+    group_count, active_group_scope = _packed(factory)
+    repository = SemanticSearchRepository(
+        factory, group_count=group_count, active_group_scope=active_group_scope
+    )
 
     scores = repository.search(
         QUERY_VECTOR,
@@ -147,44 +151,6 @@ def test_exact_cosine_uses_best_completed_compatible_chunk_without_cap(
         (0.6, 0.8) + (0.0,) * (COURSE_EMBEDDING_DIMENSION - 2)
     )
 
-    a_en = next(chunk for chunk in chunks if chunk.group_id == "group-a" and chunk.language == "en")
-    basis = (a_en, a_fi)
-    # An empty neighbour table returns no hit, and the opened artifact set owns the refusal.
-    assert (
-        TeachingEmbeddingRepository(factory).find_nearest_chunks(
-            basis,
-            embedding_configuration_hash=configuration_hash,
-            top_k=1,
-            active_only=False,
-        )
-        == ()
-    )
-    seed_neighbors(factory)
-    neighbors = TeachingEmbeddingRepository(factory).find_nearest_chunks(
-        basis,
-        embedding_configuration_hash=configuration_hash,
-        top_k=1,
-        active_only=False,
-        excluded_group_ids=("group-a",),
-    )
-    assert [hit.group_id for hit in neighbors] == ["group-b"]
-    assert (
-        TeachingEmbeddingRepository(factory).find_nearest_chunks(
-            (),
-            embedding_configuration_hash=configuration_hash,
-            top_k=1,
-            active_only=True,
-        )
-        == ()
-    )
-    active_neighbors = TeachingEmbeddingRepository(factory).find_nearest_chunks(
-        (a_en,),
-        embedding_configuration_hash=configuration_hash,
-        top_k=10,
-        active_only=True,
-    )
-    assert {hit.group_id for hit in active_neighbors} == {"group-a", "group-e"}
-
 
 def test_service_returns_current_summary_for_derived_only_match_and_ignores_obsolete_version(
     database: tuple[Engine, object], monkeypatch: pytest.MonkeyPatch
@@ -194,8 +160,11 @@ def test_service_returns_current_summary_for_derived_only_match_and_ignores_obso
     _, factory = database
     provider = FakeQueryProvider()
     curriculum = CurriculumRepository(factory, university=UNIVERSITIES["example"])
+    group_count, active_group_scope = _packed(factory)
     service = CourseSearchService(
-        SemanticSearchRepository(factory, group_count=_packed(factory)),
+        SemanticSearchRepository(
+            factory, group_count=group_count, active_group_scope=active_group_scope
+        ),
         provider,
         ZERO_HUB,
         search_settings(0.5),
@@ -231,20 +200,9 @@ def test_service_returns_current_summary_for_derived_only_match_and_ignores_obso
     assert [
         (chunk.field, chunk.language, chunk.chunk_index, chunk.text_origin) for chunk in scoped
     ] == [(TeachingTextField.CONTENT, "en", 0, TeachingTextOrigin.DERIVED)]
-    seed_neighbors(factory)
-    neighbors = TeachingEmbeddingRepository(factory).find_nearest_chunks(
-        scoped,
-        embedding_configuration_hash=configuration_hash,
-        top_k=10,
-        active_only=True,
-    )
-    assert {(hit.source_version_id, hit.representative_source_hash) for hit in neighbors} == {
-        ("source-current", "1" * 64),
-        ("source-current", "3" * 64),
-        ("source-obsolete", "2" * 64),
-    }
-    ranked = rank_recommendation_candidates(neighbors, (current,))
-    assert [record.summary.group_id for record in ranked] == ["group-current"]
+    assert [(chunk.source_version_id, chunk.representative_source_hash) for chunk in scoped] == [
+        ("source-current", "1" * 64)
+    ]
 
     # The real comparison command composes the shared resolver, the scoped read and the pure
     # meters/verdict owner over the test database. A self-comparison scores 100 where text exists.
@@ -270,3 +228,57 @@ def test_service_returns_current_summary_for_derived_only_match_and_ignores_obso
     assert report.meters.overlap.b_in_a == pytest.approx(100.0)
     assert report.verdict == "heavily_overlapping"
     assert CourseComparisonReport.model_validate_json(report.model_dump_json()) == report
+
+
+def test_active_only_follows_stored_activity_before_and_after_the_packed_build(
+    database: tuple[Engine, object],
+) -> None:
+    """Stored activity sets the active scope, and a later activity change reaches a service read."""
+    _seed_semantic_courses(database)
+    _, factory = database
+    with session_scope(factory) as session:
+        session.execute(update(Course).where(Course.group_id == "group-b").values(is_active=True))
+        session.execute(update(Course).where(Course.group_id == "group-a").values(is_active=False))
+    group_count, active_group_scope = _packed(factory)
+    assert (group_count, active_group_scope) == (3, 2)
+    with session_scope(factory) as session:
+        assert (
+            session.execute(
+                select(func.count()).select_from(CourseEmbeddingSearchBlock)
+            ).scalar_one()
+            == 1
+        )
+    repository = SemanticSearchRepository(
+        factory, group_count=group_count, active_group_scope=active_group_scope
+    )
+    active_only = repository.search(
+        QUERY_VECTOR, hub=ZERO_HUB, min_score=0.5, include_inactive=False
+    )
+    assert [score.group_id for score in active_only] == ["group-b"]
+    all_courses = repository.search(
+        QUERY_VECTOR, hub=ZERO_HUB, min_score=0.5, include_inactive=True
+    )
+    by_group = {score.group_id: score.score for score in all_courses}
+    assert set(by_group) == {"group-a", "group-b"}
+    assert by_group["group-a"] == pytest.approx(0.8)
+    assert by_group["group-b"] == pytest.approx(0.9)
+
+    with session_scope(factory) as session:
+        session.execute(update(Course).where(Course.group_id == "group-b").values(is_active=False))
+        session.execute(update(Course).where(Course.group_id == "group-a").values(is_active=True))
+        scope_after = CourseEmbeddingSearchRepository(session).active_group_scope()
+    assert scope_after == 3
+    curriculum = CurriculumRepository(factory, university=UNIVERSITIES["example"])
+    represented = {
+        record.summary.group_id: record
+        for record in curriculum.list_represented_summaries()
+        if record.summary.is_active
+    }
+    service = CourseSearchService(
+        SemanticSearchRepository(factory, group_count=group_count, active_group_scope=scope_after),
+        FakeQueryProvider(),
+        ZERO_HUB,
+        search_settings(0.5),
+    )
+    results = service.search_courses("query", represented=represented)
+    assert [result.course.group_id for result in results] == ["group-a"]

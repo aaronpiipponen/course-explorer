@@ -8,10 +8,7 @@ the command and web layers consume.
 
 from __future__ import annotations
 
-from decimal import Decimal
 from typing import Literal
-
-from pydantic import Field
 
 from course_explorer.prerequisite._helpers import _PrerequisiteModel
 from course_explorer.prerequisite.structure import PrerequisiteSolverStructure
@@ -21,13 +18,7 @@ DisplayNodeKind = Literal[
     "module",
     "and",
     "or",
-    "cardinality",
-    "credits",
-    "course_count",
-    "opaque_credits",
-    "internal_requirement",
     "unresolved",
-    "ignored",
 ]
 
 
@@ -39,12 +30,8 @@ class PrerequisiteDisplayNode(_PrerequisiteModel):
     owner_group_id: str | None = None
     course_group_id: str | None = None
     module_group_id: str | None = None
-    require_min: int | None = None
-    require_max: int | None = None
-    credits_min: Decimal | None = Field(default=None, ge=0)
-    credits_max: Decimal | None = Field(default=None, ge=0)
-    count_min: int | None = None
-    count_max: int | None = None
+    # Academic year start of the module version a fallback selected. Unset when none applied.
+    fallback_year: int | None = None
     referenced_group_id: str | None = None
     reason: str | None = None
     detail: str | None = None

@@ -238,17 +238,27 @@ def test_worker_declined_request_ends_with_real_partial_report(tmp_path: Path) -
 
 
 def test_worker_checkpoint_callback_runs_only_after_atomic_success(tmp_path: Path) -> None:
-    """The checkpoint callback fires once per published success with the retained output count."""
-    representative = version("course-a-v1", name_fi="Nimi", content_fi="Sisältö")
+    """The checkpoint callback fires at each batch and final flush with the retained output count."""
+    courses = tuple(
+        course(
+            f"course-{index}",
+            version(
+                f"course-{index}-v1",
+                name_fi=f"Nimi {index}",
+                content_fi=f"Sisältö {index}",
+            ),
+        )
+        for index in range(13)
+    )
     output = tmp_path / "bounded.json"
-    provider = RecordingProvider(["Name", "Content"])
+    provider = RecordingProvider([f"Text {index}" for index in range(26)])
     checkpoints: list[tuple[int, int]] = []
 
     def checkpoint(count: int) -> None:
         checkpoints.append((count, len(load_output(output))))
 
     service = TranslationWorkerService(
-        FakeCurriculum((course("course-a", representative),)),
+        FakeCurriculum(courses),
         FakeTranslations(),
         provider,
         settings(),
@@ -256,5 +266,5 @@ def test_worker_checkpoint_callback_runs_only_after_atomic_success(tmp_path: Pat
     )
     report = service.run(output_path=output, on_checkpoint=checkpoint)
 
-    assert checkpoints == [(1, 1), (2, 2)]
-    assert report.generated_count == 2
+    assert checkpoints == [(25, 25), (26, 26)]
+    assert report.generated_count == 26

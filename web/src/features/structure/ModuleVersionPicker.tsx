@@ -1,4 +1,4 @@
-/** Inline group-scoped picker for one official module group with several eligible versions. */
+/** Inline group-scoped picker for one official module group with several policy versions. */
 import { useMemo } from "react";
 import type { CatalogueModule } from "../../api/types";
 import { ErrorNotice } from "../../shared/ErrorNotice";
@@ -14,7 +14,8 @@ const versionKey = (module: CatalogueModule) =>
   JSON.stringify([module.group_id, module.source_version_id]);
 
 /**
- * Show every candidate of one exact group as a native selectable row.
+ * Show every stored version of one exact group as a native selectable row, the policy versions
+ * first.
  *
  * The full catalogue already carries the exact identity, validity and period facts, so this list
  * reads the group without a text query or an arbitrary default and never fabricates a version.
@@ -29,7 +30,7 @@ export function ModuleVersionPicker({
   disabled: boolean;
 }) {
   const { language, t } = useWording();
-  const { catalogue, loading, error } = useCatalogueRead(true, groupId);
+  const { catalogue, loading, error } = useCatalogueRead(true);
   const candidates = useMemo(
     () =>
       catalogue?.modules.find((item) => item.group_id === groupId)?.candidates,

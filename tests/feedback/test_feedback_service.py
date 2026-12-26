@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import importlib.metadata
 import json
 from collections.abc import Callable
 from contextlib import AbstractContextManager
@@ -208,6 +209,8 @@ def test_feedback_submission_round_trips_answers_attachments_and_publication_cho
     assert stored.publication_state == ("pending" if public_issue else "private")
     assert stored.issue_url is None
     assert stored.publication_failure is None
+    assert stored.dataset_identity == "dataset-identity-test"
+    assert stored.package_version == importlib.metadata.version("course-explorer")
     assert stored.created_at.tzinfo is not None
     assert len(stored.attachments) == 1
     attachment = stored.attachments[0]
@@ -266,6 +269,7 @@ def test_feedback_submission_rejects_invalid_answers_without_writes(
                 )
             ],
             public_issue=True,
+            dataset_identity="dataset-identity-test",
         )
 
     assert _row_counts(feedback_database) == (0, 0)
@@ -311,6 +315,7 @@ def test_feedback_submission_rejects_invalid_uploads_without_writes(
             answers={"type": "bug", "title": "Upload check", "message": "Body text"},
             attachments=uploads,
             public_issue=False,
+            dataset_identity="dataset-identity-test",
         )
 
     assert _row_counts(feedback_database) == (0, 0)
@@ -323,7 +328,12 @@ def _submit_text(
     """Submit one attachment-free feedback response with the supplied text answers."""
     answers: dict[str, object] = {"type": "bug", "title": title, "message": message}
     answers.update(extra or {})
-    return service.submit(answers=answers, attachments=[], public_issue=False)
+    return service.submit(
+        answers=answers,
+        attachments=[],
+        public_issue=False,
+        dataset_identity="dataset-identity-test",
+    )
 
 
 def test_feedback_search_uses_configured_text_order_without_duplicates(
@@ -430,11 +440,21 @@ def test_feedback_filters_combine_every_configured_select(
         "role": "student",
         "platform": "desktop",
     }
-    matching = service.submit(answers=matching_answers, attachments=[], public_issue=False)
+    matching = service.submit(
+        answers=matching_answers,
+        attachments=[],
+        public_issue=False,
+        dataset_identity="dataset-identity-test",
+    )
     for field in select_fields:
         near_miss = dict(matching_answers)
         near_miss[field.id] = field.options[1].value
-        service.submit(answers=near_miss, attachments=[], public_issue=False)
+        service.submit(
+            answers=near_miss,
+            attachments=[],
+            public_issue=False,
+            dataset_identity="dataset-identity-test",
+        )
 
     found = service.list_submissions(filters=filters)
     assert [submission.id for submission in found.submissions] == [matching.id]
@@ -457,6 +477,7 @@ def test_feedback_deletion_removes_only_the_named_submission_and_attachments(
             )
         ],
         public_issue=True,
+        dataset_identity="dataset-identity-test",
     )
     other = service.submit(
         answers={"type": "other", "title": "Keep this", "message": "Other body"},
@@ -466,6 +487,7 @@ def test_feedback_deletion_removes_only_the_named_submission_and_attachments(
             )
         ],
         public_issue=False,
+        dataset_identity="dataset-identity-test",
     )
     target_attachment = target.attachments[0]
     other_attachment = other.attachments[0]

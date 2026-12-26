@@ -164,7 +164,6 @@ function EmbeddingCoverage({
             .replace("{groups}", `${artifacts.search_group_count}`)
             .replace("{blocks}", `${artifacts.search_block_count}`)
             .replace("{centroids}", `${artifacts.centroid_count}`)
-            .replace("{neighbors}", `${artifacts.neighbor_count}`)
             .replace("{roots}", `${artifacts.study_fragment_projectable}`)
         : wording.preparation.servingArtifactsBuiltWithoutEmbeddings
             .replace("{catalogue}", artifacts.catalogue_artifact_path)

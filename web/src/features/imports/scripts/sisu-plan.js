@@ -4,13 +4,22 @@
 // expanded. It writes sisu-plan-capture.json with the plan tree markup. It reads the open page and
 // makes no network request.
 (() => {
-  if (!document.querySelector("plan-module"))
+  const oldPage = document.querySelector("plan-module");
+  const newPage = document.querySelector('[data-cy="plan-structure-module"]');
+  if (!oldPage && !newPage)
     throw new Error("Open the Structure of studies page first.");
-  if (document.querySelector('plan-module .collapse[aria-expanded="false"]'))
+
+  const moduleSelector = oldPage
+    ? "plan-module"
+    : '[data-cy="plan-structure-module"]';
+  const collapsedSelector = oldPage
+    ? 'plan-module .collapse[aria-expanded="false"]'
+    : '[data-cy="plan-structure-module"] [data-cy="expandable-toggle"][aria-expanded="false"]';
+  if (document.querySelector(collapsedSelector))
     throw new Error("Expand every module of the plan first.");
 
-  const markup = [...document.querySelectorAll("plan-module")]
-    .filter((module) => module.parentElement.closest("plan-module") === null)
+  const markup = [...document.querySelectorAll(moduleSelector)]
+    .filter((module) => module.parentElement.closest(moduleSelector) === null)
     .map((module) => module.outerHTML)
     .join("");
 

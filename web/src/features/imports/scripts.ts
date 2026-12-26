@@ -24,12 +24,12 @@ export const IMPORT_SCRIPTS: Record<StudyPlanScriptId, ImportScript> = {
     label: "Sisu import script",
     text: sisuPlan,
     help: "Open your plan in Sisu's Structure of studies and expand every module. Copy import script copies a console script. Read the whole script before running it in that Sisu tab. It reads the open page and downloads sisu-plan-capture.json without making a network request.",
-    guide: "/docs#guide-sisu-import/the-script",
+    guide: "/docs/guide-sisu-import#the-script",
   },
   peppi: {
     label: "Peppi import script",
     text: peppiHops,
     help: "Open your HOPS page in Peppi's Tarkastelu view. Copy import script copies a console script. Read the whole script before running it in that Peppi tab. It reads the open page and downloads peppi-hops-capture.json without making a network request.",
-    guide: "/docs#guide-peppi-import/the-script",
+    guide: "/docs/guide-peppi-import#the-script",
   },
 };

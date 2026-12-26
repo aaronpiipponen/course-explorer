@@ -5,7 +5,8 @@
   chunks. A run reconciles the desired chunks with the stored chunks: matching chunks are reused in
   place, pending chunks go to the embedding service, and obsolete chunks are deleted. The chunk store
   of a dataset holds every chunk with its vector, and the serving artifact build of that dataset
-  computes the authoritative hub pair from the stored vectors.</desc>
+  computes the authoritative hub pair, the course centroids, the module version vectors and the
+  shared stores from the stored vectors.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
             markerWidth="8" markerHeight="8" orient="auto-start-reverse">
@@ -48,7 +49,7 @@
 
   <rect x="660" y="424" width="260" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
   <text x="790" y="450" text-anchor="middle" font-size="16" fill="#ececf2">Serving artifact build</text>
-  <text x="790" y="472" text-anchor="middle" font-size="14" fill="#a3a4b8">that dataset's hub pair</text>
+  <text x="790" y="472" text-anchor="middle" font-size="14" fill="#a3a4b8">hubs, centroids and stores</text>
 
   <line x1="480" y1="104" x2="480" y2="136" stroke="#a3a4b8" stroke-width="1.5"
         marker-end="url(#arrow)"/>

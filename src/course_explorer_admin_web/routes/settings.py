@@ -4,7 +4,7 @@ Most routes map one authenticated request to exactly one fixed command and retur
 transient outcome. The administration self-rebuild is the one two-command action: the request runs
 the build command synchronously and returns its ordinary outcome, and only a successful build
 attaches the separate restart command as a background task that Starlette runs after the final
-response body send. A failed or cancelled send therefore runs no restart. The command's owning
+response body send. A failed or canceled send therefore runs no restart. The command's owning
 service enforces file confinement, key existence, JSON literal parsing, backup name safety, branch
 validity and every stage guard, and this layer validates the shape of a parameter. A refused
 preflight presents the command's own failure. The dataset inventory, its copies, its role migrations
@@ -124,7 +124,7 @@ def rebuild_admin(request: Request, body: EmptyRequest) -> JSONResponse:
 
     The build command runs synchronously and its ordinary outcome is the response. The re-create
     command is admitted as a background task only when the build succeeded, so the final response
-    body is sent before the re-create request is made and a failed or cancelled send starts no
+    body is sent before the re-create request is made and a failed or canceled send starts no
     re-create. A re-create failure follows the runner's ordinary safe outcome and log entry and
     cannot change the sent build response. Both commands are explicit actions and ignore the
     automatic-read marker.

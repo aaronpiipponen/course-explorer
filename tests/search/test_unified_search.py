@@ -65,11 +65,13 @@ class FakeLookup:
         exact: tuple[CourseSummary, ...] = (),
         substring: tuple[CourseSummary, ...] = (),
         fuzzy: tuple[FuzzyCourseResult, ...] = (),
+        years: dict[str, tuple[int, ...]] | None = None,
     ) -> None:
         self._records = records
         self._exact = exact
         self._substring = substring
         self._fuzzy = fuzzy
+        self._years = dict(years or {})
         self.calls: list[tuple] = []
 
     def represented_index(self, *, include_inactive: bool) -> dict[str, RepresentedCourseSummary]:
@@ -78,6 +80,9 @@ class FakeLookup:
         else:
             records = tuple(record for record in self._records if record.summary.is_active)
         return {record.summary.group_id: record for record in records}
+
+    def academic_year_starts(self, group_id: str) -> tuple[int, ...]:
+        return self._years.get(group_id, ())
 
     def exact_code_search(self, query, *, display_language, include_inactive=True):
         self.calls.append(("exact_code", query, display_language, include_inactive))
@@ -120,8 +125,9 @@ def service(
     semantic: tuple[CourseSearchResult, ...] = (),
     semantic_error: BaseException | None = None,
     records: tuple[RepresentedCourseSummary, ...] = (),
+    years: dict[str, tuple[int, ...]] | None = None,
 ) -> tuple[UnifiedCourseSearchService, FakeLookup, FakeSemantic]:
-    lookup = FakeLookup(records=records, exact=exact, substring=substring, fuzzy=fuzzy)
+    lookup = FakeLookup(records=records, exact=exact, substring=substring, fuzzy=fuzzy, years=years)
     semantic_service = FakeSemantic(semantic, semantic_error)
     composed = UnifiedCourseSearchService(semantic_service, lookup, search_settings(priority))
     return composed, lookup, semantic_service
@@ -137,6 +143,7 @@ def test_unified_search_dispatches_every_method_merges_sources_and_preserves_sco
         substring=(),
         fuzzy=(FuzzyCourseResult(course=shared, score=88.0),),
         semantic=(CourseSearchResult(course=shared, score=0.71),),
+        years={"group-shared": (2025, 2026)},
     )
 
     report = composed.search(
@@ -171,6 +178,9 @@ def test_unified_search_dispatches_every_method_merges_sources_and_preserves_sco
     assert results[1].fuzzy_score is None
     assert results[1].semantic_score is None
     assert merged.course == shared
+    # The result carries its own course's curriculum-period years, and none when it has no entry.
+    assert merged.academic_year_starts == (2025, 2026)
+    assert results[1].academic_year_starts == ()
 
 
 def test_unified_search_uses_configured_tiers_then_activity_and_method_order() -> None:

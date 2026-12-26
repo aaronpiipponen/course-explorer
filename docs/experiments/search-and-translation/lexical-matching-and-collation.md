@@ -1,8 +1,10 @@
 # Lexical matching equivalence and collation
 
-This report tests whether SQL can reproduce the application's course-code and name matching, and why result order depends on collation.
+This log tests whether SQL can reproduce the application's course-code and name matching, and why result order depends on collation.
 
-**Evidence status:** Corrected. **Run date:** 21 October 2026.
+**Development log.** Runs of 21 October 2026. Full order parity holds when the three text keys carry explicit C collation, not under the fixture database's default collation.
+
+**Outcome:** Not adopted. Order parity held in all 32 cells when the three text keys carried explicit C collation, and no SQL matcher, collation or index was selected.
 
 The [Experiments section](/docs/experiments/README.md) gives the catalogue and the hardware this line used.
 
@@ -56,11 +58,21 @@ normalized_text(value) = NFKC(value).casefold().strip()
 
 NFKC turns compatibility forms into their composed equivalents. Casefolding maps characters to a case-insensitive form. Outer trimming removes leading and trailing whitespace. The normalization does not strip punctuation inside the string, collapse runs of spaces or apply a locale.
 
-The normalized lookup projection has one row per represented course. It holds the canonical group identity, the activity flag, the normalized code and one normalized displayed name for each language. A requested official name is used first. When that language has no name, the other official name is used as a fallback. A name in the other language is never matched when the requested name exists. Across the catalogue, 793 Finnish rows and 373 English rows used the fallback, and no row lacked a display name in both languages.
+The normalized lookup projection has one row per represented course. Each row holds the canonical group identity, the activity flag, the normalized code and one normalized displayed name for each language.
+
+A requested official name is used first. When that language has no name, the other official name is used as a fallback. A name in the other language is never matched when the requested name exists. Across the catalogue, 793 Finnish rows and 373 English rows used the fallback, and no row lacked a display name in both languages.
 
 ### The five order keys
 
-Python orders exact-code and substring matches by a five-part key. The [normalization and ordering](/docs/backend/search-and-discovery/search-queries.md#normalization-and-ordering) page defines it. The first part puts active courses first, the second puts rows with a displayed name before rows without one, and the remaining three are the normalized displayed name, the normalized code and the canonical group identity. The fuzzy matcher sorts by a six-part key: the activity flag, the descending score, and then the four parts from the display-name flag onward.
+Python orders exact-code and substring matches by a five-part key. The [normalization and ordering](/docs/backend/search-and-discovery/search-queries.md#normalization-and-ordering) page defines it. The key is:
+
+1. Active courses first.
+2. Rows with a displayed name before rows without one.
+3. The normalized displayed name.
+4. The normalized code.
+5. The canonical group identity.
+
+The fuzzy matcher sorts by a six-part key: the activity flag, the descending score, and then the four parts from the display-name flag onward.
 
 ```text
 (not is_active, display_name is None, normalized display name, normalized code, group_id)
@@ -93,9 +105,13 @@ The exact matcher splits the query on commas and whitespace, normalizes each tok
 
 The substring matcher uses the whole normalized query, not its tokens. It checks the normalized code and the displayed name. The SQL form builds a `LIKE` pattern and escapes `%`, `_` and the backslash itself, so those characters match literally as they do in Python.
 
-The fuzzy matcher scores the whole normalized displayed name with a whole-name similarity and can raise the score through token coverage. In the 21 October 2026 measurement, whole-name similarity was RapidFuzz `WRatio`. A candidate whose score is at or below the token weight times 100, 95 with the configured weight, can be raised by the mean of the best `fuzz.ratio` between each query token and a title token, multiplied by the configured token weight. The cutoff is 80 on a 0 to 100 scale, set by `FUZZY_SEARCH_MIN_SCORE`, and the token weight is `FUZZY_TOKEN_MATCH_WEIGHT`, 0.95. The fuzzy matcher reads display names only, not codes.
+The fuzzy matcher scores the whole normalized displayed name with a whole-name similarity. It can raise that score through token coverage. In the 21 October 2026 measurement, the whole-name similarity was RapidFuzz `WRatio`.
 
-The line measured this rule in the Python matcher. In the application, exact code and substring matching run in Python over the normalized projection rows, the whole-name Jaro-Winkler score is a RapidFuzz call invoked from Python, and the token-coverage step runs in the native lookup library. The [lexical lookup projection and native fuzzy matching](/docs/experiments/search-and-translation/lexical-lookup-projection-and-native-fuzzy.md) report covers that arrangement.
+A candidate whose score is at or below the token weight times 100 (95 with the configured weight) can be raised through token coverage. The raised score is the mean of the best `fuzz.ratio` between each query token and a title token, multiplied by the configured token weight.
+
+The cutoff is 80 on a 0 to 100 scale, set by `FUZZY_SEARCH_MIN_SCORE`. The token weight is `FUZZY_TOKEN_MATCH_WEIGHT`, 0.95. The fuzzy matcher reads display names only, not codes.
+
+The line measured this rule in the Python matcher. In the application, exact code and substring matching run in Python over the normalized projection rows, the whole-name Jaro-Winkler score is a RapidFuzz call invoked from Python, and the token-coverage step runs in the native lookup library. The [lexical lookup projection and native fuzzy matching](/docs/experiments/search-and-translation/lexical-lookup-projection-and-native-fuzzy.md) log covers that arrangement.
 
 The trigram form uses the `pg_trgm` `similarity` function, which compares sets of three-character sequences and returns a fraction from 0 to 1. The SQL cutoff is 0.8, the configured fuzzy cutoff divided by 100. That fraction and the RapidFuzz score are different scales, and the trigram form has no token-coverage step. It also scores the displayed name only.
 
@@ -123,7 +139,9 @@ The form applied `lower()` to the raw code and the raw names, then tested contai
 | All | Finnish | case-3 | 61 | 0 | 61 | 0 |
 | Active | Finnish | case-3 | 5 | 0 | 5 | 0 |
 
-The query `ＯＨＪＥＬＭＯＩＮＴＩ` normalizes to `ohjelmointi` under NFKC. The projection stores that normalized form, and the Python matcher finds names and codes containing it. `lower()` does not apply NFKC, so the fullwidth characters remain fullwidth and no raw value contains them. SQL `lower()` also does not equal Unicode casefolding. It maps case under the database locale, while casefolding applies the wider Unicode mapping. The English cells for that query return nothing.
+The query `ＯＨＪＥＬＭＯＩＮＴＩ` normalizes to `ohjelmointi` under NFKC. The projection stores that normalized form, and the Python matcher finds names and codes containing it. `lower()` does not apply NFKC, so the fullwidth characters remain fullwidth and no raw value contains them.
+
+SQL `lower()` also does not equal Unicode casefolding. It maps case under the database locale, while casefolding applies the wider Unicode mapping. The English cells for that query return nothing.
 
 ### Trigram name
 
@@ -177,19 +195,19 @@ The chart shows the median SQL time for the four forms.
 
 ![Median SQL time for the four lexical forms. Exact code equality is the cheapest and trigram matching the slowest.](/docs/charts/lexical-matching-form-medians.svg)
 
-The four medians span a factor of about 25. The trigram form scans the projection and computes a similarity for each row, and no trigram index was built. This measurement ran no warmup pass, so its medians are not directly comparable with the warmed per-cell medians in the ordering proof, which ran from 1.109 ms to 2.995 ms.
+The four medians span a factor of about 25. The trigram form scans the projection and computes a similarity for each row. No trigram index was built. This measurement ran no warmup pass, so its medians are not directly comparable with the warmed per-cell medians in the ordering proof, which ran from 1.109 ms to 2.995 ms.
 
 The projection is prepared by the Python normalization rule before any SQL timing starts. The SQL numbers therefore contain no NFKC or casefold normalization cost. The 3.33 MB and 2.26 MB sizes are the copied relations, not the size of the catalogue snapshot they were copied from.
 
 ## The result that stands
 
-The result that stands is full order parity for exact code and substring matching on the pre-normalized projection, on the four fixed queries, two display languages and two activity scopes, when the three text keys carry explicit C collation. The proof does not describe a C-collated database. The database kept its default collation and only the order expressions changed.
+Full order parity holds for exact code and substring matching on the pre-normalized projection, on the four fixed queries, two display languages and two activity scopes, when the three text keys carry explicit C collation. The proof does not describe a C-collated database. The database kept its default collation and only the order expressions changed.
 
-Observed: raw `lower()` did not reproduce the Python substring results on the fullwidth query, and trigram similarity did not reproduce the Python fuzzy results on the fullwidth query or the misspelled query. Both were set differences, not only order differences, and the ordering proof reran neither.
+Raw `lower()` did not reproduce the Python substring results on the fullwidth query, and trigram similarity did not reproduce the Python fuzzy results on the fullwidth query or the misspelled query. Both were set differences, not only order differences, and the ordering proof reran neither.
 
-Interpreted: NFKC and casefolding have to happen before the comparison. A projection built with the product normalization carries the needed equivalence, while `lower()` on raw columns does not. A trigram fraction is not a substitute for the weighted whole-string ratio plus token coverage. Collation is a property of the ordering expression. The same projection and the same keys produced Python order when the text keys carried explicit C collation, even though the database default stayed `en_US.utf8`.
+NFKC and casefolding have to happen before the comparison. A projection built with the product normalization carries the needed equivalence, while `lower()` on raw columns does not. A trigram fraction is not a substitute for the weighted whole-string ratio plus token coverage. Collation is a property of the ordering expression. The same projection and the same keys produced Python order when the text keys carried explicit C collation, even though the database default stayed `en_US.utf8`.
 
-No SQL matcher, collation or index from this line was selected. The four queries are a purposive sample chosen to exercise exact codes, multi-token OR, a compatibility form and a misspelling, not a random sample of names, codes or user input. The line measured no normalization cost, index behavior, concurrency, HTTP latency or whole-search latency, and its timings cover single SQL statements on a fixture with no competing load and no trigram index. Database and CPU cache warmth was uncontrolled.
+No SQL matcher, collation or index from this line was selected. The four queries were chosen to exercise exact codes, multi-token OR, a compatibility form and a misspelling, not as a random sample of names, codes or user input. The line measured no normalization cost, index behavior, concurrency, HTTP latency or whole-search latency, and its timings cover single SQL statements on a fixture with no competing load and no trigram index. Database and CPU cache warmth was uncontrolled.
 
 ## Follow-up questions
 

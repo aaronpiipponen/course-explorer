@@ -36,16 +36,19 @@ export type BrowserState = {
 };
 /** One exported single-profile file. */
 export type BrowserProfileFile = {
-  type: "course-explorer/profile/3";
+  type: "course-explorer/profile/4";
+  site: string;
   profile: Profile;
 };
 /** One exported whole-state file containing the stored envelope text. */
 export type BrowserStateFile = {
-  type: "course-explorer/state/3";
+  type: "course-explorer/state/4";
+  site: string;
   data: string;
 };
 /** One file the profile menu can export. */
 export type BrowserFile = BrowserProfileFile | BrowserStateFile;
 /** One parsed and validated import before it is applied. */
 export type BrowserImport =
-  BrowserProfileFile | { type: "course-explorer/state/3"; state: BrowserState };
+  | BrowserProfileFile
+  | { type: "course-explorer/state/4"; site: string; state: BrowserState };

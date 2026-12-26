@@ -1,16 +1,18 @@
 # Candidate retrieval, multiview fusion and reranking
 
-This report measures how candidate courses reach the prerequisite model, from exact embedding retrieval through multiview fusion and cross-encoder reranking.
+This log measures how candidate courses reach the prerequisite model, from exact embedding retrieval through multiview fusion and cross-encoder reranking.
 
-**Evidence status:** Comparative. **Run dates:** 17 to 25 September 2026.
+**Development log.** Runs of 17 to 25 September 2026. Each scoring trial scored each input once.
 
-The [Experiments section](/docs/experiments/README.md) gives the catalogue, the evidence labels and the hardware.
+**Outcome:** The applied pipeline uses a 1,000-candidate fused multiview pool, content-first text bounded at 1,536 characters per side, and a cross-encoder top 50. The rerank recovered 37 of 66 official labels at top 50 on the 200 targets, against 26 of 66 in the pool. The ranking-only small model was not adopted.
+
+The [Experiments section](/docs/experiments/README.md) gives the catalogue and the hardware.
 
 ## The question
 
 Inference proposes prerequisites for one target course from a bounded list of candidate courses. The model can name only courses that the list carries, so a course missing from the list is invisible to every downstream stage, and no model quality can recover it. Retrieval and ranking therefore decide part of the achievable result before the model runs.
 
-That separates two questions that one end-to-end score would mix. Candidate recall asks whether the official prerequisite courses reach the candidate list. Inference quality asks whether the model, given the list, proposes supported prerequisites in the right category. This report covers candidate recall and the selection stages that answer it. [Reference answers and judging](/docs/experiments/inference/reference-answers-and-judging.md) covers the second question, and [candidate packet selection](/docs/experiments/inference/candidate-packet-selection.md) covers the packet comparison that chose the final 50.
+That separates two questions that one end-to-end score would mix. Candidate recall asks whether the official prerequisite courses reach the candidate list. Inference quality asks whether the model, given the list, proposes supported prerequisites in the right category. This log covers candidate recall and the selection stages that answer it. [Reference answers and judging](/docs/experiments/inference/reference-answers-and-judging.md) covers the second question, and [candidate packet selection](/docs/experiments/inference/candidate-packet-selection.md) covers the packet comparison that chose the final 50.
 
 Label safety fixes the order of the measurement. A target's official prerequisite structure is absent from its candidate query, packet, prompt and model input, so recall can be measured only after the candidate list is fixed. Every recall value here comes from reading official course labels after the selection stage that it measures. [Label safety](/docs/reference/glossary.md#inference) is the governing rule.
 
@@ -24,30 +26,39 @@ The line measured an all-field cosine baseline, a fused multiview pool, a cross-
 
 Every cohort holds active canonical courses with a representative version and compatible teaching chunks. Candidate sources are all represented courses, including inactive ones, except the target itself. The pool is the ranked candidate list that a target's query retains before any reranking, and its depth is the number of candidates kept.
 
-| Cohort | Targets | How it was selected | Labelled targets | Prerequisite labels | In the 1,000 pool |
+| Cohort | Targets | How it was selected | Labeled targets | Prerequisite labels | In the 1,000 pool |
 |---|---|---|---|---|---|
 | Development 100 | 100 | Deterministic, label-blind declaration filtered to the COMP, MATH and DATA prefixes, prompt-example targets excluded | 64 | 156, all measurable | 150 |
 | Tuning ten | 10 | Fixed indices 0, 11, 22, 33, 44, 55, 66, 77, 88 and 99 of the saved pool order | 5 | 13, of which 12 are reachable | 12 |
-| Labelled ten | 10 | Fixed, evenly spaced selection from the officially labelled targets of the development 100 | 10 | 23 | 21 |
+| Labeled ten | 10 | Fixed, evenly spaced selection from the officially labeled targets of the development 100 | 10 | 23 | 21 |
 | Disjoint 200 | 200 | Deterministic, snapshot-bound selection from the whole active represented catalogue, disjoint from the development 100, spanning undotted codes and codes outside the three prefixes | 31 | 66 | 62 |
 
 The label set measures the course-level part of the official structure. [The inference overview](/docs/experiments/inference/README.md#official-prerequisites-are-a-partial-retrieval-proxy) states what this proxy does not cover.
 
-The combined label set adds the course members of the target's own official substitute options, deduplicated by canonical identity against the prerequisite set. A substitute applies in one direction and to one target, so the member may replace that target without making the two courses interchangeable elsewhere. The combined set is a separate, versioned label set and it never overwrites the prerequisite-only counts. It covers 255 labels on 74 targets of the development 100, 29 labels on the labelled ten, and 143 labels on 61 targets of the disjoint 200.
+The combined label set adds the course members of the target's own official substitute options, deduplicated by canonical identity against the prerequisite set. A substitute applies in one direction and to one target, so the member may replace that target without making the two courses interchangeable elsewhere.
+
+The combined set is a separate, versioned label set, and it never overwrites the prerequisite-only counts. It covers 255 labels on 74 targets of the development 100, 29 labels on the labeled ten, and 143 labels on 61 targets of the disjoint 200.
 
 The development 100 declaration binds the catalogue identity, the embedding configuration, the split seed and the nine prompt-example target identities. A declaration that differs from the current deterministic selection stops before any candidate query runs.
 
-Labels chose the target group of the labelled ten, and they never entered an input. Every other cohort was declared without reading labels, and no scoring input in any cohort carries one.
+Labels chose the target group of the labeled ten, and they never entered an input. Every other cohort was declared without reading labels, and no scoring input in any cohort carries one.
 
 The disjoint 200 excludes every prompt-example target and every course that appears as a candidate in a prompt example. The exclusion covers both the cohort and its candidate lists, so an example cannot disclose a cohort target's answer or name a cohort course. Its selection spans the catalogue rather than one subject prefix, which is why its label density differs from the development set.
 
-No run in this report measures inference quality. The recall values measure retrieval and ordering against official labels. The one quality judgement mentioned here is the blind comparison that chose the final packet, and [candidate packet selection](/docs/experiments/inference/candidate-packet-selection.md) reports it.
+No run in this log measures inference quality. The recall values measure retrieval and ordering against official labels. The one quality judgment mentioned here is the blind comparison that chose the final packet, and [candidate packet selection](/docs/experiments/inference/candidate-packet-selection.md) reports it.
 
 ### Pool construction and fusion
 
-The retrieval query uses one exact comparison over the stored teaching vectors. For one target, the query compares every compatible chunk of the target with every compatible chunk of each represented course, retains the best-scoring chunk pair per course, excludes the target itself, and orders the complete measurable candidate set by cosine score descending, then by canonical course identity. It uses only stored vectors. It does not embed text, does not consult the search path, and puts no cap on the SQL result.
+The retrieval query uses one exact comparison over the stored teaching vectors. For one target, the query:
 
-Candidates without a completed vector under the current embedding configuration are omitted rather than given a fabricated score. Inactive courses stay eligible as candidate sources. The packet carries the effective teaching text, the activity, representative, source and embedding identities, the retrieval score and the matched chunk provenance.
+- compares every compatible chunk of the target with every compatible chunk of each represented course
+- retains the best-scoring chunk pair per course
+- excludes the target itself
+- orders the complete measurable candidate set by cosine score descending, then by canonical course identity
+
+It uses only stored vectors. It does not embed text, does not consult the search path, and puts no cap on the SQL result.
+
+Candidates without a completed vector under the current embedding configuration are omitted rather than given a fabricated score. Inactive courses stay eligible as candidate sources. The ranked candidate record carries the effective teaching text, the activity, representative, source and embedding identities, the retrieval score and the matched chunk provenance. The assembler checks each match against the catalogue and then drops the score, the provenance and the source digest, so a packet entry holds only its course.
 
 The pool query adds field views to the all-field ranking. The target's side of the query can be restricted to one teaching field, name, content or outcomes, while candidate chunks stay unrestricted. One all-field comparison is combined with one comparison per field, and the views are fused by reciprocal rank:
 
@@ -55,7 +66,11 @@ The pool query adds field views to the all-field ranking. The target's side of t
 score(c) = sum over views v that surfaced c of 1 / (60 + rank_v(c))
 ```
 
-The offset is `INFERENCE_MULTIVIEW_FUSION_RANK_OFFSET`, set to 60. The fused score is not a cosine value. Ties are broken by canonical course identity alone, and no label, official structure or measured recall value enters the fusion. A field view that surfaces nothing contributes no synthetic rank, so a target without a compatible chunk in one field gets a pool from the remaining views. Every nonempty view covers the same candidate universe, so a candidate missing from one view is an absence rather than a differently bounded list.
+The offset is `INFERENCE_MULTIVIEW_FUSION_RANK_OFFSET`, set to 60. The fused score is not a cosine value.
+
+- Ties are broken by canonical course identity alone, and no label, official structure or measured recall value enters the fusion.
+- A field view that surfaces nothing contributes no synthetic rank, so a target without a compatible chunk in one field gets a pool from the remaining views.
+- Every nonempty view covers the same candidate universe, so a candidate missing from one view is an absence rather than a differently bounded list.
 
 The selected retrieval depth is 1,000 candidates per target, recorded in `INFERENCE_SELECTION_POOL_K`. The pool is measured once, saved and rendered into packets, so no scoring run queries the vectors again. The depth is a ceiling on candidate retrieval for development and for bulk selection, not a packet policy and not a claim that recall is complete.
 
@@ -116,7 +131,7 @@ A cosine threshold was sized against the same labels. The sizing pass covered 16
 | Median candidates, 0.65 uncapped | 3,569 |
 | Median packet bytes, 0.65 uncapped | 17.2 MB |
 
-Every top-50 cap returned the same micro recall as the uncapped baseline at 50. The cap provided the bound, while the threshold up to 0.65 discarded nothing the top 50 would have retrieved. The uncapped 0.65 cell held a median of 3,569 candidates, far beyond the selected 50-candidate packet. A score threshold alone therefore could not both retain the measured recall and bound the candidate list, and the hypothesis failed on that combination.
+Every top-50 cap returned the same micro recall as the uncapped baseline at 50. The cap provided the bound, while the threshold up to 0.65 discarded nothing the top 50 would have retrieved. The uncapped 0.65 cell held a median of 3,569 candidates, far beyond the selected 50-candidate packet. A score threshold alone therefore could not both retain the measured recall and bound the candidate list. The hypothesis failed on that combination.
 
 The cells were development measurements and no threshold was applied. The selected depth is a rank depth over a fused ordering, described next.
 
@@ -129,7 +144,7 @@ The fused pool recovered 150 labels of 156 at depth 1,000 and 152 at depth 1,500
 | 1,000 | 150/156 | 96.15% | 97.01% |
 | 1,500 | 152/156 | 97.44% | 97.79% |
 
-The macro column averages over the 64 labelled targets. The 100-target pool measurement took 34 minutes 43 seconds, against 10 minutes 49 seconds for the all-field baseline measurement.
+The macro column averages over the 64 labeled targets. The 100-target pool measurement took 34 minutes 43 seconds, against 10 minutes 49 seconds for the all-field baseline measurement.
 
 Six labels were outside the 1,000 pool. Their fused ranks were 1,150, 1,497, 1,659, 2,378, 2,417 and 2,506. No reranker reading the selected pool can recover them. The two at 1,150 and 1,497 are inside the 1,500 measurement, which is why the deeper pool recovers two more labels.
 
@@ -191,7 +206,11 @@ The same three targets were scored again at 3,072 characters per side. The pool,
 | Committed GPU memory, loaded to request | not reported | 576.7 MB to 2,562.7 MB |
 | Free system RAM, before to after request | not reported | 16.82 GB to 16.29 GB |
 
-The longer bound changed which labels were retrieved without changing how many. One target kept two of three reachable labels and its lone miss moved from rerank rank 89 to 160. Another kept two of four and swapped which two: a label at pool rank 49 that had been retrieved moved to rerank rank 113, a label at pool rank 231 that had been missed moved to rank 64, and a label at pool rank 305 stayed missed while moving from rank 178 to 135.
+The longer bound changed which labels were retrieved without changing how many. One target kept two of three reachable labels and its lone miss moved from rerank rank 89 to 160. Another kept two of four and swapped which two:
+
+- a label at pool rank 49 that had been retrieved moved to rerank rank 113
+- a label at pool rank 231 that had been missed moved to rank 64
+- a label at pool rank 305 stayed missed while moving from rank 178 to 135
 
 Doubling the text raised the mean pair time from 0.02193 to 0.04389 seconds and the p95 from 0.02981 to 0.07266 seconds, and bought no measured top-50 recall on these three targets. Three targets cannot choose a bound, so the comparison did not settle one. The hypothesis that a longer text would improve top-50 recall failed, and the ten-target grid measured the bound directly.
 
@@ -222,7 +241,9 @@ The 50, 100 and 200 columns show where the remaining reachable labels sit. Sever
 
 ## The 200-target comparison
 
-The comparison ran on the disjoint 200. Each target's pool was measured once, checkpointed per target, and published as one pool record. The saved pool was then rendered to 200 inputs at content-first 1,536/1,536 and scored one target per bounded process. Each target was scored in its own process, which loaded the model and ran one synthetic warmup before the 1,000 pairs. All 200 targets and 200,000 pairs produced finite scores and deterministic ranks, and the official labels were read only after scoring. The scoring took 4,938.9 seconds in total, a mean of 0.0247 seconds and a 95th percentile of 0.0313 seconds per pair. The total is the sum of the per-target scoring times.
+The comparison ran on the disjoint 200. Each target's pool was measured once, checkpointed per target, and published as one pool record. The saved pool was then rendered to 200 inputs at content-first 1,536/1,536 and scored one target per bounded process. Each target was scored in its own process, which loaded the model and ran one synthetic warmup before the 1,000 pairs.
+
+Official labels were read only after scoring. All 200 targets and 200,000 pairs produced finite scores and deterministic ranks. The scoring took 4,938.9 seconds in total, a mean of 0.0247 seconds and a 95th percentile of 0.0313 seconds per pair. The total is the sum of the per-target scoring times.
 
 The label measurement was made afterwards. Of the 200 targets, 31 carry official course prerequisites, with 66 distinct per-target label occurrences. Sixty-two of the 66 are inside the saved 1,000 pool. Four are not, so no reranker reading the pool can recover them.
 
@@ -250,13 +271,25 @@ The 200 are a comparison cohort, not an untouched ranking-policy holdout, and th
 
 ## Ranking-only Qwen comparison
 
-The last comparison asked whether a small ranking-only model adds enough ordering information to justify scoring every target. Both candidates are Qwen3 Q8_0 artifacts, 0.6B and 1.7B, served by the same llama.cpp runtime on loopback with thinking off, temperature 0 and seed 0. The model scored exactly the saved cross-encoder top 200 as ten batches of 20 candidates. The cross-encoder-only packet is CE-only, and the fused packet is RRF, for reciprocal rank fusion. Each batch request returned one score row per candidate, and only the resulting ranks entered the fusion:
+The last comparison asked whether a small ranking-only model adds enough ordering information to justify scoring every target. Both candidates were Qwen3 Q8_0 artifacts, 0.6B and 1.7B, served by the same llama.cpp runtime on loopback with thinking off, temperature 0 and seed 0. The model scored exactly the saved cross-encoder top 200 as ten batches of 20 candidates.
+
+The cross-encoder-only packet is called CE-only below, and the fused packet is called RRF, for reciprocal rank fusion. Each batch request returned one score row per candidate, and only the resulting ranks entered the fusion:
 
 ```text
 fused(c) = 1 / (60 + rank_qwen(c)) + 1 / (60 + rank_ce(c))
 ```
 
-The offset is 60. The cross-encoder term uses the candidate's position in the cross-encoder top 200, which is the same list the model saw. Only ranks enter, so a wide score spread and a narrow one carry the same weight. The base geometry was 16,384 context, 1,024 batch and 1,024 output tokens. Measured variants also changed context between 8,192 and 32,768, output between the measured 512 and 1,024 budgets, candidate document width between 192 and 1,024 characters, three layouts, and prompt wordings v7 to v12. Every variant was scores-only and every input was teaching-only and label-free.
+The offset is 60. The cross-encoder term uses the candidate's position in the cross-encoder top 200, which is the same list the model saw. Only ranks enter, so a wide score spread and a narrow one carry the same weight.
+
+The base geometry was 16,384 context, 1,024 batch and 1,024 output tokens. Measured variants also changed:
+
+- context between 8,192 and 32,768
+- output between the measured 512 and 1,024 budgets
+- candidate document width between 192 and 1,024 characters
+- three layouts
+- prompt wordings v7 to v12
+
+Every variant was scores-only and every input was teaching-only and label-free.
 
 | Variant | Combined labels on the three-target group |
 |---|---|
@@ -271,24 +304,39 @@ The 1.7B model has three-target evidence only. Its lane was not run on ten targe
 
 A search read a plateau on one target and stopped before testing the 384-character document width. Measuring that width raised the best 0.6B three-target result from 9/12 to 10/12, so the plateau was a failed hypothesis: a plateau on a narrow sample had not exhausted the search space.
 
-Two 0.6B RRF variants were carried into the full measurements, one at 384 and one at 512 characters. Both scored all ten targets of the labelled ten and all 200 saved targets.
+Two 0.6B RRF variants were carried into the full measurements, one at 384 and one at 512 characters. Both scored all ten targets of the labeled ten and all 200 saved targets.
 
 | Cohort | Labels | CE-only top 50 | Qwen3 0.6B RRF, 384 | Qwen3 0.6B RRF, 512 |
 |---|---|---|---|---|
-| Labelled ten, combined | 29 | 16/29 | 17/29 | 17/29 |
-| Labelled ten, prerequisite only | 23 | 11/23 | 12/23 | 12/23 |
+| Labeled ten, combined | 29 | 16/29 | 17/29 | 17/29 |
+| Labeled ten, prerequisite only | 23 | 11/23 | 12/23 | 12/23 |
 | Disjoint 200, combined | 143 | 90/143 | 86/143 | 89/143 |
 | Disjoint 200, prerequisite only | 66 | 37/66 | 36/66 | 34/66 |
 
-On the 200, the 512 RRF variant recovered 89 of the 121 combined labels inside its cross-encoder input and the 384 variant 86 of 121. The input ceiling matters for every ordering: the cross-encoder top 200 holds 121 of the 143 combined labels, so no ordering built on that top 200 can exceed 121. For the prerequisite-only set the input holds 57 of the 66 labels, so the ceiling is 57. On the labelled ten the same input holds 25 of the 29 combined labels and 19 of the 23 prerequisite labels.
+On the 200, the 512 RRF variant recovered 89 of the 121 combined labels inside its cross-encoder input, and the 384 variant recovered 86 of 121.
 
-The fused ordering won one combined label on the labelled ten and lost between one and four combined labels on the 200. No variant beat the CE-only ordering on the larger cohort. Those leads sit on different denominators and are narrow, so the ranking comparison does not establish a quality advantage for either ordering. The extra stage also cost a ranking run per target, with measured means of 26.66 seconds per target for the 512 variant and 23.30 for the 384 variant on the labelled ten, and 31.70 and 29.54 seconds per target on the 200. The hypothesis that a ranking-only 0.6B stage would clearly beat the cross-encoder ordering failed, and the ranking-only stage did not enter the operating path.
+The input ceiling matters for every ordering:
+
+- Combined labels: the cross-encoder top 200 holds 121 of the 143, so no ordering built on that top 200 can exceed 121.
+- Prerequisite-only labels: the input holds 57 of the 66, so the ceiling is 57.
+- On the labeled ten, the same input holds 25 of the 29 combined labels and 19 of the 23 prerequisite labels.
+
+The fused ordering won one combined label on the labeled ten and lost between one and four combined labels on the 200. No variant beat the CE-only ordering on the larger cohort. Those leads sit on different denominators and are narrow, so the ranking comparison does not establish a quality advantage for either ordering.
+
+The extra stage also cost a ranking run per target. The measured means were:
+
+| Cohort | 512 variant | 384 variant |
+|---|---:|---:|
+| Labeled ten | 26.66 s per target | 23.30 s per target |
+| Disjoint 200 | 31.70 s per target | 29.54 s per target |
+
+The hypothesis that a ranking-only 0.6B stage would clearly beat the cross-encoder ordering failed, and the ranking-only stage did not enter the operating path.
 
 ## Which selection the product uses
 
 The applied pipeline retrieves a fused multiview pool of 1,000 candidates per target. One all-field view is combined with the field views name, content and outcomes, and the views fuse by reciprocal rank at offset 60. It reranks that pool with `bge-reranker-v2-m3` at Q8_0 over content-first text bounded at 1,536 characters for the target and 1,536 for each candidate. The strongest 50 of the reranked order form the packet. The ranking-only small model does not run in the operating path.
 
-The diagram shows one target through the four views, the fusion, the pool, the rerank and the packet, with the applied values labelled.
+The diagram shows one target through the four views, the fusion, the pool, the rerank and the packet, with the applied values labeled.
 
 ![The target course feeds an all-field view and the name, content and outcomes views, which fuse at rank offset 60 into 1,000 candidates per target. The cross-encoder scores content-first text bounded at 1,536 characters per side, and the strongest 50 candidates form the packet.](/docs/diagrams/inference-candidate-selection.svg)
 
@@ -310,21 +358,25 @@ Failed hypotheses: a score threshold could bound the packet at the same recall, 
 
 ## Limitations
 
-The label proxy is partial. The 200-target recall describes 66 labels on 31 of 200 targets, so it says nothing about the 169 unlabelled targets. [The inference overview](/docs/experiments/inference/README.md#official-prerequisites-are-a-partial-retrieval-proxy) states the proxy's limits.
+The label proxy is partial. The 200-target recall describes 66 labels on 31 of 200 targets, so it says nothing about the 169 unlabeled targets. [The inference overview](/docs/experiments/inference/README.md#official-prerequisites-are-a-partial-retrieval-proxy) states the proxy's limits.
 
-The labelled share is small in every cohort. The development set has 64 labelled targets, the 200 has 31, the labelled ten has all ten labelled, and the tuning ten has five. A per-target or per-label difference of one or two labels moves the percentages materially, which is why the report states the counts beside every percentage.
+The labeled share is small in every cohort. The development set has 64 labeled targets, the 200 has 31, the labeled ten has all ten labeled, and the tuning ten has five. A per-target or per-label difference of one or two labels moves the percentages materially, which is why the log states the counts beside every percentage.
 
 The 200 are not a blind holdout. Their labels were read post-output for the retrieval measurement and the same labels were available to the ranking comparison. No ranking parameter was tuned on them, but a genuinely untouched cohort would be needed to test a policy against them.
 
-The small groups cannot settle a bound. The representative trial and the text bound comparison each used three targets, and the text bound comparison had seven reachable labels. The ten-target grid has 12 reachable labels. Those groups selected a setting inside a measured space, and the 200 measured the selected setting, but neither group supports a claim about other layouts or bounds beyond the values tested.
+The small groups cannot settle a bound. The representative trial and the text bound comparison each used three targets, and the text bound comparison had seven reachable labels. The ten-target grid has 12 reachable labels.
 
-The development 100 has no reranked recall of its own. The reranked values on that cohort come from the three-target trial, the tuning ten and the labelled ten, each with its own denominator.
+Those groups selected a setting inside a measured space, and the 200 measured the selected setting. Neither group supports a claim about other layouts or bounds beyond the values tested.
+
+The development 100 has no reranked recall of its own. The reranked values on that cohort come from the three-target trial, the tuning ten and the labeled ten, each with its own denominator.
 
 One snapshot, one embedding model and one reranker. Every value comes from one catalogue snapshot, BGE-M3 teaching vectors, and one `bge-reranker-v2-m3` Q8_0 artifact on one runtime. Other embedding models, other rerankers and other catalogue states are unmeasured.
 
 Characters are not tokens. The text bounds are character counts, and the observed token counts differ by document. The 2,162-token document at 3,072 characters shows that a character bound does not guarantee a token fit against a fixed physical batch.
 
-Timing is single-run. Each trial scored each input once, and a repeated score would produce different wall seconds. The display state, other GPU use and per-request overhead are not separated. The ten-pair pilot measured 0.103728 seconds per pair against 0.02193 in the 3,000-pair trial, and the recorded evidence does not explain the difference. The pilot's ten requests are too few to serve as a throughput estimate.
+Timing is single-run. Each trial scored each input once, and a repeated score would produce different wall seconds. Background GPU use and per-request overhead are not separated.
+
+The ten-pair pilot measured 0.103728 seconds per pair against 0.02193 in the 3,000-pair trial, and the recorded evidence does not explain the difference. The pilot's ten requests are too few to serve as a throughput estimate.
 
 The ranking-only comparison is asymmetric. The 1.7B model has three-target evidence only, and the 0.6B model received the full ten-target and 200-target runs. Only one sample per input was scored.
 

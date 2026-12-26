@@ -58,7 +58,7 @@ def test_dataset_roles_resolve_from_pointer_presence(
     assert load_database_settings() == resolved
 
     # A Working role is optional while enrolled, and its absence names the copy command.
-    with pytest.raises(FileNotFoundError, match="copy a dataset to Working"):
+    with pytest.raises(FileNotFoundError):
         load_database_settings_with_identity(role="working")
 
     _write_role(

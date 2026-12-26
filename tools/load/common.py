@@ -18,11 +18,15 @@ DEFAULT_MACHINE_CONFIG = HERE / "machine.toml"
 OPERATIONS = frozenset(
     {
         "search",
+        "module_search",
         "recommendations",
+        "recommended_modules",
         "next_courses",
         "prerequisites",
+        "prerequisites_covered",
         "comparison",
         "study_structure",
+        "module_courses",
         "catalogue",
         "features",
     }
@@ -32,11 +36,16 @@ CYCLE_OPERATIONS = frozenset(
     {
         "search_title",
         "search_code",
+        "module_search_title",
+        "module_search_code",
         "study_structure",
         "prerequisites",
         "comparison",
         "recommendations",
+        "recommended_modules",
         "next_courses",
+        "prerequisites_covered",
+        "module_courses",
     }
 )
 
@@ -75,7 +84,7 @@ def load_workload(path: Path = DEFAULT_WORKLOAD) -> dict:
     document = load_json(path)
     if not isinstance(document, dict):
         raise ValueError("the workload must be a JSON object")
-    required = {"version", "pool", "users", "cycles", "capacity", "matrix"}
+    required = {"version", "pool", "module_pool", "users", "cycles", "capacity", "matrix"}
     missing = sorted(required - set(document))
     if missing:
         raise ValueError(f"the workload is missing {missing}")
@@ -87,11 +96,20 @@ def load_workload(path: Path = DEFAULT_WORKLOAD) -> dict:
     if (
         not isinstance(pool, list)
         or not pool
-        or not all(isinstance(value, str) and value for value in pool)
+        or not all(isinstance(value, str) and value.strip() for value in pool)
     ):
         raise ValueError("the workload pool must hold non-empty course identities")
     if len(set(pool)) != len(pool):
         raise ValueError("the workload pool holds a duplicate identity")
+    module_pool = document["module_pool"]
+    if (
+        not isinstance(module_pool, list)
+        or not module_pool
+        or not all(isinstance(value, str) and value.strip() for value in module_pool)
+    ):
+        raise ValueError("the workload module_pool must hold non-empty module identities")
+    if len(set(module_pool)) != len(module_pool):
+        raise ValueError("the workload module_pool holds a duplicate identity")
     users = document["users"]
     for name in ("light", "heavy"):
         user = users.get(name)
@@ -106,6 +124,21 @@ def load_workload(path: Path = DEFAULT_WORKLOAD) -> dict:
             raise ValueError(f"the {name} inactive probability must be a probability")
         if int(user.get("study_roots", 0)) < 1:
             raise ValueError(f"the {name} study root count must be positive")
+        max_courses = user.get("custom_basis_max_courses")
+        if (
+            not isinstance(max_courses, int)
+            or isinstance(max_courses, bool)
+            or not 1 <= max_courses <= len(pool)
+        ):
+            raise ValueError(
+                f"the {name} custom_basis_max_courses value must be between 1 and the pool size"
+            )
+    custom_probability = users.get("custom_basis_probability")
+    if (
+        not isinstance(custom_probability, (int, float))
+        or not 0.0 <= float(custom_probability) <= 1.0
+    ):
+        raise ValueError("the workload custom_basis_probability must be a probability")
     for name in ("add_probability", "remove_probability"):
         value = users.get(name)
         if not isinstance(value, (int, float)) or not 0.0 <= float(value) <= 1.0:
@@ -183,11 +216,17 @@ def load_workload(path: Path = DEFAULT_WORKLOAD) -> dict:
             raise ValueError(f"the workload matrix case {label} holds an unknown cache kind")
         if case.get("operation") == "prerequisites" and not document.get("graph_selected"):
             raise ValueError("the workload holds a graph case without graph_selected")
-        if case.get("operation") == "search" and case.get("query") not in ("title", "code"):
+        if case.get("operation") in ("search", "module_search") and case.get("query") not in (
+            "title",
+            "code",
+        ):
             raise ValueError(f"the workload matrix case {label} holds an unknown search query")
     for case in matrix.get("warmup", ()):
         if case.get("operation") not in OPERATIONS:
             raise ValueError("the workload warm-up holds an unknown operation")
-        if case.get("operation") == "search" and case.get("query") not in ("title", "code"):
+        if case.get("operation") in ("search", "module_search") and case.get("query") not in (
+            "title",
+            "code",
+        ):
             raise ValueError("a workload warm-up search holds an unknown query")
     return document

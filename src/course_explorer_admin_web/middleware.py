@@ -23,7 +23,7 @@ from urllib.parse import urlsplit
 
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
-from starlette.requests import cookie_parser
+from starlette.requests import HTTPConnection
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -138,7 +138,7 @@ class AdminAdmissionMiddleware:
         path = scope.get("path", "")
         if _static_shell_request(method, path):
             return None
-        cookie = _session_cookie(headers)
+        cookie = _session_cookie(scope)
         if method == "GET" and path == SESSION_PATH:
             try:
                 grant = await run_in_threadpool(self._security.bootstrap, cookie)
@@ -175,13 +175,13 @@ def _static_shell_request(method: str, path: str) -> bool:
     return path == SHELL_PATH or path.startswith(ASSETS_PREFIX)
 
 
-def _session_cookie(headers: Iterable[tuple[bytes, bytes]]) -> str | None:
-    """Return this site's session cookie of the request, or ``None`` when it carries none."""
-    raw = header_values(headers, b"cookie")
-    if not raw:
-        return None
-    cookies = cookie_parser(raw[0].decode("latin-1"))
-    return cookies.get(SESSION_COOKIE_NAME)
+def _session_cookie(scope: Scope) -> str | None:
+    """Return this site's session cookie of the request, or ``None`` when it carries none.
+
+    ``HTTPConnection.cookies`` merges every ``Cookie`` header, with a later duplicate name winning,
+    so the middleware reads the same value as the request's own cookies.
+    """
+    return HTTPConnection(scope).cookies.get(SESSION_COOKIE_NAME)
 
 
 def _csrf_matches(headers: Iterable[tuple[bytes, bytes]], expected: str) -> bool:

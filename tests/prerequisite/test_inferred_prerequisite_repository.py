@@ -58,6 +58,7 @@ def test_publish_read_replace_and_identical_retry_are_atomic_and_idempotent(
     assert first_read.state is InferredReadState.CURRENT
     assert first_read.current_set is not None
     assert first_read.current_set.expression == _target_expression(seed.active_source_group_id)
+    assert repository.group_ids_with_expression() == (seed.active_target_group_id,)
 
     retry = repository.publish(
         publication.model_copy(update={"generated_at": GENERATED_AT.replace(hour=13)})
@@ -210,6 +211,8 @@ def test_read_distinguishes_unavailable_complete_empty_partial_and_stale_context
     assert empty_read.state is InferredReadState.CURRENT
     assert empty_read.current_set is not None
     assert empty_read.current_set.expression is None
+    # A stored row with no expression states no known prerequisites, so it is not reported.
+    assert repository.group_ids_with_expression() == ()
 
     partial = repository.publish(
         _publication(

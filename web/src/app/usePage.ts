@@ -1,34 +1,39 @@
 /**
- * The app, documentation and feedback paths as browser history state, independent of the persistent
- * browser profile.
+ * The app, documentation, feedback and scanner paths as browser history state, independent of the
+ * persistent browser profile.
  */
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+
+/** One page the site can show. */
+export type Page = "app" | "docs" | "feedback" | "scan";
 
 function resetWindowScroll(): void {
   window.scrollTo(0, 0);
 }
 
-function pageAt(pathname: string): "app" | "docs" | "feedback" {
-  if (pathname === "/docs") return "docs";
+/** Return the page the site serves for one pathname. */
+export function pageAt(pathname: string): Page {
+  if (pathname === "/docs" || pathname.startsWith("/docs/")) return "docs";
   if (pathname === "/feedback") return "feedback";
+  if (pathname === "/scan") return "scan";
   return "app";
 }
 
-const PAGE_PATH: Record<"app" | "docs" | "feedback", string> = {
+/** The browser history path of each page. */
+export const PAGE_PATH: Record<Page, string> = {
   app: "/",
   docs: "/docs",
   feedback: "/feedback",
+  scan: "/scan",
 };
 
-/** Track app, documentation or feedback navigation and reset the app entrance state. */
+/** Track page navigation and reset the app entrance state. */
 export function usePage(): {
-  page: "app" | "docs" | "feedback";
+  page: Page;
   entranceKey: number;
-  navigate: (page: "app" | "docs" | "feedback") => void;
+  navigate: (page: Page) => void;
 } {
-  const [page, setPage] = useState<"app" | "docs" | "feedback">(() =>
-    pageAt(location.pathname),
-  );
+  const [page, setPage] = useState<Page>(() => pageAt(location.pathname));
   const [entranceKey, setEntranceKey] = useState(0);
   useLayoutEffect(() => {
     document.documentElement.classList.toggle("app-active", page === "app");
@@ -38,7 +43,7 @@ export function usePage(): {
     return () => document.documentElement.classList.remove("app-active");
   }, [page]);
   const navigate = useCallback(
-    (next: "app" | "docs" | "feedback") => {
+    (next: Page) => {
       if (next === page) return;
       history.pushState({}, "", PAGE_PATH[next]);
       setPage(next);
@@ -56,8 +61,8 @@ export function usePage(): {
       });
     };
     const show = () => {
-      // The app's entrance is the root path alone. A restored documentation or feedback page
-      // keeps its own scroll position.
+      // The app's entrance is the root path alone. A restored documentation, feedback or scanner
+      // page keeps its own scroll position.
       if (location.pathname === "/") {
         resetWindowScroll();
         setEntranceKey((key) => key + 1);

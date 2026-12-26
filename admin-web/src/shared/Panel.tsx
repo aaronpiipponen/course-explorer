@@ -36,7 +36,7 @@ export function Panel({
   );
 }
 
-/** Render one labelled row of a panel, optionally closing it with an accent rule. */
+/** Render one labeled row of a panel, optionally closing it with an accent rule. */
 export function Row({
   label,
   value,

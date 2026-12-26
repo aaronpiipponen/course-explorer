@@ -1,52 +1,51 @@
-/** Canonical basis chips and optionally expanded official course list. */
-import { useLayoutEffect, useRef } from "react";
+/** Canonical basis chips, the custom editor and the optionally expanded official course list. */
+import { memo, useRef } from "react";
 import { PickerOverlay } from "../../shared/PickerOverlay";
 import { ErrorNotice } from "../../shared/ErrorNotice";
 import { CourseListRow } from "../../shared/course/CourseListRow";
 import { useCourseSummaries } from "../../shared/course/useCourseSummaries";
-import { courseCredits, courseName } from "../../shared/course/presentation";
+import { creditsText, courseName } from "../../shared/course/presentation";
 import {
   coursesUseAssumedCredits,
   effectiveCourseCredits,
 } from "../../solver/credits";
 import { useWebFeatures } from "../../app/useWebFeatures";
+import { useScrollableList } from "../../shared/useScrollableList";
 import { useWording } from "../../shared/useWording";
+import type { DiscoveryBasis } from "./state";
+import { CustomBasisEditor } from "./CustomBasisEditor";
+import {
+  DiscoverBasisSwitch,
+  discoveryBasisLabel,
+} from "./DiscoverBasisSwitch";
 
-/** Render the selected or completed course basis and its expandable details. */
-export function DiscoverBasis({
+/** Render the chosen discovery basis, its expandable details and the custom editor. */
+export const DiscoverBasis = memo(function DiscoverBasis({
   basis,
   courseIds,
+  phone,
   expanded,
   onExpandedChange,
+  onBasisChange,
+  onAdd,
+  onRemove,
 }: {
-  basis: "completed" | "selected";
+  basis: DiscoveryBasis;
   courseIds: readonly string[];
+  phone: boolean;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
+  onBasisChange: (basis: DiscoveryBasis) => void;
+  onAdd: (groupId: string) => void;
+  onRemove: (groupId: string) => void;
 }) {
   const { courses, loading, error } = useCourseSummaries(courseIds);
   const { language, t } = useWording();
   const { assumed_course_credits } = useWebFeatures();
   const list = useRef<HTMLDivElement>(null);
   // The scrollbar sits inside the right padding, so the rows keep the same gap on both sides.
-  useLayoutEffect(() => {
-    const owner = list.current;
-    if (!owner) return;
-    const update = () => {
-      owner.dataset.scrollable =
-        owner.scrollHeight > owner.clientHeight + 1 ? "true" : "false";
-    };
-    update();
-    const observer =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
-    observer?.observe(owner);
-    const first = owner.firstElementChild;
-    if (first instanceof Element) observer?.observe(first);
-    return () => observer?.disconnect();
-  }, [courses.length, loading, expanded]);
-  const basisLabel = t(
-    basis === "completed" ? "Completed (basis)" : "Selected (basis)",
-  );
+  useScrollableList(list, [courses.length, loading, expanded]);
+  const basisLabel = t(discoveryBasisLabel(basis));
   const totalCredits = courses.reduce(
     (total, course) =>
       total +
@@ -54,16 +53,21 @@ export function DiscoverBasis({
     0,
   );
   const assumedCreditsUsed = coursesUseAssumedCredits(courses);
+  const custom = basis === "custom";
+  const editBasis = (
+    <button
+      type="button"
+      className="discover-chip more"
+      aria-expanded={expanded}
+      onClick={() => onExpandedChange(true)}
+    >
+      {t("Edit basis")}
+    </button>
+  );
 
-  if (!courseIds.length)
-    return (
-      <div className="discover-basis empty">
-        <span className="eyebrow">
-          {t("basis · {basis} · empty", { basis: basisLabel })}
-        </span>
-        <p>{t("Select or complete courses in any tab to get suggestions.")}</p>
-      </div>
-    );
+  const countLabel = courseIds.length
+    ? `${courseIds.length} ${t(courseIds.length === 1 ? "course" : "courses")}`
+    : t("no courses");
 
   return (
     <section
@@ -71,40 +75,48 @@ export function DiscoverBasis({
       aria-label={t("Basis: {basis}", { basis: basisLabel })}
     >
       <div className="discover-basis-summary">
-        <span className="eyebrow">
-          {t(
-            courseIds.length === 1
-              ? "basis · {basis} · {count} course"
-              : "basis · {basis} · {count} courses",
-            { basis: basisLabel, count: courseIds.length },
+        <div className="discover-basis-meta">
+          <span className="eyebrow">{t("Based on")}</span>
+          {phone ? (
+            <span className="eyebrow discover-basis-type">{basisLabel}</span>
+          ) : (
+            <DiscoverBasisSwitch basis={basis} onChange={onBasisChange} />
           )}
-        </span>
-        <div className="discover-chips">
-          {courses.slice(0, 4).map((course) => (
-            <span className="discover-chip" key={course.group_id}>
-              <b>{course.code}</b> {courseName(course, language)}
-            </span>
-          ))}
-          {courseIds.length > 4 && (
-            <button
-              type="button"
-              className="discover-chip more"
-              aria-expanded={expanded}
-              onClick={() => onExpandedChange(!expanded)}
-            >
-              {t("+{count} more", { count: courseIds.length - 4 })}
-            </button>
-          )}
+          <span className="eyebrow">·&nbsp;&nbsp;{countLabel}</span>
         </div>
+        {courseIds.length ? (
+          <>
+            {courses.slice(0, 4).map((course) => (
+              <span className="discover-chip" key={course.group_id}>
+                <b>{course.code}</b> {courseName(course, language)}
+              </span>
+            ))}
+            {custom
+              ? editBasis
+              : courseIds.length > 4 && (
+                  <button
+                    type="button"
+                    className="discover-chip more"
+                    aria-expanded={expanded}
+                    onClick={() => onExpandedChange(!expanded)}
+                  >
+                    {t("+{count} more", { count: courseIds.length - 4 })}
+                  </button>
+                )}
+          </>
+        ) : (
+          custom && editBasis
+        )}
       </div>
-      {error && <ErrorNotice error={error} language={language} />}
-      {!error && loading && (
+      {!custom && error && <ErrorNotice error={error} language={language} />}
+      {!custom && !error && loading && (
         <p className="discover-basis-status">{t("Loading course details…")}</p>
       )}
       <PickerOverlay
         open={expanded}
         onClose={() => onExpandedChange(false)}
         eyebrow={`// ${t("Basis · {basis}", { basis: basisLabel })}`}
+        cardClassName="expanded-list-picker"
       >
         <p className="discover-total">
           {t(
@@ -117,17 +129,29 @@ export function DiscoverBasis({
             <span className="assumed-note"> · {t("Assumed credits used")}</span>
           )}
         </p>
-        <div className="discover-basis-list thin-scrollbar" ref={list}>
-          {courses.map((course) => (
-            <CourseListRow
-              course={course}
-              trailing={courseCredits(course, language)}
-              reveal
-              key={course.group_id}
-            />
-          ))}
-        </div>
+        {custom ? (
+          <CustomBasisEditor
+            open={expanded}
+            courseIds={courseIds}
+            courses={courses}
+            loading={loading}
+            error={error}
+            onAdd={onAdd}
+            onRemove={onRemove}
+          />
+        ) : (
+          <div className="discover-basis-list thin-scrollbar" ref={list}>
+            {courses.map((course) => (
+              <CourseListRow
+                course={course}
+                trailing={creditsText(course, language)}
+                reveal
+                key={course.group_id}
+              />
+            ))}
+          </div>
+        )}
       </PickerOverlay>
     </section>
   );
-}
+});

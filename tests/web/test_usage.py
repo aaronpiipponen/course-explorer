@@ -116,7 +116,19 @@ _CASES = (
         pre_admit=True,
         cookie=_LIMITED_COOKIE,
     ),
+    _UsageCase(
+        "POST",
+        "/api/catalogue/filters",
+        "/api/catalogue/filters",
+        200,
+        body={},
+    ),
+    _UsageCase("POST", "/api/plan-keys", "/api/plan-keys", 200, body={}),
     _UsageCase("GET", "/feedback", "/feedback", 200),
+    _UsageCase("GET", "/scan", "/scan", 200),
+    _UsageCase("GET", "/docs/guide-search", "/docs/{page}", 200),
+    _UsageCase("GET", "/robots.txt", "/robots.txt", 200),
+    _UsageCase("GET", "/sitemap.xml", "/sitemap.xml", 200),
     _UsageCase("GET", "/api/feedback/definition", "/api/feedback/definition", 200),
     _UsageCase("POST", "/api/feedback", "/api/feedback", 403, body={}),
 )
@@ -131,7 +143,13 @@ _CASE_IDS = (
     "missing-asset",
     "handler-failure",
     "limited",
+    "catalogue-filters",
+    "plan-keys",
     "feedback-shell",
+    "scan-shell",
+    "docs-page",
+    "robots",
+    "sitemap",
     "feedback-definition",
     "feedback-site-refused",
 )
@@ -145,7 +163,19 @@ def test_http_requests_record_only_safe_route_usage(
     dist = tmp_path / "dist"
     assets = dist / "assets"
     assets.mkdir(parents=True)
+    (dist / "documents" / "docs").mkdir(parents=True)
     (dist / "index.html").write_text("<main>built shell</main>", encoding="utf-8")
+    (dist / "documents" / "docs" / "home.html").write_text(
+        "<main>built docs</main>", encoding="utf-8"
+    )
+    (dist / "documents" / "docs" / "guide-search.html").write_text(
+        "<main>built guide</main>", encoding="utf-8"
+    )
+    (dist / "documents" / "feedback.html").write_text(
+        "<main>built feedback</main>", encoding="utf-8"
+    )
+    (dist / "documents" / "scan.html").write_text("<main>built scan</main>", encoding="utf-8")
+    (dist / "pages.json").write_text('{"pages": ["home", "guide-search"]}', encoding="utf-8")
     (assets / "app.js").write_text("console.log('built asset')", encoding="utf-8")
     monkeypatch.setenv("WEB_EMBEDDINGS_ENABLED", "1" if case.use_embeddings else "0")
     refresh_serving_settings()

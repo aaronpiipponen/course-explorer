@@ -2,16 +2,17 @@
 saved store.
 
 Every answer and upload is validated against the definition in force before a write. The validated
-submission, its attachment metadata and its explicit publication choice are then stored in one
-transaction, and only a committed transaction reports success. The saved publication state is the
-state that the operator and the sender read and update. The operator listing, attachment read and
-named deletion read the same definition and stored rows, and the transient reports they return are
-not saved anywhere.
+submission, its attachment metadata, its explicit publication choice and the package version and
+served dataset identity it was admitted under are then stored in one transaction, and only a
+committed transaction reports success. The saved publication state is the state that the operator
+and the sender read and update. The operator listing, attachment read and named deletion read the
+same definition and stored rows, and the transient reports they return are not saved anywhere.
 """
 
 from __future__ import annotations
 
 import base64
+import importlib.metadata
 import json
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -53,7 +54,7 @@ AttemptedPublicationState = Literal["published", "partial", "failed", "uncertain
 
 
 class StoredFeedback(BaseModel):
-    """One saved submission with its answers, publication choice and current outcome."""
+    """One saved submission with its answers, publication choice, build stamp and current outcome."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
@@ -64,6 +65,8 @@ class StoredFeedback(BaseModel):
     publication_state: PublicationState
     issue_url: str | None
     publication_failure: str | None
+    package_version: str | None
+    dataset_identity: str | None
     attachments: tuple[StoredAttachment, ...]
 
 
@@ -126,6 +129,8 @@ def _stored_feedback(
         publication_state=submission.publication_state,
         issue_url=submission.issue_url,
         publication_failure=submission.publication_failure,
+        package_version=submission.package_version,
+        dataset_identity=submission.dataset_identity,
         attachments=tuple(_stored_attachment(row) for row in attachment_rows),
     )
 
@@ -209,8 +214,13 @@ class FeedbackService:
         answers: Mapping[str, object],
         attachments: Sequence[AttachmentUpload],
         public_issue: bool,
+        dataset_identity: str,
     ) -> StoredFeedback:
-        """Validate and save one submission, returning it only after its commit."""
+        """Validate and save one submission, returning it only after its commit.
+
+        The stored row also records the package version and the served dataset identity the
+        reporter saw, so the published issue names the build the report describes.
+        """
         if not isinstance(public_issue, bool):
             raise FeedbackValidationError("the publication choice must be true or false")
         normalized_answers = _validate_answers(self._definition, answers)
@@ -226,6 +236,8 @@ class FeedbackService:
                         answers=normalized_answers,
                         public_issue=public_issue,
                         publication_state="pending" if public_issue else "private",
+                        dataset_identity=dataset_identity,
+                        package_version=importlib.metadata.version("course-explorer"),
                     )
                 )
                 session.flush()
@@ -302,6 +314,8 @@ class FeedbackService:
                         )
                         for attachment in attachments
                     ],
+                    package_version=submission.package_version,
+                    dataset_identity=submission.dataset_identity,
                 )
             except PublicationInputError:
                 submission.publication_state = "failed"

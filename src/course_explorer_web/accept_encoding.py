@@ -1,6 +1,6 @@
 """The one Accept-Encoding parser of the served responses.
 
-The catalogue body and the precompressed frontend assets both answer a coding only when the request
+The three catalogue bodies and the precompressed frontend assets answer a coding only when the request
 admits it with a positive weight. A malformed weight violates the header grammar, so that coding is
 treated as not acceptable rather than guessed.
 """

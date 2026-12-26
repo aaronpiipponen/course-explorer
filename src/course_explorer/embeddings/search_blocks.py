@@ -1,9 +1,10 @@
-"""Build the packed exact semantic search relation of one serving artifact build.
+"""Build and read the packed exact semantic search relation of one serving artifact build.
 
 The repository reads every completed configuration-compatible chunk vector once, assigns one dense
-group number per canonical representative triple, and writes 128-vector blocks of hub-centred
-float32 payloads with their float64 squared norms and the one-row build meta. The serving search
-read scans this relation through the database extension. This module is the only builder.
+group number per canonical representative triple with active courses numbered first, and writes
+128-vector blocks of hub-centered float32 payloads with their float64 squared norms and the one-row
+build meta. The serving search read scans this relation through the database extension, and the
+artifact opening reads the leading active group scope from the stored group table.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ BLOCK_SIZE = 128
 
 
 class CourseEmbeddingSearchRepository:
-    """Replace the packed search groups, blocks and meta row of one dataset build."""
+    """Replace the packed search groups, blocks and meta row, and read the active group scope."""
 
     def __init__(self, session: Session) -> None:
         self._session = session
@@ -48,7 +49,8 @@ class CourseEmbeddingSearchRepository:
         dataset with no stored chunk vector, so it returns ``(0, 0)`` after the clearing and writes
         no group, block or meta row. The nonempty read keeps completed, non-null,
         exact-configuration rows. Every row belongs to one dense group number, and every group
-        appears in the blocks. All blocks hold 128 vectors except the last.
+        appears in the blocks. Active courses' groups hold the lowest group numbers, in one
+        leading range. All blocks hold 128 vectors except the last.
         """
         self._session.execute(delete(CourseEmbeddingSearchBlock))
         self._session.execute(delete(CourseEmbeddingSearchGroup))
@@ -64,6 +66,7 @@ class CourseEmbeddingSearchRepository:
                 Course.group_id,
                 CourseVersion.source_version_id,
                 CourseEmbeddingChunk.representative_source_hash,
+                Course.is_active,
                 func.vector_send(centred_embedding).label("payload"),
                 func.inner_product(centred_embedding, centred_embedding).label("squared_norm"),
             )
@@ -75,6 +78,7 @@ class CourseEmbeddingSearchRepository:
                 CourseEmbeddingChunk.embedding_configuration_hash == embedding_configuration_hash,
             )
             .order_by(
+                Course.is_active.desc(),
                 Course.group_id,
                 CourseVersion.source_version_id,
                 CourseEmbeddingChunk.representative_source_hash,
@@ -83,13 +87,28 @@ class CourseEmbeddingSearchRepository:
         ).all()
         identities = sorted(
             {
-                (group_id, source_version_id, representative_source_hash)
-                for group_id, source_version_id, representative_source_hash, _payload, _norm in rows
+                (not is_active, group_id, source_version_id, representative_source_hash)
+                for (
+                    group_id,
+                    source_version_id,
+                    representative_source_hash,
+                    is_active,
+                    _payload,
+                    _norm,
+                ) in rows
             }
         )
         if not identities:
             raise ValueError("no completed compatible chunk vector exists for the search relation")
-        group_numbers = {identity: number for number, identity in enumerate(identities)}
+        group_numbers = {
+            (group_id, source_version_id, representative_source_hash): number
+            for number, (
+                _inactive_rank,
+                group_id,
+                source_version_id,
+                representative_source_hash,
+            ) in enumerate(identities)
+        }
         blocks: list[dict[str, object]] = []
         for start in range(0, len(rows), BLOCK_SIZE):
             batch = rows[start : start + BLOCK_SIZE]
@@ -100,6 +119,7 @@ class CourseEmbeddingSearchRepository:
                 group_id,
                 source_version_id,
                 representative_source_hash,
+                _is_active,
                 payload,
                 squared_norm,
             ) in batch:
@@ -124,11 +144,16 @@ class CourseEmbeddingSearchRepository:
             [
                 {
                     "group_no": number,
-                    "group_id": identity[0],
-                    "source_version_id": identity[1],
-                    "representative_source_hash": identity[2],
+                    "group_id": group_id,
+                    "source_version_id": source_version_id,
+                    "representative_source_hash": representative_source_hash,
                 }
-                for identity, number in group_numbers.items()
+                for number, (
+                    _inactive_rank,
+                    group_id,
+                    source_version_id,
+                    representative_source_hash,
+                ) in enumerate(identities)
             ],
         )
         self._session.execute(insert(CourseEmbeddingSearchBlock), blocks)
@@ -137,3 +162,17 @@ class CourseEmbeddingSearchRepository:
             [{"one_row": True, "group_count": len(identities)}],
         )
         return len(identities), len(blocks)
+
+    def active_group_scope(self) -> int:
+        """Return one plus the largest group number of an active course, or zero without one.
+
+        The build numbers active courses' groups before inactive ones, so every active group lies
+        below the returned scope. The read computes the maximum in one aggregate over the group
+        table joined to ``courses`` on ``group_id``.
+        """
+        largest = self._session.execute(
+            select(func.max(CourseEmbeddingSearchGroup.group_no))
+            .join(Course, Course.group_id == CourseEmbeddingSearchGroup.group_id)
+            .where(Course.is_active)
+        ).scalar_one()
+        return 0 if largest is None else int(largest) + 1

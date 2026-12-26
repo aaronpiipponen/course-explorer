@@ -1,12 +1,18 @@
 # Minimum-credit routes
 
-This report records what the bounded minimum-credit route calculation returns, how its size limit and greedy restart behave, and whether ordinary route output changed.
+This log records what the bounded minimum-credit route calculation returns, how its size limit and greedy restart behave, and whether ordinary route output changed.
 
-**Evidence status:** Corrected. **Run dates:** 9 to 10 October 2026.
+**Development log.** Runs of 9 to 10 October 2026. The unresolved-rate shares describe the build that was sampled and are not compared with the corrected calculation.
 
-The standing result is a bounded exact search with one greedy restart at 700,000 compact nodes. The three approximate routes charge 204.00, 211.00 and 194.00 new credits, one all-courses case returns a marked `search_too_large` failure, the four ordinary route reports preserved their course, module and credit fields, two of them byte-identical to baselines captured before the change, and no unresolved-rate effect is established.
+**Outcome:** adopted. The bounded exact search with one greedy restart at 700,000 compact nodes produced three approximate routes at 204.00, 211.00 and 194.00 new credits and one marked `search_too_large` failure. The four ordinary route reports preserved their course, module and credit fields, and no unresolved-rate effect is established.
 
-The [Experiments section](/docs/experiments/README.md) states the catalogue and the evidence labels. The [glossary](/docs/reference/glossary.md) defines new credits, route outcome and allocation limit. The [Minimum route](/docs/backend/prerequisites/minimum-route.md) page states every outcome, what a route charges and the preference order. The [Minimum route solver](/docs/backend/prerequisites/minimum-route-solver.md) page describes the calculation as it is built. The route solver the product runs is TypeScript, in `web/src/solver/route.ts`, and the measurements below ran on the Python implementation that served routes at the time.
+The standing result is a bounded exact search with one greedy restart at 700,000 compact nodes.
+
+- The three approximate routes charge 204.00, 211.00 and 194.00 new credits, and one all-courses case returns a marked `search_too_large` failure.
+- The four ordinary route reports preserved their course, module and credit fields, and two of them are byte-identical to baselines captured before the change.
+- No unresolved-rate effect is established.
+
+The [Experiments section](/docs/experiments/README.md) states the catalogue and the log headers. The [glossary](/docs/reference/glossary.md) defines new credits, route outcome and allocation limit. The [Minimum route](/docs/backend/prerequisites/minimum-route.md) page states every outcome, what a route charges and the preference order. The [Minimum route solver](/docs/backend/prerequisites/minimum-route-solver.md) page describes the calculation as it is built. The route solver the product runs is TypeScript, in `web/src/solver/route.ts`, and the measurements below ran on the Python implementation that served routes at the time.
 
 ## The question
 
@@ -29,7 +35,14 @@ A route costs the credits of every course it needs that the basis does not cover
 
 An exact candidate keeps two course sets apart. The witnesses are the courses that an enclosing credit or course-count requirement measures. The new-course closure is the complete set of not-basis courses the branch requires, and it is the only course cost set. A course can be a witness without being in the closure, and a shared course enters the closure once.
 
-The logical and numeric rules are solved over those sets together, not branch by branch. An AND group needs every member, an OR group needs one, a cardinality node selects between its bounds, and a credit or course-count node measures its witnesses inside an inclusive bound. Expanded-course prerequisites and directional substitutions take part in the same global search. An unknown credit or count becomes a located unresolved problem instead of removing the known alternatives. A course cycle never becomes a takeable exact leaf, because a cycle is reported as a blocker rather than as a free course.
+The logical and numeric rules are solved over those sets together, not branch by branch.
+
+- An AND group needs every member.
+- An OR group needs one.
+- A cardinality node selects between its bounds.
+- A credit or course-count node measures its witnesses inside an inclusive bound.
+
+Expanded-course prerequisites and directional substitutions take part in the same global search. An unknown credit or count becomes a located unresolved problem instead of removing the known alternatives. A course cycle never becomes a takeable exact leaf, because a cycle is reported as a blocker rather than as a free course.
 
 Two rules about unresolved structure follow from that. A known zero-cost candidate is exact even when an unresolved alternative went unused, because the known route already costs nothing. A positive known cost is unresolved when unknown structure could be cheaper. Incomplete inference coverage does not itself prevent an exact result for the published expression.
 
@@ -41,7 +54,11 @@ The calculation is one pure optimizer over the compiled requirement tree. It tak
 
 The exact attempt is bounded by an allocation size, not by elapsed time. The check counts the compact nodes, the interned family nodes and provenance trace nodes the exact attempt builds, and raises when that count first exceeds `PREREQUISITE_PATH_MAX_COMPACT_NODES`. The calculation then abandons the exact attempt once and runs a single greedy pass with no allocation cap.
 
-The greedy pass builds one valid route from the ranking it can see. Its route satisfies the source rules but is not a global minimum, and an activity shortfall it reports lists actual witnesses rather than a proved maximum. When no valid route is found, the result is `approximation_failed`, with no route, no total, and one root problem whose reason is `search_too_large`. That reason is an application size limit, not a wall-clock event. The app presents an approximate result as **Approximate route**. A failed restart presents the message **The exact search was too large and the approximation gave up.** and the tag **timeout**.
+The greedy pass builds one valid route from the ranking it can see. Its route satisfies the source rules but is not a global minimum. An activity shortfall it reports lists actual witnesses rather than a proved maximum.
+
+When no valid route is found, the result is `approximation_failed`, with no route, no total, and one root problem whose reason is `search_too_large`. That reason is an application size limit, not a wall-clock event.
+
+The app presents an approximate result as **Approximate route**. A failed restart presents the message **The exact search was too large and the approximation gave up.** and the tag **timeout**.
 
 ```text
 exact_attempt(structure, maxCompactNodes):
@@ -108,7 +125,9 @@ The ordinary comparison asked whether the added report fields and the size limit
 
 COMP.CS.110 and COMP.CS.200 kept their course, module and credit fields. Both were exact with one new course and 5.00 credits each, and their root, course nodes, module nodes and selected course and credit result were identical. The reports gained empty fields, and the drawing added availability locations for hidden inactive prerequisites, so connector nodes rose from two to 15 for COMP.CS.110 and from one to nine for COMP.CS.200. The empty fields and the availability locations are additions, and no course or credit changed.
 
-COMP.CS.500 and KIE.SUY.420 were byte-identical to baselines captured before the change. The baselines and the reports ran with all courses, recommended prerequisites on, inferred prerequisites off and an empty basis. COMP.CS.500 returned 14 credits and three courses, and KIE.SUY.420 returned 35.00 credits and seven courses. Under active only, a capped report and an uncapped exact run of the same checkout were byte-identical. COMP.CS.500 returned 20.00 credits and KIE.SUY.420 returned 35.00 credits.
+COMP.CS.500 and KIE.SUY.420 were byte-identical to baselines captured before the change. The baselines and the reports ran with all courses, recommended prerequisites on, inferred prerequisites off and an empty basis. COMP.CS.500 returned 14 credits and three courses, and KIE.SUY.420 returned 35.00 credits and seven courses.
+
+Under active only, a capped report and an uncapped exact run of the same checkout were byte-identical. COMP.CS.500 returned 20.00 credits and KIE.SUY.420 returned 35.00 credits.
 
 Only those two comparisons with baselines captured before the change were byte-identical. COMP.CS.110 and COMP.CS.200 are not byte-identical reports, because the empty fields and the availability locations are additions.
 
@@ -154,9 +173,11 @@ These are the three outcomes of the all-active sample, measured individually rat
 
 ### A whole-command time limit measured compilation
 
-An acceptance assertion required each route command to finish inside 10 seconds, with that time read as routing cost. The calculation itself was cheap on the selected dataset. It returned an unresolved result with no courses and no total for one target, its solver work measured 0.38 to 0.48 seconds, and two other targets solved exactly below 0.01 seconds. The bulk compiler reads that ran before the calculation consumed roughly 10 to 15 seconds. The assertion therefore measured compilation, not routing, and it could pass or fail on compilation alone.
+An acceptance assertion required each route command to finish inside 10 seconds, with that time read as routing cost. The calculation itself was cheap on the selected dataset. For one target it returned an unresolved result with no courses and no total, and its solver work measured 0.38 to 0.48 seconds. Two other targets solved exactly below 0.01 seconds. The bulk compiler reads that ran before the calculation consumed roughly 10 to 15 seconds. The assertion therefore measured compilation, not routing, and it could pass or fail on compilation alone.
 
-A bounded diagnostic divided MATH.MA.880 active only into 5.5 seconds of compilation and 59.0 seconds of exact PATH search, and the search returned an exact route. The 30-second cap was reached inside the exact PATH fold, not during compilation. The two component times exceed 30 seconds, so the diagnostic did not establish that the complete command fits a 30-second command budget, and no whole-command time is inferred from it. A profiled run that forced only the approximate pass spent 7.136 seconds compiling under profiler overhead and was filtering inside the greedy pass at the cap.
+A bounded diagnostic divided MATH.MA.880 active only into 5.5 seconds of compilation and 59.0 seconds of exact PATH search, and the search returned an exact route. The 30-second cap was reached inside the exact PATH fold, not during compilation.
+
+The two component times exceed 30 seconds, so the diagnostic did not establish that the complete command fits a 30-second command budget. No whole-command time is inferred from it. A profiled run that forced only the approximate pass spent 7.136 seconds compiling under profiler overhead and was filtering inside the greedy pass at the cap.
 
 The lesson is that a wall-clock limit on the whole command cannot attribute time to the route calculation. Stage timers can, and the exact search can exceed a short command budget on its own.
 
@@ -164,7 +185,9 @@ The lesson is that a wall-clock limit on the whole command cannot attribute time
 
 The size limit was expected to bring every measured command under a 10-second whole-command cap: bound the exact attempt at 700,000 compact nodes and run one greedy pass. Seven cases ran under that setting, and the four mathematics commands produced no complete report. They were stopped at 10.005 to 10.012 seconds. The three KAT commands completed: two shortfalls at zero credits in 2.326 and 2.386 seconds, and an exact route at 180.00 credits in 5.081 seconds.
 
-The limit bounds the exact attempt only. Compilation, the greedy pass and the rest of the command sit outside it, so a bounded search does not bound the command. A bounded stage diagnostic measured MATH.MA.880 tree compilation at about 5.8 seconds on that build, before the exact attempt ran. The four rows are latency misses, not approximation failures, and the size trigger and the `search_too_large` failure contract were not changed. The standing results above come from a build whose compilation took 1.542 to 2.066 seconds for the four mathematics cases.
+The limit bounds the exact attempt only. Compilation, the greedy pass and the rest of the command sit outside it, so a bounded search does not bound the command. A bounded stage diagnostic measured MATH.MA.880 tree compilation at about 5.8 seconds on that build, before the exact attempt ran.
+
+The four rows are latency misses, not approximation failures. The size trigger and the `search_too_large` failure contract were not changed. The standing results above come from a build whose compilation took 1.542 to 2.066 seconds for the four mathematics cases.
 
 ## Interpretation
 
@@ -184,11 +207,15 @@ The unresolved-rate samples are small and unpaired, and their shares carry no re
 
 ## Baselines
 
-A follow-up compares against the seven cases with recommended prerequisites on, inferred prerequisites off, an empty basis, no exclusion or node mark, `PREREQUISITE_PATH_MAX_COMPACT_NODES` at 700000 and a 10-second whole-command cap. The three approximate totals are 204.00, 211.00 and 194.00 credits, and MATH.MA.880 all courses is the marked `search_too_large` failure. The four ordinary results are COMP.CS.110 and COMP.CS.200 at 5.00 credits each, COMP.CS.500 at 14 credits and three courses, and KIE.SUY.420 at 35.00 credits and seven courses. The two unresolved shares are 28 of 196 (14.29%) and three of 200 (1.5%), each for its own sample.
+A follow-up compares against the seven cases with recommended prerequisites on, inferred prerequisites off, an empty basis, no exclusion or node mark, `PREREQUISITE_PATH_MAX_COMPACT_NODES` at 700000 and a 10-second whole-command cap.
+
+- The three approximate totals are 204.00, 211.00 and 194.00 credits, and MATH.MA.880 all courses is the marked `search_too_large` failure.
+- The four ordinary results are COMP.CS.110 and COMP.CS.200 at 5.00 credits each, COMP.CS.500 at 14 credits and three courses, and KIE.SUY.420 at 35.00 credits and seven courses.
+- The two unresolved shares are 28 of 196 (14.29%) and three of 200 (1.5%), each for its own sample.
 
 ## Setup
 
-The dataset, the eleven-course matrix and the common cohort and basis rules are shared with the other reports in this folder and are described in [Graph and route algorithm experiments](/docs/experiments/graph-and-route-algorithms/README.md). The seven-case flags, basis and cap are stated under [The seven cases](#the-seven-cases). The whole-command times cover process startup, the database read, the request compilation, the calculation and serialization, and the component times wrapped the compilation, the exact attempt and the greedy pass separately.
+The dataset, the eleven-course matrix and the common cohort and basis rules are shared with the other logs in this folder and are described in [Graph and route algorithm experiments](/docs/experiments/graph-and-route-algorithms/README.md). The seven-case flags, basis and cap are stated under [The seven cases](#the-seven-cases). The whole-command times cover process startup, the database read, the request compilation, the calculation and serialization, and the component times wrapped the compilation, the exact attempt and the greedy pass separately.
 
 ## Untested questions
 

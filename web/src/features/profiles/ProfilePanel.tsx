@@ -1,24 +1,23 @@
-/** Profile list, rename and delete prompts, copy form and file transfer. */
+/** Profile list, empty-profile control, rename and delete prompts, copy form and file transfer. */
 import { useState, type FormEvent } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
 import { AnimatePresence, motion } from "framer-motion";
 import type { BrowserState } from "../../state/types";
 import type { BrowserStore } from "../../state/store";
+import { Dialog } from "../../shared/Dialog";
 import { ErrorNotice } from "../../shared/ErrorNotice";
-import { TRASH } from "../../shared/icons";
+import { PLUS, TRASH } from "../../shared/icons";
 import { useReducedMotion } from "../../shared/useReducedMotion";
-import { useScrollbarShift } from "../../shared/useScrollbarShift";
 import { useWording } from "../../shared/useWording";
-import { usePhoneTabsOnClose } from "../../shared/usePhoneTabsOnClose";
 import { ProfileNotice } from "./ProfileNotice";
 import { ProfileTransfer } from "./ProfileTransfer";
 
-/** Render the profile list with its rename, delete, copy and file-transfer controls. */
+/** Render the profile list with its empty-profile, rename, delete, copy and file-transfer controls. */
 export function ProfilePanel({
   profiles,
   currentProfileId,
   onSwitch,
   onDelete,
+  onCreateEmpty,
   onSaveAs,
   onRename,
   error,
@@ -29,6 +28,7 @@ export function ProfilePanel({
   currentProfileId: string;
   onSwitch(id: string): void;
   onDelete(id: string): void;
+  onCreateEmpty(): void;
   onSaveAs(name: string): boolean;
   onRename(id: string, name: string): boolean;
   error: Error | null;
@@ -44,15 +44,11 @@ export function ProfilePanel({
   const [renameName, setRenameName] = useState("");
   const [renameFailed, setRenameFailed] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  usePhoneTabsOnClose(renameOpen);
-  usePhoneTabsOnClose(deleteOpen);
   const [deleting, setDeleting] = useState({
     id: "",
     name: "",
     current: false,
   });
-  const [list, setList] = useState<HTMLDivElement | null>(null);
-  useScrollbarShift(list);
   const collapsed = { opacity: 0, height: 0 };
   const rowTransition = reducedMotion
     ? { duration: 0 }
@@ -61,9 +57,13 @@ export function ProfilePanel({
     event.preventDefault();
     if (onSaveAs(name)) setName("");
   };
+  const saveRename = () => {
+    if (onRename(renaming, renameName)) setRenameOpen(false);
+    else setRenameFailed(true);
+  };
   return (
     <>
-      <div className="profile-list thin-scrollbar" ref={setList}>
+      <div className="profile-list">
         <div className="profile-list-inner">
           <AnimatePresence initial={false}>
             {Object.entries(profiles).map(([id, profile]) => (
@@ -93,7 +93,7 @@ export function ProfilePanel({
                     </span>
                   </button>
                   <button
-                    className="profile-icon"
+                    className="profile-icon icon-btn"
                     type="button"
                     aria-label={t("Rename {name}", { name: profile.name })}
                     onClick={() => {
@@ -107,7 +107,7 @@ export function ProfilePanel({
                   </button>
                   {Object.keys(profiles).length > 1 && (
                     <button
-                      className="profile-icon delete"
+                      className="profile-icon icon-btn danger"
                       type="button"
                       aria-label={t("Delete {name}", { name: profile.name })}
                       onClick={() => {
@@ -123,13 +123,20 @@ export function ProfilePanel({
                     </button>
                   )}
                 </div>
+                <div className="profile-item-gap" aria-hidden="true" />
               </motion.div>
             ))}
           </AnimatePresence>
         </div>
       </div>
+      <button className="profile-create" type="button" onClick={onCreateEmpty}>
+        <span className="profile-create-plus" aria-hidden="true">
+          {PLUS}
+        </span>
+        {t("New profile")}
+      </button>
       <form className="profile-save" onSubmit={submit}>
-        <label htmlFor="profile-name">{t("New profile")}</label>
+        <label htmlFor="profile-name">{t("Save a copy")}</label>
         <div>
           <input
             id="profile-name"
@@ -151,88 +158,57 @@ export function ProfilePanel({
         )}
       </AnimatePresence>
       <ProfileTransfer store={store} />
-      <Dialog.Root open={renameOpen} onOpenChange={setRenameOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="dialog-scrim" />
-          <Dialog.Content
-            className="dialog-panel dialog-panel-compact profile-dialog"
-            aria-describedby={undefined}
-          >
-            <Dialog.Title>{t("Rename profile")}</Dialog.Title>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (onRename(renaming, renameName)) setRenameOpen(false);
-                else setRenameFailed(true);
-              }}
-            >
-              <input
-                className="profile-rename-input"
-                aria-label={t("Profile name")}
-                value={renameName}
-                autoComplete="off"
-                autoFocus
-                onFocus={(event) => event.target.select()}
-                onChange={(event) => setRenameName(event.target.value)}
-              />
-              <AnimatePresence initial={false}>
-                {renameFailed && renameError && (
-                  <ProfileNotice key="profile-rename-error">
-                    <ErrorNotice error={renameError} language={language} />
-                  </ProfileNotice>
-                )}
-              </AnimatePresence>
-              <div className="dialog-foot dialog-foot-wrap">
-                <Dialog.Close asChild>
-                  <button className="dialog-cancel" type="button">
-                    {t("Cancel")}
-                  </button>
-                </Dialog.Close>
-                <button className="dialog-confirm" type="submit">
-                  {t("Save")}
-                </button>
-              </div>
-            </form>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
-      <Dialog.Root open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="dialog-scrim" />
-          <Dialog.Content
-            className="dialog-panel dialog-panel-compact"
-            aria-describedby={undefined}
-          >
-            <Dialog.Title>
-              {t("Delete profile “{name}”?", { name: deleting.name })}
-            </Dialog.Title>
-            {deleting.current && (
-              <p>
-                {t(
-                  "This is your current profile. The first remaining profile will be selected instead.",
-                )}
-              </p>
+      <Dialog
+        open={renameOpen}
+        title={t("Rename profile")}
+        dismissLabel={t("Cancel")}
+        actions={[{ label: t("Save"), value: "save", tone: "primary" }]}
+        onDismiss={() => setRenameOpen(false)}
+        onChoose={saveRename}
+      >
+        <form
+          className="profile-rename-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveRename();
+          }}
+        >
+          <input
+            className="profile-rename-input"
+            aria-label={t("Profile name")}
+            value={renameName}
+            autoComplete="off"
+            autoFocus
+            onFocus={(event) => event.target.select()}
+            onChange={(event) => setRenameName(event.target.value)}
+          />
+          <AnimatePresence initial={false}>
+            {renameFailed && renameError && (
+              <ProfileNotice key="profile-rename-error">
+                <ErrorNotice error={renameError} language={language} />
+              </ProfileNotice>
             )}
-            <div className="dialog-foot">
-              <Dialog.Close asChild>
-                <button className="dialog-cancel" type="button">
-                  {t("Cancel")}
-                </button>
-              </Dialog.Close>
-              <button
-                className="dialog-confirm"
-                type="button"
-                onClick={() => {
-                  onDelete(deleting.id);
-                  setDeleteOpen(false);
-                }}
-              >
-                {t("Delete")}
-              </button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+          </AnimatePresence>
+        </form>
+      </Dialog>
+      <Dialog
+        open={deleteOpen}
+        title={t("Delete profile “{name}”?", { name: deleting.name })}
+        description={
+          deleting.current
+            ? t(
+                "This is your current profile. The first remaining profile will be selected instead.",
+              )
+            : undefined
+        }
+        dismissLabel={t("Cancel")}
+        actions={[{ label: t("Delete"), value: "delete", tone: "primary" }]}
+        onDismiss={() => setDeleteOpen(false)}
+        onChoose={() => {
+          onDelete(deleting.id);
+          setDeleteOpen(false);
+        }}
+      />
     </>
   );
 }

@@ -5,9 +5,8 @@
  * changes nothing. Any other completed course offers keeping it under Unplaced studies or removing
  * it from the selection together with its completion.
  */
-import * as Dialog from "@radix-ui/react-dialog";
+import { Dialog, type DialogAction } from "../../shared/Dialog";
 import { useWording } from "../../shared/useWording";
-import { usePhoneTabsOnClose } from "../../shared/usePhoneTabsOnClose";
 
 /** Render one choice for a completed course deselected from Structure. */
 export function CompletedCourseDeselectDialog({
@@ -29,56 +28,30 @@ export function CompletedCourseDeselectDialog({
   returnFocus(): void;
 }) {
   const { t } = useWording();
-  usePhoneTabsOnClose(open);
+  const actions: DialogAction<"keep" | "remove">[] = [
+    ...(unplaced ? [] : [{ label: t("Move"), value: "keep" as const }]),
+    { label: t("Remove"), value: "remove", tone: "primary" },
+  ];
   return (
-    <Dialog.Root
+    <Dialog
       open={open}
-      onOpenChange={(next) => {
-        if (!next) onCancel();
-      }}
-    >
-      <Dialog.Portal>
-        <Dialog.Overlay className="dialog-scrim" />
-        <Dialog.Content
-          className="dialog-panel dialog-panel-compact"
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            returnFocus();
-          }}
-        >
-          <Dialog.Title>{t("Completed course")}</Dialog.Title>
-          <Dialog.Description>
-            {unplaced
-              ? t(
-                  "This removes {code} from your selection together with its completion.",
-                  { code: courseCode },
-                )
-              : t(
-                  "This moves {code} to Unplaced studies and keeps its completion, or removes it from your selection together with its completion.",
-                  { code: courseCode },
-                )}
-          </Dialog.Description>
-          <div className="dialog-foot dialog-foot-wrap">
-            <Dialog.Close asChild>
-              <button className="dialog-cancel" type="button">
-                {t("Cancel")}
-              </button>
-            </Dialog.Close>
-            {!unplaced && (
-              <button
-                className="dialog-cancel"
-                type="button"
-                onClick={onKeepLoose}
-              >
-                {t("Move")}
-              </button>
-            )}
-            <button className="dialog-confirm" type="button" onClick={onRemove}>
-              {t("Remove")}
-            </button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      title={t("Completed course")}
+      description={
+        unplaced
+          ? t(
+              "This removes {code} from your selection together with its completion.",
+              { code: courseCode },
+            )
+          : t(
+              "This moves {code} to Unplaced studies and keeps its completion, or removes it from your selection together with its completion.",
+              { code: courseCode },
+            )
+      }
+      dismissLabel={t("Cancel")}
+      actions={actions}
+      onDismiss={onCancel}
+      onChoose={(value) => (value === "keep" ? onKeepLoose() : onRemove())}
+      returnFocus={returnFocus}
+    />
   );
 }

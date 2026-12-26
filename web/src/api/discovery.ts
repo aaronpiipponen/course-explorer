@@ -4,6 +4,9 @@ import type {
   DiscoveryRequest,
   NextCoursesReport,
   RecommendationsReport,
+  RecommendationsRequest,
+  RecommendedModulesReport,
+  RecommendedModulesRequest,
 } from "./types";
 
 /** Read next-course coverage for one discovery request. */
@@ -14,10 +17,18 @@ export function readNextCourses(
   return postJson("/api/next-courses", request, signal);
 }
 
-/** Read similarity recommendations for one discovery request. */
+/** Read similarity recommendations for one recommendation request. */
 export function readRecommendations(
-  request: DiscoveryRequest,
+  request: RecommendationsRequest,
   signal?: AbortSignal,
 ): Promise<RecommendationsReport> {
   return postJson("/api/recommendations", request, signal);
+}
+
+/** Read the modules closest to one discovery basis. */
+export function readRecommendedModules(
+  request: RecommendedModulesRequest,
+  signal?: AbortSignal,
+): Promise<RecommendedModulesReport> {
+  return postJson("/api/recommended-modules", request, signal);
 }

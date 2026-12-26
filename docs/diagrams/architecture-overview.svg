@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 704" role="img"
+     aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">Architecture of course-explorer</title>
+  <desc id="d">The public curriculum source feeds the four preparation stages, and the administration console and command above them run those stages. Ingestion, embedding and the copy the worker returns all write the Working dataset. Working copies to Selected, Selected builds the serving artifacts, and the web server opens them for the browser app and its local study plan. The web server embeds a query through the embedding service and stores a feedback submission in the feedback store, whose sender publishes it.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+            markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#a3a4b8"/>
+    </marker>
+  </defs>
+  <rect width="960" height="704" rx="12" fill="#232434"/>
+
+  <!-- The operator surfaces -->
+  <rect x="300" y="32" width="244" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="422" y="58" text-anchor="middle" font-size="16" fill="#ececf2">Administration console</text>
+  <text x="422" y="80" text-anchor="middle" font-size="14" fill="#a3a4b8">fixed commands</text>
+  <rect x="584" y="32" width="260" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="714" y="58" text-anchor="middle" font-size="16" fill="#ececf2">Administration command</text>
+  <text x="714" y="80" text-anchor="middle" font-size="14" fill="#a3a4b8">runs the four stages</text>
+  <line x1="544" y1="64" x2="584" y2="64" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- The public source and the four preparation stages -->
+  <rect x="40" y="32" width="200" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="140" y="58" text-anchor="middle" font-size="16" fill="#ececf2">Curriculum source</text>
+  <text x="140" y="80" text-anchor="middle" font-size="14" fill="#a3a4b8">public course data</text>
+  <rect x="40" y="128" width="200" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="140" y="154" text-anchor="middle" font-size="16" fill="#ececf2">Ingestion</text>
+  <text x="140" y="176" text-anchor="middle" font-size="14" fill="#a3a4b8">reads the source</text>
+  <rect x="40" y="224" width="200" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="140" y="250" text-anchor="middle" font-size="16" fill="#ececf2">Embedding</text>
+  <text x="140" y="272" text-anchor="middle" font-size="14" fill="#a3a4b8">course vectors</text>
+  <rect x="40" y="320" width="200" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="140" y="346" text-anchor="middle" font-size="16" fill="#ececf2">Translation</text>
+  <text x="140" y="368" text-anchor="middle" font-size="14" fill="#a3a4b8">derived text</text>
+  <rect x="40" y="416" width="200" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="140" y="442" text-anchor="middle" font-size="16" fill="#ececf2">Inference</text>
+  <text x="140" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">inferred rules</text>
+  <line x1="140" y1="96" x2="140" y2="128" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M714 96 L714 106 L208 106 L208 128" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- The worker -->
+  <rect x="272" y="320" width="200" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="372" y="346" text-anchor="middle" font-size="16" fill="#ececf2">Worker</text>
+  <text x="372" y="368" text-anchor="middle" font-size="14" fill="#a3a4b8">runs two stages</text>
+  <line x1="240" y1="352" x2="272" y2="352" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M240 448 L256 448 L256 368 L272 368" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- The database and the two datasets it holds -->
+  <rect x="504" y="116" width="432" height="260" rx="12" fill="none" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="720" y="142" text-anchor="middle" font-size="16" fill="#a3a4b8">Database · PostgreSQL 18 with pgvector</text>
+  <rect x="520" y="152" width="400" height="112" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="720" y="202" text-anchor="middle" font-size="16" fill="#ececf2">Working dataset</text>
+  <text x="720" y="224" text-anchor="middle" font-size="14" fill="#a3a4b8">the stages write it</text>
+  <rect x="520" y="296" width="400" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="720" y="322" text-anchor="middle" font-size="16" fill="#ececf2">Selected dataset</text>
+  <text x="720" y="344" text-anchor="middle" font-size="14" fill="#a3a4b8">the served dataset</text>
+  <line x1="720" y1="264" x2="720" y2="296" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="728" y="284" font-size="14" fill="#a3a4b8">copy</text>
+
+  <!-- The three writers point at the Working dataset -->
+  <path d="M240 160 L456 160 L456 184 L520 184" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="264" y="150" font-size="14" fill="#a3a4b8">writes</text>
+  <path d="M240 256 L472 256 L472 216 L520 216" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="264" y="246" font-size="14" fill="#a3a4b8">writes</text>
+  <path d="M472 352 L488 352 L488 248 L520 248" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="480" y="300" text-anchor="end" font-size="14" fill="#a3a4b8">returns a copy</text>
+
+  <!-- The serving artifacts, the web server and the services it reaches -->
+  <rect x="520" y="408" width="400" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="720" y="434" text-anchor="middle" font-size="16" fill="#ececf2">Serving artifacts</text>
+  <text x="720" y="456" text-anchor="middle" font-size="14" fill="#a3a4b8">hubs, vectors and catalogue</text>
+  <line x1="720" y1="360" x2="720" y2="408" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="728" y="400" font-size="14" fill="#a3a4b8">builds from Selected</text>
+
+  <rect x="520" y="504" width="400" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="720" y="530" text-anchor="middle" font-size="16" fill="#ececf2">Web server</text>
+  <text x="720" y="552" text-anchor="middle" font-size="14" fill="#a3a4b8">front router and worker processes</text>
+  <line x1="720" y1="472" x2="720" y2="504" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="728" y="492" font-size="14" fill="#a3a4b8">opens</text>
+
+  <rect x="520" y="600" width="200" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="620" y="626" text-anchor="middle" font-size="16" fill="#ececf2">Embedding service</text>
+  <text x="620" y="648" text-anchor="middle" font-size="14" fill="#a3a4b8">query embeddings</text>
+  <line x1="620" y1="568" x2="620" y2="600" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="628" y="588" font-size="14" fill="#a3a4b8">embeds a query</text>
+
+  <rect x="736" y="600" width="184" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="828" y="626" text-anchor="middle" font-size="16" fill="#ececf2">Feedback store</text>
+  <text x="828" y="648" text-anchor="middle" font-size="14" fill="#a3a4b8">and the sender</text>
+  <line x1="828" y1="568" x2="828" y2="600" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="900" y="588" text-anchor="end" font-size="14" fill="#a3a4b8">stores feedback</text>
+
+  <!-- The browser app and the plan it keeps -->
+  <rect x="40" y="520" width="400" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="240" y="546" text-anchor="middle" font-size="16" fill="#ececf2">Browser app</text>
+  <text x="240" y="568" text-anchor="middle" font-size="14" fill="#a3a4b8">reads the served data</text>
+  <path d="M520 536 L480 536 L480 552 L440 552" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="516" y="526" text-anchor="end" font-size="14" fill="#a3a4b8">serves</text>
+
+  <rect x="40" y="616" width="400" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="240" y="642" text-anchor="middle" font-size="16" fill="#ececf2">Local study plan</text>
+  <text x="240" y="664" text-anchor="middle" font-size="14" fill="#a3a4b8">in the browser</text>
+  <line x1="240" y1="584" x2="240" y2="616" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="248" y="605" font-size="14" fill="#a3a4b8">holds</text>
+</svg>

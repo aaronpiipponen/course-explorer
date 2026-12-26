@@ -16,7 +16,9 @@ export function useCourseLookup(
   error: Error | null;
 } {
   const { value: language } = useProfileSelector((state) => state.language);
-  const { catalogue, loading, error } = useCatalogueRead(open, query);
+  const { catalogue, loading, error } = useCatalogueRead(
+    open && query.trim() !== "",
+  );
   const report = useMemo<LocalCourseLookupReport | null>(
     () =>
       catalogue === null

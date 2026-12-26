@@ -1,17 +1,17 @@
 """Supervise one front router and its configured worker processes on loopback sockets.
 
-The supervisor resolves the one settings bundle, opens the serving artifact set and both catalogue
-response forms, opens the search embedding client when the site serves the embedding features, and
-builds the lookup projection and shared cache regions before it creates listeners or threads. It
-then forks every worker from that inherited state and owns every listening socket for its whole
-life: the configured listener and one ephemeral loopback listener per worker. A worker exit starts
-a forked replacement on the same descriptor, so the port never changes and the other workers keep
-serving, and no request is replayed. The router keeps its subprocess lifetime and starts only
-after every initial worker reports completed startup through its own one-byte pipe. A role that
-exits the configured number of times inside the configured window stops every child and returns
-nonzero for the container restart policy, while SIGTERM and SIGINT stop every child and return
-zero. The configured listener queues connections from the moment it binds, so a client that
-connects during startup waits in the kernel backlog.
+The supervisor resolves the one settings bundle, opens the serving artifact set and all six
+catalogue response forms, opens the search embedding client when the site serves the embedding
+features, and builds the lookup projection, the module reads and the shared cache regions before it
+creates listeners or threads. It then forks every worker from that inherited state and owns every
+listening socket for its whole life: the configured listener and one ephemeral loopback listener
+per worker. A worker exit starts a forked replacement on the same descriptor, so the port never
+changes and the other workers keep serving, and no request is replayed. The router keeps its
+subprocess lifetime and starts only after every initial worker reports completed startup through
+its own one-byte pipe. A role that exits the configured number of times inside the configured
+window stops every child and returns nonzero for the container restart policy, while SIGTERM and
+SIGINT stop every child and return zero. The configured listener queues connections from the
+moment it binds, so a client that connects during startup waits in the kernel backlog.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from types import FrameType
 
 from course_explorer.config import (
     embedding_configuration_for_site,
-    load_instance_settings,
+    load_feedback_intake_settings,
     load_normalization_settings,
     load_search_settings,
     load_web_settings,
@@ -47,7 +47,9 @@ from course_explorer_web.router import TERMINATE_SECONDS
 from course_explorer_web.serving_cache import (
     PreloadedSharedCaches,
     ServingSettings,
+    preload_module_reads,
     preload_serving_artifacts,
+    preloaded_serving_settings,
     set_preloaded_lookup_projection,
     set_preloaded_serving_settings,
     set_preloaded_shared_caches,
@@ -211,9 +213,13 @@ def _stop(roles: list[_Role]) -> None:
 
 def _preload_lookup_projection(serving) -> None:
     """Build the lookup projection before any child starts and dispose the dataset engine."""
+    bundle = preloaded_serving_settings()
+    university = bundle.web.university
     with database_context(serving.settings) as factory:
         projection = build_lookup_projection(
-            CurriculumRepository(factory, university=load_instance_settings().university)
+            CurriculumRepository(factory, university=university),
+            academic_year_start=bundle.academic_year_start,
+            display_fallback=university.display_fallback,
         )
     set_preloaded_lookup_projection(projection)
 
@@ -266,11 +272,13 @@ def main() -> int:
             embedding=embedding,
             academic_year_start=load_normalization_settings().current_academic_year_start,
             dataset=serving,
+            feedback=load_feedback_intake_settings(),
             search_embedding_client=search_embedding_client,
         )
     )
     preload_serving_artifacts()
     _preload_lookup_projection(serving)
+    preload_module_reads()
     shared_caches = _preload_shared_caches(settings, embedding is not None)
     public = _listener(settings.web_host, settings.web_port)
     workers = [_listener(settings.web_host, 0) for _ in range(settings.web_workers)]

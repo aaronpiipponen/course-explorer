@@ -1,9 +1,21 @@
 /** Shared immutable SVG marks for interface controls. */
 
+/** The add mark: one horizontal and one vertical stroke. */
+export const PLUS = (
+  <svg viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M8 3v10M3 8h10" />
+  </svg>
+);
 /** The delete mark: a bin outline with two vertical strokes. */
 export const TRASH = (
   <svg viewBox="0 0 16 16" aria-hidden="true">
     <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9h6.6L12 4M6.8 6.5v4M9.2 6.5v4" />
+  </svg>
+);
+/** The disclosure mark: a chevron pointing down. */
+export const CHEVRON_ICON = (
+  <svg viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M4 6l4 4 4-4" />
   </svg>
 );
 /** The swap mark: two opposed horizontal arrows. */

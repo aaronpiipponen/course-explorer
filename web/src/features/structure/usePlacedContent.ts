@@ -2,13 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import { DATASET_CHANGED_MESSAGE } from "../../app/cachedRead";
 import { useReadCache } from "../../app/useReadCache";
-import type {
-  CourseSummary,
-  StructureRule,
-  StudyStructureReport,
-} from "../../api/types";
+import type { CourseSummary, StudyStructureReport } from "../../api/types";
 import { readCachedCourseSummaries } from "../../shared/course/reads";
-import type { PlacedContent } from "./model";
+import { reportCourses, type PlacedContent } from "./model";
 import { moduleVersionKey } from "./moduleVersions";
 import { readCachedStudyStructures } from "./structureReads";
 
@@ -58,12 +54,7 @@ function collectReportCourses(
   report: StudyStructureReport,
   into: Map<string, CourseSummary>,
 ): void {
-  const walk = (rule: StructureRule) => {
-    if (rule.course) into.set(rule.course.group_id, rule.course);
-    if (rule.module) walk(rule.module.rule);
-    for (const child of rule.children) walk(child);
-  };
-  walk(report.root.rule);
+  for (const [id, course] of reportCourses(report)) into.set(id, course);
 }
 
 /**

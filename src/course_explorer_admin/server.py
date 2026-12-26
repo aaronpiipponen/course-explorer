@@ -49,7 +49,7 @@ from course_explorer.serving_artifacts import (
     serving_key,
 )
 from course_explorer_admin import mechanics
-from course_explorer_admin.compose import docker_prefix
+from course_explorer_admin.compose import docker_prefix, host_checkout_root
 from course_explorer_admin.datasets import admin_state_path, admin_state_root
 
 # The two embedding hub files of a serving artifact build, in report order.
@@ -119,8 +119,9 @@ class HostStatus(_ServerModel):
 
     ``cpu_usage_percent`` is the aggregate CPU time that was not idle or waiting for I/O over one
     short sample, on a scale from 0 to 100. A directory total is ``None`` when that directory is
-    absent or is not a real directory of this checkout, and it is never a database size estimate.
-    ``disk_total_bytes`` and ``disk_free_bytes`` describe the filesystem that holds the checkout.
+    absent or is not a real directory of the host checkout, and it is never a database size
+    estimate. ``disk_total_bytes`` and ``disk_free_bytes`` describe the filesystem that holds the
+    host checkout.
     """
 
     uptime_seconds: float
@@ -508,9 +509,9 @@ def _directory_bytes(root: Path, relative: str, *, runner: mechanics.ProcessRunn
     """Return one fixed directory's total bytes, or ``None`` when it is absent.
 
     Every component from the supplied checkout root through the requested directory is inspected
-    without resolving it, so a symlinked or non-directory component is not a total of this checkout
-    and reports nothing. The read is a directory total rather than a database size or a content
-    read.
+    without resolving it, so a symlinked or non-directory component is not a total of the host
+    checkout and reports nothing. The read is a directory total rather than a database size or a
+    content read.
     """
     path = root
     if path.is_symlink() or not path.is_dir():
@@ -527,7 +528,8 @@ def _directory_bytes(root: Path, relative: str, *, runner: mechanics.ProcessRunn
 
 
 def _read_host(root: Path, *, runner: mechanics.ProcessRunner) -> HostStatus:
-    """Compose the host member from the kernel's own reports and the three directory totals."""
+    """Compose the host member from the kernel's own reports and the three directory totals of the
+    host checkout at ``root``."""
     total_kibibytes, available_kibibytes = _read_memory_kibibytes()
     cpu_usage_percent = _read_cpu_usage_percent()
     usage = shutil.disk_usage(root)
@@ -605,7 +607,7 @@ def read_server_status(*, runner: mechanics.ProcessRunner) -> ServerStatusReport
     embedding = embedding_configuration_for_site(web)
     return ServerStatusReport(
         website=website,
-        host=_read_host(root, runner=runner),
+        host=_read_host(host_checkout_root(), runner=runner),
         database=_read_database(
             _container_status(services, _DATABASE_SERVICE),
             services.get(_DATABASE_SERVICE),

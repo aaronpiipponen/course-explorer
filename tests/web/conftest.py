@@ -7,19 +7,23 @@ from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 
+import numpy
 import pytest
 
 import course_explorer_web.serving_cache as serving_cache
 from course_explorer.config import (
     embedding_configuration_for_site,
+    load_feedback_intake_settings,
     load_normalization_settings,
     load_search_settings,
     load_web_settings,
 )
 from course_explorer.constants import COURSE_EMBEDDING_DIMENSION
 from course_explorer.embeddings.centroids import CourseCentroid
+from course_explorer.embeddings.module_vectors import ModuleVectors
 from course_explorer.embeddings.query_cache import SharedQueryEmbeddingCache
 from course_explorer.embeddings.shared_store import SharedServingStore
+from course_explorer.module_reads import ModuleReads
 from course_explorer.next_courses.report_cache import NextCourseReportCache
 from course_explorer.search.projection import LookupProjection
 from course_explorer.serving_artifacts import (
@@ -62,6 +66,7 @@ def refresh_serving_settings(*, preload: bool = True) -> ServingSettings:
         embedding=embedding_configuration_for_site(web),
         academic_year_start=load_normalization_settings().current_academic_year_start,
         dataset=resolve_serving_dataset(),
+        feedback=load_feedback_intake_settings(),
     )
     set_preloaded_serving_settings(bundle)
     if preload:
@@ -92,6 +97,14 @@ def _preloaded_lookup_projection(
         query_embeddings=SharedQueryEmbeddingCache.create(1024 * 1024),
     )
     monkeypatch.setattr(serving_cache, "_preloaded_shared_caches", caches)
+    monkeypatch.setattr(
+        serving_cache,
+        "_preloaded_module_reads",
+        ModuleReads(
+            inactive_only_versions=frozenset(),
+            build_year_rows=numpy.empty(0, dtype=numpy.int32),
+        ),
+    )
     yield
     caches.close()
 
@@ -102,7 +115,19 @@ def _serving_artifact_set(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Se
     key = serving_artifact_key("web_test", 2026)
     root = tmp_path / "artifacts"
     root.mkdir()
-    (root / "catalogue.json").write_bytes(b'{"courses":[],"modules":[]}')
+    (root / "catalogue.json").write_bytes(
+        b'{"courses":[],"modules":[],"filter_options":{"academic_year_start":2026,'
+        b'"course_academic_years":[],"module_academic_years":[],"course_credits_min":null,'
+        b'"course_credits_max":null,"module_credits_min":null,"module_credits_max":null,'
+        b'"credit_filter_step":"0.5","module_types":[]}}'
+    )
+    (root / "catalogue-filters.json").write_bytes(
+        b'{"filter_options":{"academic_year_start":2026,'
+        b'"course_academic_years":[],"module_academic_years":[],"course_credits_min":null,'
+        b'"course_credits_max":null,"module_credits_min":null,"module_credits_max":null,'
+        b'"credit_filter_step":"0.5","module_types":[]}}'
+    )
+    (root / "plan-keys.bin").write_bytes(bytes(range(5)))
     write_hub_pair(
         root,
         (0.0,) * COURSE_EMBEDDING_DIMENSION,
@@ -121,16 +146,16 @@ def _serving_artifact_set(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Se
                 centroid=(0.0,) * COURSE_EMBEDDING_DIMENSION,
             ),
         ),
+        module_vectors=ModuleVectors.empty(),
         chunks=(),
     )
-    fragments = StudyFragmentStore.build(
+    StudyFragmentStore.build(
         object(),
         (),
         dataset_key=key.key,
         academic_year_start=key.academic_year_start,
         path=root / "study-fragments.bin",
     )
-    del fragments
     artifacts = ServingArtifacts(
         root=root,
         study_fragments=StudyFragmentStore.open(
@@ -141,7 +166,7 @@ def _serving_artifact_set(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Se
         embeddings=ServingEmbeddings(
             hubs=((0.0,) * COURSE_EMBEDDING_DIMENSION, (0.0,) * COURSE_EMBEDDING_DIMENSION),
             shared_store=shared_store,
-            search=ServingSearchMeta(group_count=1),
+            search=ServingSearchMeta(group_count=1, active_group_scope=1),
         ),
     )
     return artifacts

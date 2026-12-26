@@ -2,7 +2,9 @@
 
 Five semantic reads ran over one fixed catalogue snapshot and four stored query vectors, and a served request measured the endpoint that serves the read.
 
-**Evidence status:** Comparative. **Run dates:** 21 and 28 October 2026.
+**Development log.** Runs of 21 and 28 October 2026. The served run used one query text, one serving generation and no concurrent load.
+
+**Outcome:** No compared vector read was adopted. The served summary-read change was kept, and the served median fell from 1,783.9 to 898.6 ms.
 
 ## The question
 
@@ -12,11 +14,11 @@ Five reads ran on the same fixed vectors and the same catalogue snapshot:
 
 - the product's semantic read, used as the exact reference
 - a representative-filter pushdown that applies the representative grouping and identity filter inside SQL
-- a centred SQL read over a fixture column that stores the hub-subtracted vector
+- a centered SQL read over a fixture column that stores the hub-subtracted vector
 - a bounded exact NumPy read over every compatible chunk
-- an approximate HNSW index over the centred vectors, at two candidate bounds and two `ef_search` values
+- an approximate HNSW index over the centered vectors, at two candidate bounds and two `ef_search` values
 
-The comparison measured result sets, order, score differences and recall, with read time and the memory and storage each fixture used. HNSW is a graph index for approximate nearest-neighbour search. The fixed-vector reads did not measure the query embedding request, which the served request includes. The embedding runtime is measured in [Machine translation as retrieval-preserving transformation](/docs/experiments/search-and-translation/translation-and-retrieval.md).
+The comparison measured result sets, order, score differences and recall, with read time and the memory and storage each fixture used. HNSW is a graph index for approximate nearest-neighbor search. The fixed-vector reads did not measure the query embedding request, which the served request includes. The embedding runtime is measured in [Machine translation as retrieval-preserving transformation](/docs/experiments/search-and-translation/translation-and-retrieval.md).
 
 ## Catalogue and fixed queries
 
@@ -26,7 +28,7 @@ Four stored descriptive chunk vectors were frozen before the comparison. Each ca
 
 The exact read returned 240, 168, 479 and 592 courses for the four vectors at the 0.3 threshold, after the representative filter. The comparison included active and inactive courses. The product order places active courses first, then descending score, then canonical identity.
 
-## Scoring and centring
+## Scoring and centering
 
 The [embedding hub](/docs/reference/glossary.md#capture-and-data-preparation) is the mean of the catalogue's unit chunk vectors. Semantic search subtracts the hub from the query vector and from each stored vector, then measures cosine similarity. The score for one course is the maximum over its representative chunks.
 
@@ -36,49 +38,55 @@ score(q, course) = max over chunk vectors v of course of cos(v - hub, q - hub)
 cos(a, b) = (a . b) / (||a|| ||b||)
 ```
 
-The product's semantic read is the packed exact scan described in [Packed exact semantic search](/docs/experiments/search-and-translation/packed-exact-semantic-search.md). It returns one score for each stored group, where a group is a canonical course identity with its representative version, and the score is the greatest centred cosine among the group's chunks. Every group at or above the threshold is kept. `SEMANTIC_SEARCH_MIN_SCORE` sets the threshold, and the example sets 0.30. A score runs from -1 to 1, and an unrelated course scores close to zero after centring.
+The product's semantic read is the packed exact scan described in [Packed exact semantic search](/docs/experiments/search-and-translation/packed-exact-semantic-search.md). It returns one score for each stored group. A group is a canonical course identity with its representative version, and the score is the greatest centered cosine among the group's chunks.
+
+Every group at or above the threshold is kept. `SEMANTIC_SEARCH_MIN_SCORE` sets the threshold, and the example sets 0.30. A score runs from -1 to 1. An unrelated course scores close to zero after centering.
 
 | Read | What it did | Vector index |
 |---|---|---|
 | Exact reference | The product search service with a test provider, the representative filter and the product order | None |
 | Representative pushdown | The representative grouping and identity join inside SQL | None |
-| Centred SQL | A fixture column holding `embedding - hub` | None |
+| Centered SQL | A fixture column holding `embedding - hub` | None |
 | Bounded exact NumPy | Scored every compatible chunk in batches of 512 and kept each chunk identity's maximum | None |
-| Approximate HNSW | An index on the centred column, at two candidate bounds and two `ef_search` values | One HNSW index |
+| Approximate HNSW | An index on the centered column, at two candidate bounds and two `ef_search` values | One HNSW index |
 
-The reference in this comparison was the product's semantic read through its search service, with a test provider that returned the fixed query vector, so no embedding request ran. The centred SQL leg read a fixture column that already held `embedding - hub`. The approximate leg built an HNSW index on that centred column with `vector_cosine_ops`, `m` 16 and `ef_construction` 64. The exact, pushdown and centred SQL reads ran without a vector index, and the HNSW leg built the only one.
+The reference in this comparison was the product's semantic read through its search service, with a test provider that returned the fixed query vector, so no embedding request ran. The centered SQL leg read a fixture column that already held `embedding - hub`.
+
+The approximate leg built an HNSW index on that centered column with `vector_cosine_ops`, `m` 16 and `ef_construction` 64. The exact, pushdown and centered SQL reads ran without a vector index, and the HNSW leg built the only one.
 
 ## Exact reads compared
 
 The three exact alternatives were compared with the reference on set, order and score. The maximum score delta is the largest difference between a returned score and the exact score. Recall is the share of the reference's course results that a read returned.
 
-| Query | Source field | Exact results | Pushdown set and order | Pushdown max score delta | Centred SQL set and order | NumPy set and order | NumPy max score delta | NumPy recall |
+| Query | Source field | Exact results | Pushdown set and order | Pushdown max score delta | Centered SQL set and order | NumPy set and order | NumPy max score delta | NumPy recall |
 |---|---|---:|---|---:|---|---|---:|---:|
 | vector-1 | outcomes | 240 | same | 0.0 | same | same | 1.42e-7 | 1.0 |
 | vector-2 | content | 168 | same | 0.0 | same | same | 1.87e-7 | 1.0 |
 | vector-3 | content | 479 | same | 0.0 | same | same | 1.37e-7 | 1.0 |
 | vector-4 | content | 592 | same | 0.0 | same | same | 2.98e-7 | 1.0 |
 
-The pushdown preserved the exact set, order and scores on all four vectors, with a maximum score delta of 0.0. The centred SQL read matched the exact set and order on all four. The bounded NumPy read matched set and order on all four, with score differences below 3.1e-7. No threshold crossing and no set difference occurred in any of the three.
+The pushdown preserved the exact set, order and scores on all four vectors, with a maximum score delta of 0.0. The centered SQL read matched the exact set and order on all four. The bounded NumPy read matched set and order on all four, with score differences below 3.1e-7. No threshold crossing and no set difference occurred in any of the three.
 
-| Query | Exact reference read (s) | Representative pushdown (s) | Centred SQL read (s) |
+| Query | Exact reference read (s) | Representative pushdown (s) | Centered SQL read (s) |
 |---|---:|---:|---:|
 | vector-1 | 0.5699 | 0.8105 | 0.4898 |
 | vector-2 | 0.5756 | 0.6939 | 0.4928 |
 | vector-3 | 0.6202 | 0.6953 | 0.4927 |
 | vector-4 | 0.5863 | 0.7159 | 0.5023 |
 
-The pushdown was slower than the reference on every query, from 0.6939 s to 0.8105 s against 0.5699 s to 0.6202 s, so it is equivalent on these cases and not a measured speed benefit. The centred SQL medians were 0.4898 s, 0.4928 s, 0.4927 s and 0.5023 s, about 0.08 s to 0.13 s faster per query than the reference. Across the three reads the medians span 0.4898 s to 0.8105 s. The recorded medians come from three passes after one warmup.
+The pushdown was slower than the reference on every query, from 0.6939 s to 0.8105 s against 0.5699 s to 0.6202 s, so it is equivalent on these cases and not a measured speed benefit. The centered SQL medians were 0.4898 s, 0.4928 s, 0.4927 s and 0.5023 s, about 0.08 s to 0.13 s faster per query than the reference.
+
+Across the three reads the medians span 0.4898 s to 0.8105 s. The recorded medians come from three passes after one warmup.
 
 The chart shows the single-query wall time for the three reads.
 
-![Single-query wall time for the exact reference, the representative pushdown and the centred SQL read on four fixed vectors, showing the pushdown slower and the centred read faster on every query.](/docs/charts/semantic-retrieval-read-latency.svg)
+![Single-query wall time for the exact reference, the representative pushdown and the centered SQL read on four fixed vectors, showing the pushdown slower and the centered read faster on every query.](/docs/charts/semantic-retrieval-read-latency.svg)
 
-The NumPy pass median was 17.78 s of fixture read and 3.93 s of arithmetic over 58,962 chunks in 116 batches. One pass scored all four queries, so the figures are not a single-query latency. At this corpus size the shared read is far slower than the centred SQL read.
+The NumPy pass median was 17.78 s of fixture read and 3.93 s of arithmetic over 58,962 chunks in 116 batches. One pass scored all four queries, so the figures are not a single-query latency. At this corpus size the shared read is far slower than the centered SQL read.
 
 ## The approximate index
 
-One index was built on the centred vector column with `vector_cosine_ops`, `m` 16 and `ef_construction` 64. The build took 95.8 s, and the index occupied 369.65 MB. The query plan used the index on all 16 checks.
+One index was built on the centered vector column with `vector_cosine_ops`, `m` 16 and `ef_construction` 64. The build took 95.8 s, and the index occupied 369.65 MB. The query plan used the index on all 16 checks.
 
 The candidate bound is the SQL `LIMIT` on chunk rows. `ef_search` is the size of the dynamic candidate list the HNSW search explores. Neither value is a course result cutoff. Candidate course counts are before the 0.3 score threshold. Set equality and recall compare the final course results after that threshold with the exact results, the same 240, 168, 479 and 592 courses from the reference.
 
@@ -125,7 +133,7 @@ A run on 28 October 2026 measured the served search endpoint, not the fixed-vect
 
 The run used one selected dataset and one serving generation, and every request was read-only. Each label ran two warm-up calls and five measured calls, and the table reports the median of the five.
 
-The semantic method performed a full represented-summary read on every query before the change. The represented summaries are the rows of every represented course that the semantic method pairs with its vector hits. After the change, the semantic method takes those rows from the same lookup projection the lexical methods already read, so that read no longer runs inside each semantic query.
+The semantic method performed a full represented-summary read on every query before the change. The represented summaries are the rows of every represented course that the semantic method pairs with its vector hits. After the change, the semantic method takes those rows from the same lookup projection the lexical methods already read. That read no longer runs inside each semantic query.
 
 | Measurement | Before (ms) | After the change (ms) | Final run (ms) | Body digest |
 |---|---:|---:|---:|---|
@@ -150,20 +158,22 @@ The memory table covers the three retrieval fixtures. It reports the on-disk chu
 | Leg | Chunk relation (MB) | Backend peak RSS (MB) | Process peak RSS (MB) |
 |---|---:|---:|---:|
 | exact | 341.27 | 105.90 | 217.86 |
-| centred NumPy | 341.27 | 92.45 | 240.42 |
+| centered NumPy | 341.27 | 92.45 | 240.42 |
 | HNSW | 341.27 | 88.85 | 206.85 |
 
-The 341.27 MB chunk relation is storage on disk, not SQL query working memory. The cgroup figure includes the fixture's page cache and index files. The backend figure covers one fixture backend per leg, not every backend or worker process. The process peak is process-wide and includes the fixture copy stream, the NumPy arrays in the centred leg and the case payloads.
+The 341.27 MB chunk relation is storage on disk, not SQL query working memory. The cgroup figure includes the fixture's page cache and index files. The backend figure covers one fixture backend per leg, not every backend or worker process. The process peak is process-wide and includes the fixture copy stream, the NumPy arrays in the centered leg and the case payloads.
 
-The HNSW index occupies 369.65 MB on top of the 341.27 MB relation. The exact, centred NumPy and HNSW fixtures reported `temp_bytes` 0 at setup, so no temporary spill was recorded.
+The HNSW index occupies 369.65 MB on top of the 341.27 MB relation. The exact, centered NumPy and HNSW fixtures reported `temp_bytes` 0 at setup, so no temporary spill was recorded.
 
 ## What the results establish
 
-Observed: the pushdown preserved the exact set, order and scores on all four vectors and was slower than the reference on every one. The centred SQL read and the bounded NumPy read matched the exact set and order on all four, and the NumPy scores stayed within 3.1e-7 of the exact scores. No approximate setting returned the exact set for more than one vector.
+The pushdown preserved the exact set, order and scores on all four vectors and was slower than the reference on every one. The centered SQL read and the bounded NumPy read matched the exact set and order on all four, and the NumPy scores stayed within 3.1e-7 of the exact scores. No approximate setting returned the exact set for more than one vector.
 
-Interpreted: the centred column stores the hub-subtracted vector, so the read no longer subtracts it per row, and the result is unchanged. It was the only read that was both exact and cheaper on this sample. The NumPy leg pays a full corpus read on every pass, which costs more than the arithmetic it saves at this corpus size. The approximate index loses results because its candidate list is fixed while the number of chunks that reach a qualifying course varies by query.
+The centered column stores the hub-subtracted vector, so the read no longer subtracts it per row, and the result is unchanged. It was the only read that was both exact and cheaper on this sample.
 
-No read from this comparison was selected as a product change. The product read kept subtracting the hub per row until the packed relation, measured later, became the product's semantic read, described in [Packed exact semantic search](/docs/experiments/search-and-translation/packed-exact-semantic-search.md). No candidate bound, `ef_search` value or recall result is a product setting, and no approximate configuration was exact enough to replace the exact read.
+The NumPy leg pays a full corpus read on every pass, which costs more than the arithmetic it saves at this corpus size. The approximate index loses results because its candidate list is fixed while the number of chunks that reach a qualifying course varies by query.
+
+No read from this comparison was selected as a product change. The product read kept subtracting the hub per row until the packed relation, measured later, became the product's semantic read, described in [Packed exact semantic search](/docs/experiments/search-and-translation/packed-exact-semantic-search.md). No candidate bound, `ef_search` value or recall result is a product setting. No approximate configuration was exact enough to replace the exact read.
 
 ## Limitations
 
@@ -185,7 +195,7 @@ A follow-up compares against these inputs, settings and medians.
 | Query set | Four stored chunk vectors, English, chunk index 0 |
 | Score threshold | 0.3 |
 | Exact reference read median | 0.5699 s to 0.6202 s per query |
-| Centred SQL read median | 0.4898 s to 0.5023 s per query |
+| Centered SQL read median | 0.4898 s to 0.5023 s per query |
 | Bounded NumPy pass | 17.78 s of fixture read and 3.93 s of arithmetic over 116 batches |
 | HNSW index | `m` 16, `ef_construction` 64, build 95.8 s, 369.65 MB |
 | Served `search` median | 1,783.9 ms before the change, 898.6 ms after, 858.6 ms in the final run |
@@ -212,8 +222,8 @@ Each fixture ran in a disposable PostgreSQL container with no network and no pub
 
 Each question below is untested.
 
-- Whether an index on the centred expression, rather than a separate centred column, preserves exactness at a lower read cost.
-- Whether the centred read's advantage holds on a larger corpus or under concurrent load.
+- Whether an index on the centered expression, rather than a separate centered column, preserves exactness at a lower read cost.
+- Whether the centered read's advantage holds on a larger corpus or under concurrent load.
 - Whether a candidate bound chosen per query from the expected result count can hold recall above a stated floor at a read cost below the exact scan.
-- Whether the exactness of the pushdown and the centred read on these four vectors holds for other stored vectors and other thresholds.
+- Whether the exactness of the pushdown and the centered read on these four vectors holds for other stored vectors and other thresholds.
 - Whether the served-search fall holds for other queries, other languages or concurrent load.

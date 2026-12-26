@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 448" role="img"
+     aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">Added operation counts in the version 4 cycles</title>
+  <desc id="d">Operations in one light cycle and one heavy cycle of the version 4 workload for the five operation labels that version 4 adds. Both cycles hold 58 operations in total.</desc>
+  <rect width="960" height="448" rx="12" fill="#232434"/>
+  <rect x="61" y="33" width="14" height="14" fill="#c4a0ff" stroke="none" stroke-width="1.5"/>
+  <text x="96" y="45" font-size="14" fill="#a3a4b8">Light cycle</text>
+  <rect x="225.4" y="33" width="14" height="14" fill="#35d9f1" stroke="none" stroke-width="1.5"/>
+  <text x="260.4" y="45" font-size="14" fill="#a3a4b8">Heavy cycle</text>
+  <line x1="240.4" y1="72" x2="240.4" y2="372" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="240.4" y="394" text-anchor="middle" font-size="14" fill="#a3a4b8">0</text>
+  <line x1="402.2" y1="72" x2="402.2" y2="372" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="402.2" y="394" text-anchor="middle" font-size="14" fill="#a3a4b8">1</text>
+  <line x1="564" y1="72" x2="564" y2="372" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="564" y="394" text-anchor="middle" font-size="14" fill="#a3a4b8">2</text>
+  <line x1="725.8" y1="72" x2="725.8" y2="372" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="725.8" y="394" text-anchor="middle" font-size="14" fill="#a3a4b8">3</text>
+  <line x1="887.6" y1="72" x2="887.6" y2="372" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="887.6" y="394" text-anchor="middle" font-size="14" fill="#a3a4b8">4</text>
+  <text x="228.4" y="107" text-anchor="end" font-size="14" fill="#ececf2">Module title search</text>
+  <rect x="240.4" y="80" width="647.2" height="20" rx="2" fill="#c4a0ff" stroke="none" stroke-width="1.5"/>
+  <text x="895.6" y="95" font-size="14" fill="#a3a4b8">4</text>
+  <rect x="240.4" y="104" width="485.4" height="20" rx="2" fill="#35d9f1" stroke="none" stroke-width="1.5"/>
+  <text x="733.8" y="119" font-size="14" fill="#a3a4b8">3</text>
+  <text x="228.4" y="167" text-anchor="end" font-size="14" fill="#ececf2">Module code search</text>
+  <rect x="240.4" y="140" width="485.4" height="20" rx="2" fill="#c4a0ff" stroke="none" stroke-width="1.5"/>
+  <text x="733.8" y="155" font-size="14" fill="#a3a4b8">3</text>
+  <rect x="240.4" y="164" width="323.6" height="20" rx="2" fill="#35d9f1" stroke="none" stroke-width="1.5"/>
+  <text x="572" y="179" font-size="14" fill="#a3a4b8">2</text>
+  <text x="228.4" y="227" text-anchor="end" font-size="14" fill="#ececf2">Recommended modules</text>
+  <rect x="240.4" y="200" width="485.4" height="20" rx="2" fill="#c4a0ff" stroke="none" stroke-width="1.5"/>
+  <text x="733.8" y="215" font-size="14" fill="#a3a4b8">3</text>
+  <rect x="240.4" y="224" width="647.2" height="20" rx="2" fill="#35d9f1" stroke="none" stroke-width="1.5"/>
+  <text x="895.6" y="239" font-size="14" fill="#a3a4b8">4</text>
+  <text x="228.4" y="287" text-anchor="end" font-size="14" fill="#ececf2">Prerequisites covered</text>
+  <rect x="240.4" y="260" width="323.6" height="20" rx="2" fill="#c4a0ff" stroke="none" stroke-width="1.5"/>
+  <text x="572" y="275" font-size="14" fill="#a3a4b8">2</text>
+  <rect x="240.4" y="284" width="323.6" height="20" rx="2" fill="#35d9f1" stroke="none" stroke-width="1.5"/>
+  <text x="572" y="299" font-size="14" fill="#a3a4b8">2</text>
+  <text x="228.4" y="347" text-anchor="end" font-size="14" fill="#ececf2">Module course list</text>
+  <rect x="240.4" y="320" width="323.6" height="20" rx="2" fill="#c4a0ff" stroke="none" stroke-width="1.5"/>
+  <text x="572" y="335" font-size="14" fill="#a3a4b8">2</text>
+  <rect x="240.4" y="344" width="323.6" height="20" rx="2" fill="#35d9f1" stroke="none" stroke-width="1.5"/>
+  <text x="572" y="359" font-size="14" fill="#a3a4b8">2</text>
+  <text x="564" y="424" text-anchor="middle" font-size="14" fill="#a3a4b8">Operations per cycle</text>
+</svg>

@@ -1,14 +1,18 @@
 # Endpoint load profiling and bottleneck attribution
 
-This report records whole-service endpoint profiles from October 2026, their per-stage costs and the CPU attribution that located the bottlenecks.
+This log records whole-service endpoint profiles from October 2026, their per-stage costs and the CPU attribution that located the bottlenecks.
 
-**Evidence status:** Exploratory. **Run dates:** 19 October 2026 and 22 October 2026.
+**Development log.** Runs of 19 October 2026 and 22 October 2026. The whole-service profile ran one client and one dataset, and the graph profile ran one repetition.
 
-The [Experiments section](/docs/experiments/README.md) states the catalogue and the evidence labels. The [glossary](/docs/reference/glossary.md) defines the request path, the front router, the worker process and admission control. The [folder overview](/docs/experiments/runtime-storage-and-serving/README.md#the-shared-measurement-method) states the cost metric, the component boundaries and the memory measures that the serving measurements share. This report states the method each of its own profiles used: the 19 October profile timed HTTP requests and read process CPU per request, and the 22 October attribution summed whole-run process and container counters. The serving shape of the profiled build differs from the shape a site serves, and the difference bounds what every number here can support.
+**Outcome:** left open. The profile priced the basis-50 recommendation as the largest cost at 8.22 to 8.49 seconds warm, with 5.41 seconds of Python work, and its nine candidate savings are estimates rather than measurements of a changed implementation.
+
+The [Experiments section](/docs/experiments/README.md) states the catalogue and the log headers. The [glossary](/docs/reference/glossary.md) defines the request path, the front router, the worker process and admission control. The [folder overview](/docs/experiments/runtime-storage-and-serving/README.md#the-shared-measurement-method) states the cost metric, the component boundaries and the memory measures that the serving measurements share.
+
+This log states the method each of its own profiles used. The 19 October profile timed HTTP requests and read process CPU per request. The 22 October attribution summed whole-run process and container counters. The serving shape of the profiled build differs from the shape a site serves, and the difference bounds what every number here can support.
 
 ## The question
 
-The profile asked what one read costs end to end. Earlier work measured parts of the system in isolation, such as a recommendation scorer, a database read or a vector search. Those measurements did not say which reads dominate a served site, how much of a read's cost is Python work, how much is database CPU and how much is embedding CPU, how large the responses are, or what changes when a basis grows or a graph includes every course.
+The profile asked what one read costs end to end. Earlier work measured parts of the system in isolation, such as a recommendation scorer, a database read or a vector search. Those measurements did not say which reads dominate a served site. They did not split a read's cost into Python work, database CPU and embedding CPU, or give response sizes. They also did not show what changes when a basis grows or a graph includes every course.
 
 Four questions shaped the whole-service profile:
 
@@ -25,13 +29,23 @@ The whole-service profile ran on 19 October 2026 against a site served by two uv
 
 The graph and route profile ran on the same day. Its route calculation ran on the server, its server sent no compression middleware, and it split the work of the same command functions in process. Its gzip column is `gzip -9` of the response body rather than a transfer size.
 
-A served site runs differently. One [front router](/docs/backend/interfaces/front-router.md) listens on the configured loopback port, [admission control](/docs/backend/interfaces/admission-control.md) classifies and limits each API read when `ADMISSION_ENABLED` is true, `WEB_WORKERS` worker processes serve the dataset behind the router, responses of at least 500 bytes pass through gzip, and the browser calculates the route from the graph report as [Prerequisite graph](/docs/backend/prerequisites/prerequisite-graph.md) describes. A dataset read runs one command in a worker process and returns one JSON report. The attribution below ran with four worker processes.
+A served site runs differently:
+
+- One [front router](/docs/backend/interfaces/front-router.md) listens on the configured loopback port.
+- [Admission control](/docs/backend/interfaces/admission-control.md) classifies and limits each API read when `ADMISSION_ENABLED` is true.
+- `WEB_WORKERS` worker processes serve the dataset behind the router.
+- Responses of at least 500 bytes pass through gzip.
+- The browser calculates the route from the graph report as [Prerequisite graph](/docs/backend/prerequisites/prerequisite-graph.md) describes.
+
+A dataset read runs one command in a worker process and returns one JSON report. The attribution below ran with four worker processes.
 
 The diagram contrasts the two shapes for one read.
 
 ![One read in the profiled build passes from the browser to two synchronous worker processes and returns an uncompressed body, while on a served site it passes the front router to the configured worker processes and returns a gzip body, and the browser calculates the route.](/docs/diagrams/endpoint-profile-serving-shapes.svg)
 
-Those differences matter. The profiled build had no front router, no admission control, no response compression and no browser solver. Its absolute wall times, CPU times and response sizes describe that build. They are not a measurement of a read on a site that runs the present serving shape, and they do not become one by comparison across the two shapes. A browser solver performs the route work on the client, so the server route seconds in the graph profile include work that a served site does not run on the server.
+Those differences matter. The profiled build had no front router, no admission control, no response compression and no browser solver. Its absolute wall times, CPU times and response sizes describe that build.
+
+They are not a measurement of a read on a site that runs the present serving shape. A comparison across the two shapes does not make them one. A browser solver performs the route work on the client, so the server route seconds in the graph profile include work that a served site does not run on the server.
 
 ## The whole-service profile
 
@@ -41,7 +55,9 @@ The profile made 59 HTTP requests against the site it measured. The set covered 
 
 Each shape ran warm with three repetitions. The wall column gives the range over those repetitions. Python CPU is the process CPU of the request, and the response column gives the response size.
 
-The database and embedding columns need care. The database CPU is a per-query sample for semantic search, recommendations at a basis of 50 and module lookup. It is inferred for the three lexical search methods, comparison, next-courses, study structure and course summaries, and the table marks those cells as inferred. The embedding CPU is sampled for semantic search and recommendations at a basis of 50 and inferred for the other search methods, and the table marks those cells as inferred as well. No per-query database sample exists for the lexical searches, so their database cost cannot be separated from other work in the same window.
+The database and embedding columns need care. The database CPU is a per-query sample for semantic search, recommendations at a basis of 50 and module lookup. It is inferred for the three lexical search methods, comparison, next-courses, study structure and course summaries. The table marks those cells as inferred.
+
+The embedding CPU is sampled for semantic search and recommendations at a basis of 50. It is inferred for the other search methods, and the table marks those cells as inferred as well. No per-query database sample exists for the lexical searches, so their database cost cannot be separated from other work in the same window.
 
 ### The measured costs
 
@@ -61,13 +77,15 @@ The database and embedding columns need care. The database CPU is a per-query sa
 | Course summaries, 50 | 50 identities | 0.037 | 0.02 | about 0.01 (inferred) | 0 | 0.016 |
 | Shell and bundle | `GET /`, `GET /assets/*.js` | 0.002 and 0.012 | Not measured | Not measured | Not measured | 0.000455 and 1.4 |
 
-The four search methods cost about the same wall time, between 1.75 and 1.98 seconds. Python work is 0.86 to 0.93 seconds, and the lexical database estimate of about 1.1 seconds is close to the sampled 1.15 seconds of the semantic search. The fuzzy query returns 0.204 MB, and the other three return 0.038 to 0.045 MB.
+The four search methods cost about the same wall time, between 1.75 and 1.98 seconds. Python work is 0.86 to 0.93 seconds. The lexical database estimate of about 1.1 seconds is close to the sampled 1.15 seconds of the semantic search. The fuzzy query returns 0.204 MB, and the other three return 0.038 to 0.045 MB.
 
 Comparison takes 0.19 to 0.23 seconds. A study structure costs 0.28 to 0.31 seconds and returns 0.124 MB, while 50 course summaries cost 0.037 seconds. The shell and the JavaScript bundle are negligible against the dataset reads.
 
-Next-courses grows with the basis. A basis of 50 takes 1.61 to 1.68 seconds against 0.36 to 0.41 seconds for a basis of three. Python work rises from 0.15 to 1.08 seconds, the inferred database cost from about 0.15 to about 0.4 seconds, and the response from 0.000264 to 0.0072 MB.
+Next-courses grows with the basis. A basis of 50 takes 1.61 to 1.68 seconds against 0.36 to 0.41 seconds for a basis of three. Python work rises from 0.15 to 1.08 seconds. The inferred database cost rises from about 0.15 to about 0.4 seconds, and the response rises from 0.000264 to 0.0072 MB.
 
-Recommendations grow more sharply. A basis of three takes 0.92 to 0.95 seconds warm and 3.27 seconds cold. A basis of 50 takes 8.22 to 8.49 seconds warm and 15.87 seconds cold. Python work rises from 0.55 to 5.41 seconds, the database cost from an inferred 0.25 seconds to a sampled 2.96 seconds, and the response from 0.011 to 0.049 MB. The warm basis-50 recommendation is the largest cost in the profile, and its 5.41 seconds of Python work is most of its 8.22 to 8.49 second wall time.
+Recommendations grow more sharply. A basis of three takes 0.92 to 0.95 seconds warm and 3.27 seconds cold. A basis of 50 takes 8.22 to 8.49 seconds warm and 15.87 seconds cold. Python work rises from 0.55 to 5.41 seconds. The database cost rises from an inferred 0.25 seconds to a sampled 2.96 seconds, and the response rises from 0.011 to 0.049 MB.
+
+The warm basis-50 recommendation is the largest cost in the profile. Its 5.41 seconds of Python work is most of its 8.22 to 8.49 second wall time.
 
 A module lookup costs 0.87 to 0.94 seconds and returns 0.0069 MB. Its 0.76 seconds of Python work sits against 0.15 seconds of database CPU, so the request is dominated by application work rather than by database CPU.
 
@@ -94,10 +112,10 @@ The worker resident set started at about 85 to 89 MB and reached 328 MB and 504 
 
 The profile ranked nine ideas by expected saving. Every saving in this list is the profile's estimate, not a measurement of a changed implementation, and the profile changed nothing.
 
-1. Semantic search scanned 58,962 chunk vectors because subtracting the embedding hub before the similarity test defeated the HNSW index. Storing hub-centred vectors and querying them directly was estimated to move a search from 1.9 seconds to about 0.8 seconds.
+1. Semantic search scanned 58,962 chunk vectors because subtracting the embedding hub before the similarity test defeated the HNSW index. Storing hub-centered vectors and querying them directly was estimated to move a search from 1.9 seconds to about 0.8 seconds.
 2. Exact, substring and fuzzy search ran full-catalogue Python scans over about 11,000 courses. Moving them to SQL or a cached immutable projection was estimated to save 0.7 to 0.9 seconds of Python work per search.
 3. Recommendation similarity ran in nested Python loops over 1,024-dimensional chunk vectors, at 5.41 seconds of Python work and with memory growth. Precomputing per-course centroids and ranking in the database or NumPy was estimated to move the read from 8.3 seconds to between one and two seconds.
-4. The candidate chunk fetch was unbounded, and the large basis spent 2.96 seconds of database CPU. Indexing or denormalising the read, fetching fewer fields and prefiltering before fetching embeddings was estimated to save two to three seconds.
+4. The candidate chunk fetch was unbounded, and the large basis spent 2.96 seconds of database CPU. Indexing or denormalizing the read, fetching fewer fields and prefiltering before fetching embeddings was estimated to save two to three seconds.
 5. Module lookup rebuilt 15,553 module versions and spent 0.76 seconds of Python work. Caching the represented-course and module projections per dataset version was the candidate.
 6. Next-course prerequisites were compiled per request. Precomputing the direct prerequisite compilation per dataset was estimated to give three to four times on a basis of 50.
 7. Each request built its own database engine and pool. One engine and pool per process was estimated to save tens of milliseconds and reduce connection churn.
@@ -106,9 +124,9 @@ The profile ranked nine ideas by expected saving. Every saving in this list is t
 
 The list points at the recommendation path, the lexical full-catalogue scans and the semantic vector scan as the largest plausible levers. That is an interpretation of the measured costs.
 
-The work that followed implemented and measured most of the list on its own builds. Seven reports carry the results.
+The work that followed implemented and measured most of the list on its own builds. Seven logs carry the results.
 
-- The stored centred vectors and the packed exact semantic read, on [Packed exact semantic search](/docs/experiments/search-and-translation/packed-exact-semantic-search.md).
+- The stored centered vectors and the packed exact semantic read, on [Packed exact semantic search](/docs/experiments/search-and-translation/packed-exact-semantic-search.md).
 - The normalized lexical projection and the native fuzzy scorer, on [Lexical lookup projection and native fuzzy matching](/docs/experiments/search-and-translation/lexical-lookup-projection-and-native-fuzzy.md).
 - Recommendation scoring in native code, on [Native recommendation scoring](/docs/experiments/recommendations/native-recommendation-scoring.md).
 - The native prerequisite compiler, its fact loader and the drawing projection, on [Native prerequisite compilation and identity](/docs/experiments/graph-and-route-algorithms/native-prerequisite-compilation.md).
@@ -116,7 +134,7 @@ The work that followed implemented and measured most of the list on its own buil
 - The cost of one request and the admission curves that price it, on [Serving request cost and admission](/docs/experiments/runtime-storage-and-serving/serving-request-cost-and-admission.md).
 - The compression level of a response body, on [Response compression levels](/docs/experiments/runtime-storage-and-serving/response-compression.md).
 
-Each report states its own measured outcome. None of the estimates above is a realized gain.
+Each log states its own measured outcome. None of the estimates above is a realized gain.
 
 ## The graph and route profile
 
@@ -130,7 +148,7 @@ The server sent no compression, and the gzip column is `gzip -9` of the body. Th
 
 ### The abandoned target
 
-YKT.SOA.303 has no valid row. Its HTTP graph and route requests ran past the client's 240-second timeout, and the server workers kept computing both for about 30 minutes at 1.7 to 1.8 GB of resident memory each, until the web service was restarted. A closed client connection does not cancel a synchronous handler running in a thread pool, so the work continued after the client had given up.
+YKT.SOA.303 has no valid row. Its HTTP graph and route requests ran past the client's 240-second timeout. The server workers kept computing both for about 30 minutes at 1.7 to 1.8 GB of resident memory each, until the web service was restarted. A closed client connection does not cancel a synchronous handler running in a thread pool, so the work continued after the client had given up.
 
 In process, that target's graph compiled in 18.5 seconds with active only on and 41.1 seconds with it off. Its projection had not finished after 56 seconds and 33 seconds respectively. The target therefore contributes no latency value and no payload value. The recorded compile time is a floor for an incomplete calculation, not a measurement of a completed read.
 
@@ -147,7 +165,9 @@ In process, that target's graph compiled in 18.5 seconds with active only on and
 
 The largest graph read is MATH.MA.725 all courses at 28.40 seconds and a 92.98 MB body, compressed to 3.55 MB. The largest route read is the same course-setting at 30.34 seconds and 28.9 seconds of route CPU. MATH.MA.880 all courses is next at 13.10 seconds for the graph and 15.47 seconds for the route. The smallest target, COMP.CS.110, takes 0.25 to 0.31 seconds for the graph and 0.24 to 0.28 seconds for the route.
 
-The six larger targets take 1.25 to 28.40 seconds for the graph and 1.30 to 30.34 seconds for the route. The four smallest take 0.23 to 0.83 seconds for the graph and 0.23 to 0.79 seconds for the route. All-courses scope raises the graph time on all six larger targets. The route time rises on five of them and falls from 5.92 to 5.65 seconds on PSY.324. On the four smallest the scope changes the graph time by at most 0.10 seconds and the route time by at most 0.33 seconds, in either direction.
+The six larger targets take 1.25 to 28.40 seconds for the graph and 1.30 to 30.34 seconds for the route. The four smallest take 0.23 to 0.83 seconds for the graph and 0.23 to 0.79 seconds for the route.
+
+All-courses scope raises the graph time on all six larger targets. The route time rises on five of them and falls from 5.92 to 5.65 seconds on PSY.324. On the four smallest the scope changes the graph time by at most 0.10 seconds and the route time by at most 0.33 seconds, in either direction.
 
 The route outcomes differ by target. The four small targets return exact routes. MATH.MA.880 returns an approximate route with active only and an approximation failure with all courses. MATH.MA.725 and PSY.324 return approximate routes in both scopes. The three KAT targets return unresolved routes in both scopes.
 
@@ -168,19 +188,31 @@ Drawing projection and preparation is the largest stage on the two large all-cou
 
 The four stage costs are not additive to the HTTP graph time. Compilation, projection, satisfaction and serialization ran in process on the same functions, while the graph seconds came from the HTTP request. The 15,578 millisecond projection on MATH.MA.725 all courses is 15.578 seconds, more than half of that target's 28.40 second graph read, but the two figures are not parts of one sum.
 
-The profile ranked its costs in this order. Payload volume comes first, at 6.8 to 93 MB uncompressed with a calculated 14 to 40 times gzip reduction and no compression middleware. Drawing projection and sharing comes second, from 0.5 seconds on MATH.MA.880 active only to 15.6 seconds on MATH.MA.725 all courses, and it is the largest server stage on the two large all-courses reads. Tree build comes third at 2.9 to 7.6 seconds on the large cases, satisfaction fourth at up to 3.4 seconds and 3.4 MB, and the route solver fifth at 4.4 to 6.5 seconds with preparation comparable to or larger than solving.
+The profile ranked its costs in this order:
+
+1. Payload volume, at 6.8 to 93 MB uncompressed, with a calculated 14 to 40 times gzip reduction and no compression middleware.
+2. Drawing projection and sharing, from 0.5 seconds on MATH.MA.880 active only to 15.6 seconds on MATH.MA.725 all courses. It is the largest server stage on the two large all-courses reads.
+3. Tree build, at 2.9 to 7.6 seconds on the large cases.
+4. Satisfaction, at up to 3.4 seconds and 3.4 MB.
+5. The route solver, at 4.4 to 6.5 seconds, with preparation comparable to or larger than solving.
 
 ### Payload size and the drawing limit
 
 The graph bodies range from 0.004 MB to 92.98 MB. The largest bodies are 6.76 to 92.98 MB on the two mathematics targets, and they compress with `gzip -9` to 0.47 to 3.55 MB. Ratios calculated from the table run from about 14 times for the 6.76 MB body to about 40 times for the 65.76 MB body.
 
-The MATH.MA.880 all-courses body of 28.02 MB divides into two large parts. The calculation tree is 12.73 MB, including requirements 5.76 MB, node occurrences 4.96 MB, issues 1.66 MB, module occurrences 0.14 MB and courses 0.12 MB. The listed parts sum to 12.64 MB, leaving 0.09 MB unattributed. The drawing is 15.30 MB. Edges are 6.31 MB, including relationship members of 4.73 MB (of which occurrence and condition evidence is 2.23 MB) and endpoints of 1.02 MB. Node states are 3.43 MB, course nodes 2.98 MB, connector nodes 2.15 MB, mark groups 0.32 MB and module nodes 0.11 MB.
+The MATH.MA.880 all-courses body of 28.02 MB divides into two large parts: a 12.73 MB calculation tree and a 15.30 MB drawing. The calculation tree includes requirements of 5.76 MB, node occurrences of 4.96 MB, issues of 1.66 MB, module occurrences of 0.14 MB and courses of 0.12 MB. The listed parts sum to 12.64 MB, leaving 0.09 MB unattributed.
 
-The drawing is refused by the 500-element [drawing limit](/docs/backend/prerequisites/prerequisite-graph.md#the-drawing-limit) on most large targets. The element counts are 1,805 for MATH.MA.880 active only, 14,217 for MATH.MA.880 all courses and 9,105 for MATH.MA.725 all courses. In the profiled build a refused drawing was fully built, serialized and sent, so it costs build time and bytes even though the browser is told not to draw it. The product's projection computes the counts first and produces a display graph only when the allowance permits it, so a refused report carries the solver structure and the counts with `display` set to null.
+The 15.30 MB drawing holds edges of 6.31 MB, including relationship members of 4.73 MB (of which occurrence and condition evidence is 2.23 MB) and endpoints of 1.02 MB. It also holds node states of 3.43 MB, course nodes of 2.98 MB, connector nodes of 2.15 MB, mark groups of 0.32 MB and module nodes of 0.11 MB.
+
+The 500-element [drawing limit](/docs/backend/prerequisites/prerequisite-graph.md#the-drawing-limit) refuses the drawing on most large targets. The element counts are 1,805 for MATH.MA.880 active only, 14,217 for MATH.MA.880 all courses and 9,105 for MATH.MA.725 all courses. In the profiled build a refused drawing was fully built, serialized and sent. It therefore costs build time and bytes even though the browser is told not to draw it.
+
+The product's projection computes the counts first and produces a display graph only when the allowance permits it. A refused report then carries the solver structure and the counts with `display` set to null.
 
 ## CPU attribution of recorded loads
 
-The 22 October 2026 attribution answered a different question from the request profile. It measured where CPU went across whole runs rather than inside one request. It ran a disposable copy of the site with four worker processes on a 4-core aarch64 server with 24.1 GB of RAM, and it read the database and embedding container CPU counters once a second. Requests passed through a relay process. Three heavy runs issued basis-50 recommendations at one, two and three concurrent virtual users.
+The 22 October 2026 attribution answered a different question from the request profile. It measured where CPU went across whole runs rather than inside one request.
+
+It ran a disposable copy of the site with four worker processes on a 4-core aarch64 server with 24.1 GB of RAM. It read the database and embedding container CPU counters once a second. Requests passed through a relay process. Three heavy runs issued basis-50 recommendations at one, two and three concurrent virtual users.
 
 | Run | Web (s) | Database (s) | Embedding (s) | Relay (s) | Total (s) | Web, database, embedding, relay share |
 |---|---:|---:|---:|---:|---:|---|

@@ -5,13 +5,14 @@ mismatched format version raises ``ValueError`` naming the build command, and a 
 raises ``ValueError`` with the library's last error message. The function marshals the prepared
 basis, the trimmed profile and the ordering keys, and reads each candidate's descriptive chunk rows
 straight from the shared serving store. It returns the `SimilarityRecommendation` DTOs defined by
-``course_explorer.recommendations.service``.
+``course_explorer.recommendations.service``. The loader also compares one unit query row with a
+stored matrix of unit rows.
 """
 
 from __future__ import annotations
 
 import ctypes
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 import numpy
@@ -24,22 +25,20 @@ from course_explorer.recommendations.service import (
     ChunkRowSource,
     RecommendationBasis,
     SimilarityRecommendation,
-    _name_key,
 )
-from course_explorer.search.lookup import DisplayLanguage
 
 # Format version the loaded scorer library must report.
-FORMAT_VERSION = 2
+FORMAT_VERSION = 4
 
 
-def _calibrated_relatedness(
+def calibrated_relatedness(
     raw_percent: float, *, floor_percent: float, ceiling_percent: float
 ) -> float:
-    """Map one raw profile-cosine percentage onto the displayed similarity scale.
+    """Map one raw cosine percentage onto a displayed similarity scale.
 
-    The recommendation floor keeps its own percentage and the configured ceiling reads as 100, so
-    a close match lands in the high nineties while the weakest kept candidate stays low. The map is
-    monotone, so it changes no recommendation order or cut.
+    The floor keeps its own percentage and the configured ceiling reads as 100, so a close match
+    lands in the high nineties while the weakest kept value stays low. The map is monotone, so it
+    changes no order or cut.
     """
     ratio = min(
         1.0,
@@ -103,6 +102,19 @@ def _configure(library: ctypes.CDLL) -> Callable[[], int]:
         ctypes.POINTER(ScoreResult),
         ctypes.c_int32,
     ]
+    library.course_recommendation_compare.restype = ctypes.c_int32
+    library.course_recommendation_compare.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_int32,
+        ctypes.c_int32,
+        ctypes.c_void_p,
+        ctypes.c_double,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_int32,
+        ctypes.c_void_p,
+        ctypes.c_int32,
+    ]
     library.course_recommendation_last_error.restype = ctypes.c_char_p
     return library.course_recommendation_version
 
@@ -115,17 +127,70 @@ def _pointer(array: numpy.ndarray | None) -> ctypes.c_void_p | None:
     return None if array is None else ctypes.c_void_p(array.ctypes.data)
 
 
+def compare_vectors(
+    matrix: numpy.ndarray,
+    query: numpy.ndarray,
+    *,
+    min_score: float,
+    selected_rows: numpy.ndarray | None = None,
+) -> tuple[numpy.ndarray, numpy.ndarray]:
+    """Return the rows of a unit-row matrix whose dot product with a unit query reaches a minimum.
+
+    The result is the int32 row indices and the float64 dots in matrix row order. With
+    ``selected_rows``, only those matrix row positions are compared and the result keeps the
+    selection order with the original matrix row index of each qualifying row. The caller supplies
+    unit rows and a unit query, and nothing here normalizes or orders them.
+    """
+    rows, dim = matrix.shape
+    if selected_rows is None:
+        selection = None
+        selection_count = 0
+        capacity = rows
+    else:
+        selection = numpy.ascontiguousarray(selected_rows, dtype=numpy.int32)
+        if selection.ndim != 1:
+            raise ValueError("selected_rows must be a one-dimensional index array")
+        selection_count = len(selection)
+        capacity = selection_count
+    matrix_array = numpy.ascontiguousarray(matrix, dtype=numpy.float64)
+    query_array = numpy.ascontiguousarray(query, dtype=numpy.float64)
+    row_indices = numpy.empty(capacity, dtype=numpy.int32)
+    scores = numpy.empty(capacity, dtype=numpy.float64)
+    library = _load()
+    count = library.course_recommendation_compare(
+        _pointer(matrix_array),
+        rows,
+        dim,
+        _pointer(query_array),
+        float(min_score),
+        _pointer(row_indices),
+        _pointer(scores),
+        capacity,
+        _pointer(selection),
+        selection_count,
+    )
+    if count < 0:
+        message = library.course_recommendation_last_error()
+        raise ValueError(message.decode() if message is not None else "native comparison failed")
+    return row_indices[:count], scores[:count]
+
+
 def score_candidates(
     candidates: Sequence[RepresentedCourseSummary],
     chunk_rows: ChunkRowSource,
     *,
-    display_language: DisplayLanguage,
     settings: SearchSettings,
     hub: Sequence[float],
     outcomes_hub: Sequence[float],
     basis: RecommendationBasis,
+    encoded_name_keys: Mapping[str, bytes],
 ) -> tuple[SimilarityRecommendation, ...]:
-    """Return the ranked recommendation DTOs from one native call."""
+    """Return the ranked recommendation DTOs from one native call.
+
+    The candidate chunk row indices are built in one vectorized step from the candidate spans, and
+    zero-count candidates contribute no index. ``encoded_name_keys`` supplies each candidate's
+    precomputed ordering key record by canonical group.
+    """
     if basis.profile is None:
         return ()
     dim = len(hub)
@@ -140,37 +205,36 @@ def score_candidates(
     hub_array = numpy.ascontiguousarray(hub, dtype=numpy.float64)
     outcomes_array = numpy.ascontiguousarray(outcomes_hub, dtype=numpy.float64)
 
-    offsets = [0]
-    index_rows: list[numpy.ndarray] = []
+    starts: list[int] = []
+    counts: list[int] = []
     for record in candidates:
         span = chunk_rows.chunk_span(
             (record.summary.group_id, record.source_version_id, record.source_hash)
         )
         start, count = span if span is not None else (0, 0)
-        index_rows.append(numpy.arange(start, start + count, dtype=numpy.intp))
-        offsets.append(offsets[-1] + count)
-    indices = (
-        numpy.concatenate(index_rows)
-        if index_rows and offsets[-1]
-        else numpy.empty(0, dtype=numpy.intp)
-    )
+        starts.append(int(start))
+        counts.append(int(count))
+    counts_array = numpy.asarray(counts, dtype=numpy.intp)
+    offsets_array = numpy.concatenate(([0], numpy.cumsum(counts_array))).astype(numpy.int32)
+    total_chunks = int(offsets_array[-1])
+    if total_chunks:
+        starts_array = numpy.asarray(starts, dtype=numpy.intp)
+        candidate_of_position = numpy.repeat(
+            numpy.arange(len(candidates), dtype=numpy.intp), counts_array
+        )
+        block_starts = numpy.repeat(numpy.cumsum(counts_array) - counts_array, counts_array)
+        within = numpy.arange(total_chunks, dtype=numpy.intp) - block_starts
+        indices = starts_array[candidate_of_position] + within
+    else:
+        indices = numpy.empty(0, dtype=numpy.intp)
     embeddings, fields, characters, derived = chunk_rows.descriptive_rows(indices)
     embeddings = numpy.ascontiguousarray(embeddings, dtype=numpy.float64)
-    offsets_array = numpy.asarray(offsets, dtype=numpy.int32)
 
     blob = bytearray()
     key_offsets: list[int] = []
     for record in candidates:
-        missing, name, code, group = _name_key(record, display_language)
-        name_bytes = name.encode()
-        code_bytes = code.encode()
-        group_bytes = group.encode()
         key_offsets.append(len(blob))
-        blob.append(1 if missing else 0)
-        blob += len(name_bytes).to_bytes(4, "little")
-        blob += len(code_bytes).to_bytes(4, "little")
-        blob += len(group_bytes).to_bytes(4, "little")
-        blob += name_bytes + code_bytes + group_bytes
+        blob += encoded_name_keys[record.summary.group_id]
     key_offsets.append(len(blob))
     key_blob = (ctypes.c_char * len(blob)).from_buffer(blob)
     key_offsets_array = numpy.asarray(key_offsets, dtype=numpy.int64)
@@ -180,7 +244,7 @@ def score_candidates(
         basis_rows=len(basis.basis_descriptive),
         basis_courses=basis.course_count,
         candidate_count=len(candidates),
-        chunk_count=int(offsets[-1]),
+        chunk_count=total_chunks,
         basis_derived=1
         if any(chunk.text_origin is TeachingTextOrigin.DERIVED for chunk in basis.basis_descriptive)
         else 0,
@@ -217,7 +281,7 @@ def score_candidates(
         output.append(
             SimilarityRecommendation(
                 course=record.summary,
-                relatedness=_calibrated_relatedness(
+                relatedness=calibrated_relatedness(
                     result.relatedness,
                     floor_percent=floor_percent,
                     ceiling_percent=ceiling_percent,

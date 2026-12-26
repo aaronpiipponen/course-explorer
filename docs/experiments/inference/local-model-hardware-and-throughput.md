@@ -1,14 +1,18 @@
 # Local model hardware and throughput
 
-This report records which local language models fitted the inference GPU, how much context each key held, and how fast each ran.
+This log records which local language models fitted the inference GPU, how much context each key held, and how fast each ran.
 
-**Evidence status:** Comparative. **Run dates:** 19 September 2026 for the fixed-prompt measurements, 28 and 29 September 2026 for the held-out packet measurements, and 14 October 2026 for the context estimate.
+**Development log.** Runs of 19 September 2026 for the fixed-prompt measurements, 28 and 29 September 2026 for the held-out packet measurements, and 14 October 2026 for the context estimate. Each fixed-prompt measurement is one request and each held-out target was answered once.
 
-The [Experiments overview](/docs/experiments/README.md) states the catalogue, the evidence labels and the hardware. This report covers one line of the inference work: the fit, memory and speed measurements that decided which artifact, quantization and context the inference stage could use, and the two context keys the full run applied. The [held-out model quality](/docs/experiments/inference/held-out-model-quality.md) report owns the quality comparison, the cohort split and the model and policy selection. The [Inference experiments](/docs/experiments/inference/README.md) overview places this report in the category.
+**Outcome:** Qwen3.8-27B IQ3-MIX fitted all 150 held-out packets at its 131,072-token first key and ran at about 60.5 seconds per complete target. The two keys served 4,520 of the 4,543 targets in the full run.
+
+The [Experiments overview](/docs/experiments/README.md) states the catalogue and the hardware. This log covers one line of the inference work: the fit, memory and speed measurements that decided which artifact, quantization and context the inference stage could use, and the two context keys the full run applied. The [held-out model quality](/docs/experiments/inference/held-out-model-quality.md) log owns the quality comparison, the cohort split and the model and policy selection. The [Inference experiments](/docs/experiments/inference/README.md) overview places this log in the category.
 
 ## The question
 
-The [inference stage](/docs/backend/inference/inference.md) sends one complete target call per course. The call carries the target course, 50 candidate courses, a versioned system prompt and nine curated examples, and it must return one strict JSON result. On one AMD Radeon RX 9070 XT (16 GB model), the question was whether a 27B-class model, its KV cache for a long packet and the runtime could fit together, which quantization and KV cache type fitted, and how many seconds one complete target took.
+The [inference stage](/docs/backend/inference/inference.md) sends one complete target call per course. The call carries the target course, 50 candidate courses, a versioned system prompt and nine curated examples. It must return one strict JSON result.
+
+On one AMD Radeon RX 9070 XT (16 GB model), the question was whether a 27B-class model, its KV cache for a long packet and the runtime could fit together. It also covered which quantization and KV cache type fitted, and how many seconds one complete target took.
 
 The scale made the answer consequential. The catalogue holds 4,543 active target courses, and the run had to finish inside a month from its start. A rate that looked acceptable on a short prompt could still miss that ceiling once every packet carried tens of thousands of prompt tokens. The measurements therefore covered both fixed prompt lengths and the held-out packets.
 
@@ -18,7 +22,7 @@ The scale made the answer consequential. The catalogue holds 4,543 active target
 
 The runs used an AMD Radeon RX 9070 XT (16 GB model label) on ROCm 7.2.1, in a machine with 33.4 GB of usable RAM. The 16 GB is the card's model label, and the memory values converted from the counters use decimal MB and GB.
 
-The device target was `gfx1201`. The displays were moved to the integrated GPU, so the discrete card carried no desktop composition during a run. The environment of the measured runs had a 4.295 GB memory limit and 8.590 GB of swap, set with `memory=4GB` and `swap=8GB`. The limit matters because the driver pages a model that nearly fills VRAM, the GPU's own memory, into system memory when it is idle, and the page cache plus those pages can exhaust system memory.
+The device target was `gfx1201`. The card carried no display allocation during a run. The environment of the measured runs had a 4.295 GB memory limit and 8.590 GB of swap, set with `memory=4GB` and `swap=8GB`. The limit matters because the driver pages a model that nearly fills VRAM (the GPU's own memory) into system memory while the model is idle. The page cache plus those pages can exhaust system memory.
 
 The runtime was llama.cpp, served by `llama-server` on loopback. Every launch used full GPU offload, flash attention, `--jinja`, `--offline`, `--no-webui`, `--cache-ram 0`, `--ctx-checkpoints 0`, `--parallel 1`, eight threads and 16 batch threads. The fixed-prompt measurements sent one `/completion` request per measurement with `cache_prompt=false` and temperature 0.
 
@@ -52,7 +56,13 @@ The full run applied the same packet rule to every active target course. It is t
 
 Prefill is the prompt-processing rate, in tokens per second. Decode is the generation rate, in tokens per second. A complete validated target is one packet whose response passed the strict result schema. Its wall clock covers prefill and decode for that target, with no model load and no reboot pause. Mean and median are over the valid targets in the stated cohort.
 
-Memory is reported with three aggregate GPU counters. Aggregate dedicated memory sums the adapter dedicated usage counter over every graphics adapter, and aggregate shared memory sums the adapter shared usage counter over the same adapters. Aggregate GPU process commitment sums the process total committed counter over every GPU process. A per-adapter split was not recorded, so the counters do not establish the discrete card's own allocation. Aggregate process commitment includes allocations backed by system memory. A model-sized rise in shared memory is a spill and fails the fit claim even when the runtime reports full offload.
+Memory is reported with three aggregate GPU counters.
+
+- Aggregate dedicated memory sums the adapter dedicated usage counter over every graphics adapter.
+- Aggregate shared memory sums the adapter shared usage counter over the same adapters.
+- Aggregate GPU process commitment sums the process total committed counter over every GPU process.
+
+A per-adapter split was not recorded, so the counters do not establish the discrete card's own allocation. Aggregate process commitment includes allocations backed by system memory. A model-sized rise in shared memory is a spill and fails the fit claim even when the runtime reports full offload.
 
 A fit claim reads the aggregate GPU process commitment, free system RAM and an active generation, because the runtime's free-VRAM report does not reflect these allocations. The policy carried a 40 tokens per second floor for the synthetic runtime qualification, not for each measured target. The complete-target runs were judged on wall clock and ETA.
 
@@ -93,15 +103,13 @@ The memory measurement compared an idle baseline with ByteShape generating. The 
 | Idle before load | 927 MB | 353 MB | 1,501 MB | 24.3 GB |
 | ByteShape loaded and generating | 16,922 to 16,926 MB | 338 to 387 MB | 18,299 to 18,349 MB | 20.7 GB |
 
-One check before the measured window found about 6.3 GB of idle dedicated use, about 4.1 GB of it from a running game. The measured window started with no game running.
-
 ByteShape then took the aggregate dedicated total to 16,922 to 16,926 MB. The sum covers every adapter, so it does not establish the discrete card's own allocation. Aggregate shared memory stayed at 338 to 387 MB, so the weights did not spill into system memory. The commitment total covers every GPU process, so it is not a per-model figure.
 
-One context-creation failure occurred while ByteShape ran at this total, and the watchdog recovered it without a lost target. The idle baseline was 927 MB, so clearing other VRAM would not materially improve fit, because no game ran.
+One context-creation failure occurred while ByteShape ran at this total, and the watchdog recovered it without a lost target. With an idle baseline of 927 MB, clearing more VRAM would not materially improve the fit.
 
 The other two full-GPU models loaded with more headroom. Qwen3.6 loaded with about 15,737 MB and MIX with about 15,179 MB. MIX, the artifact the full run used, loaded with the most headroom of the three.
 
-The idle baseline depends on other consumers, so the change from idle to loaded is the meaningful figure, not the absolute idle value.
+The idle baseline varies, so the change from idle to loaded is the meaningful figure, not the absolute idle value.
 
 ## Throughput at fixed prompt lengths
 
@@ -175,15 +183,19 @@ A model load took about 28 seconds, and the per-target rates exclude it. A windo
 
 The model with the fastest decode in the fixed-prompt measurements produced no usable output. Validity is a separate result from speed and from fit.
 
-gpt-oss-20b failed on all 50 held-out attempts. The server returned HTTP 200 with `finish_reason=length`, 8,192 completion tokens and empty content, because the harmony analysis channel consumed the whole cap. Raising the cap to 32,768 produced 32,768 tokens of reasoning and still no content. Reasoning off and low, server-default payloads, `enable_thinking`, `reasoning_effort`, `--reasoning-budget 0` and `--reasoning-format none` all failed. One shape returned HTTP 500 with `The model produced output that does not match the expected peg-native format`. Another moved the harmony control tokens into the content and still produced no valid JSON.
+gpt-oss-20b failed on all 50 held-out attempts. The server returned HTTP 200 with `finish_reason=length`, 8,192 completion tokens and empty content, because the harmony analysis channel consumed the whole cap. Raising the cap to 32,768 produced 32,768 tokens of reasoning and still no content.
 
-The JSON grammar forced an object while the model tried to emit channel tokens, and the output degenerated into repetition. The two other llama.cpp builds on the machine predate the `--reasoning` flag and fail to start for this model, so the measured build was the only compatible runtime. No valid gpt-oss result exists, and no substitute was used for it.
+Reasoning off and low, server-default payloads, `enable_thinking`, `reasoning_effort`, `--reasoning-budget 0` and `--reasoning-format none` all failed. One shape returned HTTP 500 with `The model produced output that does not match the expected peg-native format`. Another moved the harmony control tokens into the content and still produced no valid JSON.
+
+The JSON grammar forced an object while the model tried to emit channel tokens. The output degenerated into repetition. Two other llama.cpp builds were tried. They predate the `--reasoning` flag and fail to start for this model, so the measured build was the only compatible runtime. No valid gpt-oss result exists, and no substitute was used for it.
 
 Nemotron was probed on two packets. The smallest fitted and took 261 seconds. The largest was 163,578 prompt tokens, was truncated at 8,192 completion tokens and returned invalid JSON after 1,654 seconds. One of the two was valid, and Nemotron was dropped before the held-out comparison.
 
 Qwen3.6 returned 48 valid results from 50 targets, and its two invalid results were retained as invalid.
 
-The product treats model output as untrusted. A whole-target generation retries without a fixed attempt cap until one result is accepted or the run is stopped, while `INFERENCE_MAX_ATTEMPTS` bounds multiview selection, rerank and request preparation, and the example sets it to three. A route with a provider attempt cap stops at that cap. Each rejected attempt is recorded as a target failure, no invalid result becomes a proposal, and an accepted result is never repaired. [Generation and validation](/docs/backend/inference/inference.md#generation-and-validation) states the contract. ByteShape returned no invalid result, which is a format-validity result, not a quality result.
+The product treats model output as untrusted. A whole-target generation retries without a fixed attempt cap until one result is accepted or the run is stopped. `INFERENCE_MAX_ATTEMPTS` bounds multiview selection, rerank and request preparation, and the example sets it to three. A route with a provider attempt cap stops at that cap.
+
+Each rejected attempt is recorded as a target failure. No invalid result becomes a proposal, and an accepted result is never repaired. [Generation and validation](/docs/backend/inference/inference.md#generation-and-validation) states the contract. ByteShape returned no invalid result, which is a format-validity result, not a quality result.
 
 ## The context estimate
 
@@ -206,7 +218,7 @@ The estimate exceeds both measured local ceilings, 131,072 and 163,840. It did n
 
 ## The applied keys
 
-The full run used Qwen3.8-27B IQ3-MIX on prompt version 9 and schema version 2, with two `q4_0` keys. The first key holds 131,072 tokens with MTP and two draft tokens. The second holds 163,840 tokens without MTP.
+The full run used Qwen3.8-27B IQ3-MIX on prompt version 9 and schema version 2, with two `q4_0` keys. The first key held 131,072 tokens with MTP and two draft tokens. The second held 163,840 tokens without MTP.
 
 The fit rule counted the rendered prompt tokens, added the 8,192-token output cap and 1,024 tokens of headroom, and compared the sum with each key's configured context and achieved maximum context. The first ordered key that fitted received the request, and the second key was loaded only when the first did not fit. A packet that fitted neither key was never truncated. [The fit rule](/docs/backend/inference/inference-scheduling.md#the-fit-rule) states the rule the product applies.
 
@@ -214,17 +226,19 @@ The two keys served 4,520 of the 4,543 targets in the full run. The other 23 pac
 
 ## What the numbers support
 
-The local hardware could hold the applied model and a long packet, and it could do so at a rate that finished the catalogue. In the held-out run MIX ran at 60.5 seconds per complete target and fitted all 150 packets at its first key. In the full run it served 4,520 of the 4,543 targets. ByteShape also fitted all 150 packets, with one recovered context-creation failure, and reached 16,922 to 16,926 MB of aggregate dedicated memory. MIX loaded with more VRAM headroom.
+The local hardware could hold the applied model and a long packet, and it could do so at a rate that finished the catalogue. In the held-out run MIX ran at 60.5 seconds per complete target and fitted all 150 packets at its first key. In the full run it served 4,520 of the 4,543 targets.
+
+ByteShape also fitted all 150 packets, with one recovered context-creation failure, and reached 16,922 to 16,926 MB of aggregate dedicated memory. MIX loaded with more VRAM headroom.
 
 Throughput did not decide the model. gpt-oss-20b was the fastest by decode in the fixed-prompt measurements and produced no valid result at all. Qwen3.6 was the fastest per complete target, at about half the wall clock, and the run did not use it. MIX and ByteShape were the same speed per target. A token rate or a wall clock says how long a model takes, not whether its output is right, and [held-out model quality](/docs/experiments/inference/held-out-model-quality.md) keeps those questions apart.
 
 ## Limitations
 
-The [Inference experiments](/docs/experiments/inference/README.md#limitations) overview states the limits shared by the category. This report keeps the two protocol differences and the counter caveats that change how its numbers are read.
+The [Inference experiments](/docs/experiments/inference/README.md#limitations) overview states the limits shared by the category. This log keeps the two protocol differences and the counter caveats that change how its numbers are read.
 
 The fixed-prompt table is one request per measurement with `cache_prompt=false`, so it excludes prefix reuse. The complete-target table includes prefix reuse, so the two tables are not directly comparable.
 
-The memory counters are aggregate sums over adapters and processes, and no per-adapter split was recorded. The measurement divided bytes by 1,048,576 for each MB figure and by 1,073,741,824 for each GB figure, and this report converts each such value to decimal MB and GB at the precision the counter recorded.
+The memory counters are aggregate sums over adapters and processes, and no per-adapter split was recorded. The measurement divided bytes by 1,048,576 for each MB figure and by 1,073,741,824 for each GB figure, and this log converts each such value to decimal MB and GB at the precision the counter recorded.
 
 The 393,216-token estimate is arithmetic over stored character counts, not a tokenizer measurement, and it cannot establish that any payload fits any key.
 
@@ -236,4 +250,4 @@ The full run is the only full-catalogue fit sample. A tokenizer-measured distrib
 
 A per-target split of prefill, decode and model load across the full run is untested. The recorded result gives counts and routes rather than a time split.
 
-Whether another llama.cpp build can produce a valid gpt-oss-20b answer is untested. No other build on the machine supports the reasoning flag.
+Whether another llama.cpp build can produce a valid gpt-oss-20b answer is untested. No other build that was tried supports the reasoning flag.

@@ -255,6 +255,8 @@ interface ServingArtifactPaths {
   study_fragment_projectable: number;
   study_fragment_unavailable: number;
   study_fragment_selection_required: number;
+  study_fragment_versions: number;
+  study_fragment_largest_member_set: number;
   study_fragment_bytes: number;
   study_fragment_build_wall_seconds: number;
   study_fragment_build_core_seconds: number;
@@ -269,12 +271,14 @@ export type ServingArtifactsReport =
       hub_pair_path: string;
       shared_centroid_path: string;
       shared_chunk_path: string;
+      shared_module_vector_path: string;
       search_group_count: number;
       search_block_count: number;
       chunk_count: number;
       outcomes_chunk_count: number;
       centroid_count: number;
-      neighbor_count: number;
+      module_vector_count: number;
+      module_without_vector_count: number;
     })
   | (ServingArtifactPaths & {
       embeddings_enabled: false;
@@ -283,12 +287,14 @@ export type ServingArtifactsReport =
       hub_pair_path: null;
       shared_centroid_path: null;
       shared_chunk_path: null;
+      shared_module_vector_path: null;
       search_group_count: null;
       search_block_count: null;
       chunk_count: null;
       outcomes_chunk_count: null;
       centroid_count: null;
-      neighbor_count: null;
+      module_vector_count: null;
+      module_without_vector_count: null;
     });
 
 /** The target, candidate and proposal counts one publication reports. */
@@ -678,6 +684,8 @@ export interface StoredFeedback {
     | "github_unavailable"
     | "publication_input_invalid"
     | null;
+  package_version: string | null;
+  dataset_identity: string | null;
   attachments: StoredAttachment[];
 }
 

@@ -23,28 +23,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Parse two course identities, delegate once, and print one JSON report line."""
     install()
     from course_explorer.comparison.commands import run_course_comparison_command
-    from course_explorer.config import (
-        embedding_configuration_for_site,
-        load_database_settings,
-        load_web_settings,
-    )
-    from course_explorer.serving_artifacts import ServingArtifacts
+    from course_explorer.serving_context import open_cli_context
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("course_a")
     parser.add_argument("course_b")
     args = parser.parse_args(argv)
-    settings = load_database_settings()
-    embedding = embedding_configuration_for_site(load_web_settings())
-    embeddings = ServingArtifacts.open(settings, embedding=embedding).embedding_reads()
-    report = run_course_comparison_command(
-        args.course_a,
-        args.course_b,
-        database_settings=settings,
-        embedding_settings=embedding,
-        hub=embeddings.hubs[0],
-        outcomes_hub=embeddings.hubs[1],
-    )
+    with open_cli_context() as context:
+        embeddings = context.artifacts.embedding_reads()
+        report = run_course_comparison_command(
+            args.course_a,
+            args.course_b,
+            database_settings=context.settings,
+            embedding_settings=context.embedding,
+            hub=embeddings.hubs[0],
+            outcomes_hub=embeddings.hubs[1],
+            projection=context.projection(),
+            session_factory=context.session_factory,
+        )
     print(report.model_dump_json())
     return 0
 

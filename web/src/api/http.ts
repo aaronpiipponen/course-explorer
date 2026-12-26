@@ -11,11 +11,38 @@ export class ApiError extends Error {
   }
 }
 
+/** One refused request whose site named how many seconds to wait before retrying. */
+export class BusyError extends ApiError {
+  retryAfterSeconds: number;
+
+  constructor(retryAfterSeconds: number) {
+    super("Too much traffic", 429);
+    this.name = "BusyError";
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+/** One prerequisite graph read whose compiled piece count is above the site's limit. */
+export class GraphTooLargeError extends ApiError {
+  constructor() {
+    super("Prerequisite graph too large", 422);
+    this.name = "GraphTooLargeError";
+  }
+}
+
 /** Decode one same-origin response, reporting a validation detail and any other status as an error. */
 async function decode<T>(response: Response): Promise<T> {
   if (!response.ok) {
     if (response.status === 422) {
       const payload: unknown = await response.json();
+      if (
+        payload &&
+        typeof payload === "object" &&
+        "reason" in payload &&
+        (payload as { reason?: unknown }).reason === "graph_too_large"
+      ) {
+        throw new GraphTooLargeError();
+      }
       const detail =
         payload && typeof payload === "object" && "detail" in payload
           ? (payload as { detail?: unknown }).detail
@@ -24,6 +51,12 @@ async function decode<T>(response: Response): Promise<T> {
         typeof detail === "string" ? detail : "Invalid request",
         response.status,
       );
+    }
+    if (response.status === 429) {
+      const header = response.headers.get("Retry-After") ?? "";
+      if (/^\d+$/u.test(header)) {
+        throw new BusyError(Number(header));
+      }
     }
     throw new ApiError(`Request failed (${response.status})`, response.status);
   }

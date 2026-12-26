@@ -1,4 +1,4 @@
-/** One client media-query reader for the app's width-dependent behaviour. */
+/** One client media-query reader for the app's width-dependent behavior. */
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 
 /**

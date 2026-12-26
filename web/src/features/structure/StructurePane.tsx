@@ -1,22 +1,15 @@
 /** Ordered programme composition of the tree, picker, confirmations and drawer. */
 import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, LayoutGroup } from "framer-motion";
-import type {
-  CatalogueModule,
-  CourseSummary,
-  ModuleSummary,
-} from "../../api/types";
+import { AnimatePresence, LayoutGroup, useIsPresent } from "framer-motion";
+import type { CatalogueModule, ModuleSummary } from "../../api/types";
 import { useProfileSelector } from "../../state/useProfileSelector";
-import { useCurrentProfileId } from "../../state/useCurrentProfile";
 import { ErrorNotice } from "../../shared/ErrorNotice";
 import { PickerOverlay } from "../../shared/PickerOverlay";
 import { useWording } from "../../shared/useWording";
+import { uiText } from "../../shared/wording";
 import { ModuleLookupBox } from "./ModuleLookupBox";
-import {
-  useProgrammeActions,
-  type ProgrammeMovePreview,
-} from "./useProgrammeActions";
+import { type ProgrammeMovePreview } from "./useProgrammeActions";
 import { AddProgrammeRow } from "./AddProgrammeRow";
 import { ModuleRemoveDialog } from "./ModuleRemoveDialog";
 import { ProgrammeConfirmDialog } from "./ProgrammeConfirmDialog";
@@ -36,47 +29,31 @@ import {
   useCourseDrag,
 } from "./useCourseDrag";
 import { moduleName } from "./presentation";
-import { moduleVersionKey } from "./moduleVersions";
 import {
   VERSION_CONFLICT,
   applyStructure,
-  sameIdList,
   type ProgrammeOperation,
 } from "./actions";
-import {
-  buildProgrammeForest,
-  courseHolders,
-  indexResolved,
-  programmeKey,
-  resolveStructure,
-  NO_CONTENT,
-  type PlacedContent,
-  type ResolvedNode,
-} from "./model";
-import { emptyEdits, type StructureEdits } from "./state";
+import { programmeKey, type ResolvedNode } from "./model";
 import {
   CourseMoveConfirmDialog,
-  useCourseMoveConfirm,
   type CourseMoveAnswer,
-  type CourseMoveRequest,
 } from "./CourseMoveConfirmDialog";
 import type { PulledCourse, PulledModule } from "./edits";
 import { scopeHoldsCompletion } from "./edits";
 import { useAction } from "../../shared/useAction";
-import { usePlacedContent } from "./usePlacedContent";
-import { useStructureEditor } from "./useStructureEditor";
+import { useStructureSession } from "./useStructureSession";
 import { useNotice } from "../../shared/useNotice";
+import { useUndo } from "../../shared/useUndo";
 import { usePhoneTabsOnClose } from "../../shared/usePhoneTabsOnClose";
 import { HelpLink, HelpTip, type HelpSection } from "../../shared/HelpTip";
+import { useDrawerRowAnchor } from "./useDrawerRowAnchor";
 import { ImportNotice } from "../imports/ImportNotice";
+import { useImportHelp } from "../imports/useImportHelp";
 import { forgetUnplacedReveal, settleUnplacedReveal } from "./reveal";
 import { ProfileTransfer } from "../profiles/ProfileTransfer";
 import { placePendingImport } from "../imports/placement";
-import {
-  pendingImportModuleIds,
-  pendingImportBlocked,
-  type ImportIssue,
-} from "../imports/plan";
+import { pendingImportBlocked, type ImportIssue } from "../imports/plan";
 import type { DisplayLanguage } from "../../state/types";
 
 type PickerMode = { kind: "add" } | { kind: "replace"; groupId: string };
@@ -104,65 +81,54 @@ type PendingResetPull = {
   moduleMoves: readonly PulledModule[];
 };
 
-function stringPlacements(placements: Record<string, string | null>): string[] {
-  return Object.entries(placements)
-    .filter(([, target]) => typeof target === "string")
-    .map(([id]) => id);
-}
-
-function dedupe(ids: readonly string[]): string[] {
-  return [...new Set(ids)];
-}
-
-const emptyProjection = (language: DisplayLanguage): ResolvedNode =>
-  resolveStructure(
-    buildProgrammeForest([], language),
-    emptyEdits(),
-    NO_CONTENT,
-    language,
-  );
-
 /** Render the Structure of studies tree, picker, confirmations and drawer. */
 export function StructurePane() {
-  const { store, value: programmeGroupIds } = useProfileSelector(
-    (state) => state.structure.programmeGroupIds,
-  );
-  const { value: choices } = useProfileSelector(
-    (state) => state.structure.choices,
-  );
-  const { value: coursePlacements } = useProfileSelector(
-    (state) => state.structure.coursePlacements,
-  );
-  const { value: modulePlacements } = useProfileSelector(
-    (state) => state.structure.modulePlacements,
-  );
-  const { value: moduleVersions } = useProfileSelector(
-    (state) => state.structure.moduleVersions,
-  );
+  const notice = useNotice();
+  const undo = useUndo();
+  const session = useStructureSession({
+    notify: (text, undoable) =>
+      undoable ? undo.show(text) : notice.show(text),
+  });
+  const {
+    store,
+    programmeGroupIds,
+    moduleVersions,
+    selected,
+    pendingPlanImport,
+    edits,
+    pending,
+    placed,
+    contentSelectionKey,
+    moveConfirm,
+    moveOpener,
+    programmes,
+    contentLoading,
+    contentError,
+    setResolutionError,
+    completeInput,
+    chosenProjection,
+    base,
+    selectionRequiredGroups,
+    versionSelectionRequired,
+    resolvedIndex,
+    freeCourses,
+    editor,
+  } = session;
+  const { choices, coursePlacements, modulePlacements } = edits;
   const { value: courseOrder } = useProfileSelector(
     (state) => state.structure.courseOrder,
-  );
-  const { value: selected } = useProfileSelector(
-    (state) => state.selectedCourseIds,
   );
   const { value: completedCourseIds } = useProfileSelector(
     (state) => state.completedCourseIds,
   );
-  const { value: pendingPlanImport } = useProfileSelector(
-    (state) => state.pendingPlanImport,
-  );
-  const pending = pendingPlanImport !== null;
   // A restored profile can hold a waiting plan beside saved edits, which placement leaves alone.
   const { value: importBlocked } = useProfileSelector((state) =>
     pendingImportBlocked(state),
   );
-  // A plan can hold a module the official rule does not name, which needs its own report.
-  const capturedModuleIds = useMemo(
-    () => (pendingPlanImport ? pendingImportModuleIds(pendingPlanImport) : []),
-    [pendingPlanImport],
-  );
-  const { language, t } = useWording();
-  const notice = useNotice();
+  const { language, t, tn } = useWording();
+  // The empty tab's import area has no help control of its own. Its sections join the tree help
+  // only while that area is visible.
+  const importHelp = useImportHelp();
   const [picker, setPicker] = useState<PickerMode | null>(null);
   const [confirmation, setConfirmation] = useState<PendingConfirmation | null>(
     null,
@@ -176,62 +142,9 @@ export function StructurePane() {
   const treeRef = useRef<HTMLDivElement>(null);
   const confirmationOpener = useRef<HTMLElement | null>(null);
   const pickerOpener = useRef<HTMLElement | null>(null);
-  const edits = useMemo(
-    () => ({ choices, coursePlacements, modulePlacements }),
-    [choices, coursePlacements, modulePlacements],
-  );
-  // One hydration owner loads every report and summary the tree needs, programmes included.
-  const placed = usePlacedContent(
-    useMemo(
-      () => dedupe([...selected, ...stringPlacements(coursePlacements)]),
-      [selected, coursePlacements],
-    ),
-    useMemo(
-      () =>
-        dedupe([
-          ...programmeGroupIds,
-          ...stringPlacements(modulePlacements),
-          ...capturedModuleIds,
-        ]),
-      [programmeGroupIds, modulePlacements, capturedModuleIds],
-    ),
-    moduleVersions,
-    pending,
-  );
-  const contentSelectionKey = useMemo(
-    () => moduleVersionKey(moduleVersions),
-    [moduleVersions],
-  );
-  // One confirmation lists the courses an addition pulls out of the nodes they are in.
-  const moveConfirm = useCourseMoveConfirm();
-  const moveOpener = useRef<HTMLElement | null>(null);
-  const confirmMoves = (
-    request: CourseMoveRequest,
-  ): Promise<CourseMoveAnswer> => {
-    moveOpener.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    return moveConfirm.confirm(request);
-  };
-  const programmes = useProgrammeActions(
-    placed.content,
-    placed.extend,
-    confirmMoves,
-    placed.datasetIdentity,
-    contentSelectionKey,
-  );
-  const [loadedOnce, setLoadedOnce] = useState(false);
-  useEffect(() => {
-    if (!placed.loading) setLoadedOnce(true);
-  }, [placed.loading]);
-  const [resolutionError, setResolutionError] = useState<Error | null>(null);
   const [importIssues, setImportIssues] = useState<
     readonly ImportIssue[] | null
   >(null);
-  // Only the first load shows a skeleton tree. A pending plan holds the tree until placement.
-  const contentLoading = pending || (!loadedOnce && placed.loading);
-  const contentError = placed.error ?? resolutionError;
   // A notice that links Unplaced studies can arrive before the tree or its content, so the
   // request waits here until the row exists.
   useEffect(() => {
@@ -239,126 +152,6 @@ export function StructurePane() {
     settleUnplacedReveal(treeRef.current);
   }, [contentLoading, contentError]);
   useEffect(() => () => forgetUnplacedReveal(), []);
-  // One display input is complete when every programme report and every string placement it
-  // references exists, except a root the server still needs an explicit version for. Completeness
-  // is checked by identity before any forest is built.
-  const completeInput = useMemo(() => {
-    if (contentLoading || contentError) return null;
-    const required = new Set(placed.versionSelectionRequiredIds);
-    if (
-      programmeGroupIds.some(
-        (id) => !required.has(id) && !placed.content.reports[id],
-      )
-    )
-      return null;
-    if (
-      stringPlacements(edits.modulePlacements).some(
-        (id) => !required.has(id) && !placed.content.reports[id],
-      )
-    )
-      return null;
-    if (
-      Object.entries(edits.coursePlacements).some(
-        ([id, target]) =>
-          typeof target === "string" && !placed.content.courses.has(id),
-      )
-    )
-      return null;
-    return {
-      datasetIdentity: placed.datasetIdentity,
-      programmeGroupIds,
-      edits,
-      content: placed.content,
-    };
-  }, [
-    contentLoading,
-    contentError,
-    placed.datasetIdentity,
-    placed.content,
-    placed.versionSelectionRequiredIds,
-    programmeGroupIds,
-    edits,
-  ]);
-  // A complete input is held across a changed selection, so a chosen module or version keeps the
-  // previous forest on screen while its reports load. Only a dataset or profile change drops it.
-  const currentProfileId = useCurrentProfileId();
-  const [lastComplete, setLastComplete] = useState<{
-    profileId: string;
-    datasetIdentity: string;
-    programmeGroupIds: readonly string[];
-    edits: StructureEdits;
-    content: PlacedContent;
-  } | null>(null);
-  useEffect(() => {
-    if (!completeInput) return;
-    setLastComplete({
-      profileId: currentProfileId,
-      datasetIdentity: completeInput.datasetIdentity,
-      programmeGroupIds: completeInput.programmeGroupIds,
-      edits: completeInput.edits,
-      content: completeInput.content,
-    });
-  }, [completeInput, currentProfileId]);
-  const chosen =
-    completeInput ??
-    (lastComplete &&
-    lastComplete.profileId === currentProfileId &&
-    lastComplete.datasetIdentity === placed.datasetIdentity
-      ? lastComplete
-      : null);
-  // The language projects the chosen input, so held content follows the live language.
-  const chosenProjection = useMemo(
-    () =>
-      chosen
-        ? resolveStructure(
-            buildProgrammeForest(
-              chosen.programmeGroupIds.flatMap((id) => {
-                const report = chosen.content.reports[id];
-                return report ? [report] : [];
-              }),
-              language,
-            ),
-            chosen.edits,
-            chosen.content,
-            language,
-          )
-        : null,
-    [chosen, language],
-  );
-  const holders = useMemo(
-    () => (chosenProjection ? courseHolders(chosenProjection) : null),
-    [chosenProjection],
-  );
-  useEffect(() => {
-    if (!holders) return;
-    const snapshot = store.getSnapshot();
-    const current =
-      snapshot.profiles[snapshot.currentProfileId].state.structure
-        .courseHolders;
-    if (JSON.stringify(current ?? {}) === JSON.stringify(holders)) return;
-    store.updateCurrent((state) => ({
-      ...state,
-      structure: { ...state.structure, courseHolders: holders },
-    }));
-  }, [holders, store]);
-  const base = chosenProjection ?? emptyProjection(language);
-  // Root groups needing a version come from the server's own settlement, while nested groups come
-  // from selected, unsuppressed references in the resolved projection. This one gate suspends
-  // pending placement, reconciliation and editing, and keeps the required pickers reachable. A
-  // reference the stored edits remove renders nothing, so it needs no selection and asks for none.
-  const selectionRequiredGroups = useMemo(
-    () =>
-      dedupe([
-        ...placed.versionSelectionRequiredIds,
-        ...(pending ? [] : base.versionSelectionRequiredIds),
-      ]),
-    [
-      placed.versionSelectionRequiredIds,
-      base.versionSelectionRequiredIds,
-      pending,
-    ],
-  );
-  const versionSelectionRequired = selectionRequiredGroups.length > 0;
   /**
    * Place one pending study plan in a single write once its ordinary reads have settled, no
    * required root or nested group needs an explicit version, and the profile holds no saved
@@ -409,33 +202,6 @@ export function StructurePane() {
     versionSelectionRequired,
     store,
   ]);
-  const resolvedIndex = useMemo(() => indexResolved(base), [base]);
-  const freeIds = useMemo(
-    () =>
-      selected.filter(
-        (id) => !base.subtree.some((course) => course.group_id === id),
-      ),
-    [selected, base],
-  );
-  const freeCourses = useMemo(
-    () =>
-      freeIds
-        .map((id) => placed.content.courses.get(id))
-        .filter((course): course is CourseSummary => course !== undefined),
-    [freeIds, placed.content],
-  );
-  const editor = useStructureEditor({
-    resolved: base,
-    edits,
-    freeIds,
-    content: placed.content,
-    extend: placed.extend,
-    notify: notice.show,
-    confirmMoves,
-    contentDatasetIdentity: placed.datasetIdentity,
-    contentSelectionKey,
-    locked: selectionRequiredGroups.length > 0,
-  });
   // The displayed holders and their direct courses are read once for hit testing and for drawing,
   // with the saved rank applied after the free Unplaced summaries merge in.
   const dragHolders = useMemo(
@@ -502,63 +268,6 @@ export function StructurePane() {
     inputKey: dragInputKey,
     onDrop: editor.dropCourse,
   });
-  const renderedStructureKey = useMemo(
-    () =>
-      JSON.stringify([
-        programmeGroupIds,
-        choices,
-        coursePlacements,
-        modulePlacements,
-        contentSelectionKey,
-      ]),
-    [
-      programmeGroupIds,
-      choices,
-      coursePlacements,
-      modulePlacements,
-      contentSelectionKey,
-    ],
-  );
-  useEffect(() => {
-    // Only a current complete projection supplies placed identities, never the held fallback.
-    if (!completeInput || !chosenProjection) return;
-    // A root that still needs an explicit version owns no reconciled subtree yet.
-    if (selectionRequiredGroups.length > 0) return;
-    const renderedKey = renderedStructureKey;
-    const placedCourseIds = chosenProjection.subtree.map(
-      (course) => course.group_id,
-    );
-    applyStructure(store, (state) => {
-      if (state.pendingPlanImport !== null) return null;
-      const structure = state.structure;
-      const latestKey = JSON.stringify([
-        structure.programmeGroupIds,
-        structure.choices,
-        structure.coursePlacements,
-        structure.modulePlacements,
-        moduleVersionKey(structure.moduleVersions),
-      ]);
-      if (latestKey !== renderedKey) return null;
-      if (sameIdList(placedCourseIds, structure.placedCourseIds)) return null;
-      return {
-        next: {
-          programmeGroupIds: [...structure.programmeGroupIds],
-          choices: structure.choices,
-          coursePlacements: structure.coursePlacements,
-          modulePlacements: structure.modulePlacements,
-          moduleVersions: { ...structure.moduleVersions },
-          placedCourseIds,
-          courseOrder: [...structure.courseOrder],
-        },
-      };
-    });
-  }, [
-    chosenProjection,
-    completeInput,
-    renderedStructureKey,
-    selectionRequiredGroups,
-    store,
-  ]);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const drawerOpener = useRef<HTMLElement | null>(null);
@@ -574,11 +283,11 @@ export function StructurePane() {
   useEffect(() => {
     if (
       activeKey !== null &&
-      chosen !== null &&
+      chosenProjection !== null &&
       !resolvedIndex.byKey.has(activeKey)
     )
       setActiveKey(null);
-  }, [activeKey, chosen, resolvedIndex]);
+  }, [activeKey, chosenProjection, resolvedIndex]);
   const drawerResolved =
     active?.node.kind === "unplaced"
       ? unplacedTarget(active, freeCourses)
@@ -595,11 +304,17 @@ export function StructurePane() {
     [programmeGroupIds],
   );
   const open = activeKey !== null;
+  const captureDrawerAnchor = useDrawerRowAnchor(open, activeKey);
+  // An exiting tab keeps its drawer state until AnimatePresence unmounts it, so the page-wide flag
+  // that places the carousel's next arrow beside the drawer drops as soon as the pane stops being
+  // present. The arrow then returns with the drawer instead of waiting beside an empty gap.
+  const present = useIsPresent();
+  const drawerRaised = open && present;
   usePhoneTabsOnClose(open);
   useEffect(() => {
-    document.body.classList.toggle("structure-drawer-open", open);
+    document.body.classList.toggle("structure-drawer-open", drawerRaised);
     return () => document.body.classList.remove("structure-drawer-open");
-  }, [open]);
+  }, [drawerRaised]);
   const openPicker = (mode: PickerMode) => {
     if (versionSelectionRequired) return;
     pickerOpener.current =
@@ -638,16 +353,20 @@ export function StructurePane() {
   const selectVersion = (groupId: string, module: CatalogueModule) =>
     runPick(() => {
       // One picker selection owns its entry, and every other saved value stays untouched.
-      store.updateCurrent((state) => ({
-        ...state,
-        structure: {
-          ...state.structure,
-          moduleVersions: {
-            ...state.structure.moduleVersions,
-            [groupId]: module.source_version_id,
-          },
-        },
-      }));
+      store.recordStep(
+        (messageLanguage) => uiText(messageLanguage, "Module version choice"),
+        () =>
+          store.updateCurrent((state) => ({
+            ...state,
+            structure: {
+              ...state.structure,
+              moduleVersions: {
+                ...state.structure.moduleVersions,
+                [groupId]: module.source_version_id,
+              },
+            },
+          })),
+      );
     });
   const pick = (module: CatalogueModule) =>
     runPick(() => {
@@ -798,6 +517,10 @@ export function StructurePane() {
    */
   const openReset = (groupId: string) => {
     if (versionSelectionRequired) return;
+    const opener =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     if (
       scopeHoldsCompletion(
         resolvedIndex,
@@ -805,30 +528,37 @@ export function StructurePane() {
         completedCourseIds,
       )
     ) {
-      openConfirmation({
-        operation: "reset",
-        groupId,
-        replacementGroupId: null,
-        moduleVersions: null,
-        moves: [],
-        moduleMoves: [],
-      });
-      return;
-    }
-    setAttempt("reset");
-    void programmes.moves({ kind: "reset", groupId }).then((preview) => {
-      if (!preview) return;
-      if (preview.moves.length === 0 && preview.moduleMoves.length === 0) {
-        openConfirmation({
+      openConfirmation(
+        {
           operation: "reset",
           groupId,
           replacementGroupId: null,
           moduleVersions: null,
           moves: [],
           moduleMoves: [],
-        });
+        },
+        opener,
+      );
+      return;
+    }
+    setAttempt("reset");
+    void programmes.moves({ kind: "reset", groupId }).then((preview) => {
+      if (!preview) return;
+      if (preview.moves.length === 0 && preview.moduleMoves.length === 0) {
+        openConfirmation(
+          {
+            operation: "reset",
+            groupId,
+            replacementGroupId: null,
+            moduleVersions: null,
+            moves: [],
+            moduleMoves: [],
+          },
+          opener,
+        );
         return;
       }
+      confirmationOpener.current = opener;
       askResetPull(groupId, false, preview);
     });
   };
@@ -858,8 +588,8 @@ export function StructurePane() {
     focusOpener(confirmationOpener.current);
   };
   const closeDrawer = () => {
-    setActiveKey(null);
     const opener = drawerOpener.current;
+    setActiveKey(null);
     drawerOpener.current = null;
     if (opener?.isConnected)
       requestAnimationFrame(() => opener.focus({ preventScroll: true }));
@@ -869,10 +599,12 @@ export function StructurePane() {
       closeDrawer();
       return;
     }
-    drawerOpener.current =
+    const opener =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
+    drawerOpener.current = opener;
+    captureDrawerAnchor(opener);
     setActiveKey(key);
   };
   const renderNode = (
@@ -948,65 +680,88 @@ export function StructurePane() {
   );
   const help: readonly HelpSection[] = [
     {
-      heading: t("structure"),
-      items: [
-        {
-          term: (
-            <HelpLink href="/docs#guide-structure/adding-a-programme">
-              {t("Add programme")}
-            </HelpLink>
-          ),
-          text: t(
-            "Add a degree programme or module by name or code. Choose an exact version when several are offered. Open a module row to choose alternatives or add courses through its drawer.",
-          ),
-        },
-        {
-          term: (
-            <HelpLink href="/docs#guide-structure/unplaced-studies">
-              {t("Unplaced studies")}
-            </HelpLink>
-          ),
-          text: t(
-            "Holds selected courses with no place in a programme or module. Add a course here from its course menu, then place it where you want it. A course appears in one place and its completion is shared across tabs.",
-          ),
-        },
-      ],
+      heading: (
+        <HelpLink href="/docs/guide-structure#adding-a-programme">
+          {t("Structure")}
+        </HelpLink>
+      ),
+      body: (
+        <>
+          <p>
+            {tn(
+              "{link} or module by name or code. Choose an exact version when several are offered. Open a module row to choose alternatives or add courses through its drawer.",
+              {
+                link: (
+                  <HelpLink href="/docs/guide-structure#adding-a-programme">
+                    {t("Add a degree programme")}
+                  </HelpLink>
+                ),
+              },
+            )}
+          </p>
+          <p>
+            {tn(
+              "{link} holds selected courses with no place in a programme or module. Add a course here from its course menu, then place it where you want it. A course appears in one place and its completion is shared across tabs.",
+              {
+                link: (
+                  <HelpLink href="/docs/guide-structure#unplaced-studies">
+                    {t("Unplaced studies")}
+                  </HelpLink>
+                ),
+              },
+            )}
+          </p>
+        </>
+      ),
     },
     {
-      heading: t("editing"),
-      items: [
-        {
-          term: (
-            <HelpLink href="/docs#guide-structure-edit/dragging-courses-and-card-order">
-              {t("Dragging courses")}
-            </HelpLink>
-          ),
-          text: t(
-            "On desktop, drag a course card to move or reorder it. On a touch screen, hold until the card lifts, then drag. The outline marks the drop position. Hold near the top or bottom to scroll. Dropping asks no confirmation, and a completed course keeps its completion.",
-          ),
-        },
-        {
-          term: (
-            <HelpLink href="/docs#guide-structure-edit/resetting-a-part">
-              {t("Reset programme")}
-            </HelpLink>
-          ),
-          text: t(
-            "The programme menu and the module drawer restore official content through a confirmation. Reset preserves completed courses. Reset all also clears completions held by the affected part. Read the confirmation before resetting, replacing or deleting a part.",
-          ),
-        },
-        {
-          term: (
-            <HelpLink href="/docs#guide-profiles">
-              {t("Profiles and import")}
-            </HelpLink>
-          ),
-          text: t(
-            "Your programmes, choices, placements and card order are saved in this browser's profile. Use the profile panel to export or import a plan. With no programme added, the import area is also shown below Add programme.",
-          ),
-        },
-      ],
+      heading: (
+        <HelpLink href="/docs/guide-structure-edit#dragging-courses-and-card-order">
+          {t("Editing")}
+        </HelpLink>
+      ),
+      body: (
+        <>
+          <p>
+            {tn(
+              "On desktop, {link} a course card to move or reorder it. On a touch screen, hold until the card lifts, then drag. The outline marks the drop position. Hold near the top or bottom to scroll. Dropping asks no confirmation, and a completed course keeps its completion.",
+              {
+                link: (
+                  <HelpLink href="/docs/guide-structure-edit#dragging-courses-and-card-order">
+                    {t("drag")}
+                  </HelpLink>
+                ),
+              },
+            )}
+          </p>
+          <p>
+            {tn(
+              "The programme menu and the module drawer {link} through a confirmation. Reset preserves completed courses. Reset all also clears completions held by the affected part. Read the confirmation before resetting, replacing or deleting a part.",
+              {
+                link: (
+                  <HelpLink href="/docs/guide-structure-edit#resetting-a-part">
+                    {t("restore official content")}
+                  </HelpLink>
+                ),
+              },
+            )}
+          </p>
+          <p>
+            {tn(
+              "Your programmes, choices, placements and card order are saved in this browser's {link}. Use the profile panel to export or import a plan. With no programme added, the import area is also shown below Add programme.",
+              {
+                link: (
+                  <HelpLink href="/docs/guide-profiles">
+                    {t("profile")}
+                  </HelpLink>
+                ),
+              },
+            )}
+          </p>
+        </>
+      ),
     },
+    ...(programmeGroupIds.length === 0 ? importHelp : []),
   ];
   return (
     <main

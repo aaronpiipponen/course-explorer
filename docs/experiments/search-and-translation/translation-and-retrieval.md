@@ -2,7 +2,9 @@
 
 The TranslateGemma 12B evaluation asked whether machine translations keep their official counterparts retrievable by embedding similarity.
 
-**Evidence status:** Observational. **Run date:** 13 September 2026.
+**Development log.** Runs of 13 September 2026. One translation model and one retrieval scorer ran, with no second translation candidate, and the generation time is one timing sample.
+
+**Outcome:** Adopted. It returned 59 of 60 top-1 with a mean reciprocal rank of 0.9875, and every cell cleared the 0.80 floor.
 
 The evaluation measures retrieval utility. It measures whether a translated [teaching text](/docs/reference/glossary.md#capture-and-data-preparation) field points at the official text in the other language strongly enough for an embedding to retrieve it. Fluency, adequacy, terminology and reader preference are outside the measurement.
 
@@ -12,11 +14,13 @@ The [translation stage](/docs/backend/text-and-vectors/translation.md) fills a m
 
 The evaluation asks whether a generated translation is close enough to its official counterpart that the counterpart ranks first among the official texts of the same field and target language. The generated text is the query. The official text in the other language is the only correct answer. The other nine official texts in the cell are distractors.
 
-That construction is a retrieval proxy. A retrieval proxy is a stand-in task that scores a translation by whether retrieval finds the right official text, rather than by human judgement. Here the proxy is within-cell retrieval, with 10 official targets in competition and the paired target as the correct one.
+That construction is a retrieval proxy. A retrieval proxy is a stand-in task that scores a translation by whether retrieval finds the right official text, rather than by human judgment. Here the proxy is within-cell retrieval, with 10 official targets in competition and the paired target as the correct one.
 
-An embedding is a vector of numbers that represents the meaning of a text. Cosine similarity measures the angle between two vectors and ranges from -1 to 1. BGE-M3 returns 1,024-component vectors, and the product's semantic search measures cosine similarity. Comparison and recommendations subtract the hub of the field, the outcomes hub for learning outcomes, while semantic search subtracts the embedding hub, a mean of catalogue unit vectors. The proxy uses raw cosine and subtracts neither hub.
+An embedding is a vector of numbers that represents the meaning of a text. Cosine similarity measures the angle between two vectors and ranges from -1 to 1. BGE-M3 returns 1,024-component vectors, and the product's semantic search measures cosine similarity.
 
-The proxy cannot read the translation. A fluent translation can use different vocabulary and rank below a distractor. A poor translation can stay close to the official text and rank first. The result is evidence about retrieval utility only.
+Comparison and recommendations subtract the hub of the field, the outcomes hub for learning outcomes. Semantic search subtracts the embedding hub, a mean of catalogue unit vectors. The proxy uses raw cosine and subtracts neither hub.
+
+The proxy cannot read the translation. A fluent translation can use different vocabulary and rank below a distractor. A poor translation can stay close to the official text and rank first. The result covers retrieval utility only.
 
 ## The evaluation setup
 
@@ -37,9 +41,13 @@ The evaluation crossed three fields with two target languages. A cell is one fie
 
 ### Cohort and selection
 
-The catalogue snapshot held 11,086 courses and 58,962 teaching-text chunks. Of the courses, 4,543 were active. The cohort covered every canonical course, active and inactive, once through its [representative version](/docs/backend/catalogue/representative-versions.md). A case entered a cell only when the representative version held official text in the source language and official text in the target language for the same field. A field with official text in one language only could not supply a label and was not a case.
+The catalogue snapshot held 11,086 courses and 58,962 teaching-text chunks. Of the courses, 4,543 were active. The cohort covered every canonical course, active and inactive, once through its [representative version](/docs/backend/catalogue/representative-versions.md).
 
-Within each cell, candidates were ordered by an evaluation ID. The ID is a one-way hash of the split seed, the course unit id, the field and the target language, so it is stable and carries no readable identity. The first candidate for a target text hash was kept, and further exact duplicates of the same target text were dropped, so no cell held the same official target twice. The first 10 remaining candidates became the cases. The split is deterministic, not a random sample.
+A case entered a cell only when the representative version held official text in the source language and official text in the target language for the same field. A field with official text in one language only could not supply a label and was not a case.
+
+Within each cell, candidates were ordered by an evaluation ID. The ID is a one-way hash of the split seed, the course unit id, the field and the target language, so it is stable and carries no readable identity. The first candidate for a target text hash was kept.
+
+Further exact duplicates of the same target text were dropped, so no cell held the same official target twice. The first 10 remaining candidates became the cases. The split is deterministic, not a random sample.
 
 The result was 60 cases, 10 per cell. At the run, the translation selection held 9,916 pending representative cells with a same-field source, covering 5,171,027 source characters.
 
@@ -106,7 +114,9 @@ Scoring embedded the 60 generated texts and the 60 official target texts in one 
 
 The configuration hash covers the model, the artifact checksum, the dimension, the pooling, the normalization and the runtime revision. It excludes the request timeout, the context and the batch size. A change to one of the covered values changes vector identity. A change to the excluded values changes how the work is sent.
 
-The product's embedding stage makes 1,200-character chunks with a 120-character overlap, and semantic search subtracts the embedding hub before ranking them. A chunk is one piece of a field's text. The proxy does neither. It embeds each generated text and each official target as one input and compares raw cosine. Its values are not the product's hub-centred scores. Raw BGE-M3 vectors share a common direction, so raw cosines are high even for unrelated texts. The absolute values are not a quality scale.
+The product's embedding stage makes 1,200-character chunks with a 120-character overlap. Semantic search subtracts the embedding hub before ranking them. A chunk is one piece of a field's text.
+
+The proxy does neither. It embeds each generated text and each official target as one input and compares raw cosine. Its values are not the product's hub-centered scores. Raw BGE-M3 vectors share a common direction, so raw cosines are high even for unrelated texts. The absolute values are not a quality scale.
 
 ### What was measured
 
@@ -136,7 +146,7 @@ Five cells returned top-1 on all 10 cases. The Finnish name cell returned nine o
 
 The overall result was 59 of 60 top-1, a rate of 0.9833, and an overall mean reciprocal rank of 0.9875.
 
-The mean paired cosine was lowest in the Finnish name cell, 0.6940. The other five cells ranged from 0.8627 to 0.9154. Observed: the one miss and the lowest paired cosine fall in the same cell. The evaluation does not establish a cause.
+The mean paired cosine was lowest in the Finnish name cell, 0.6940. The other five cells ranged from 0.8627 to 0.9154. The one miss and the lowest paired cosine fall in the same cell. The run does not establish a cause.
 
 The chart plots the top-1 rate and the mean reciprocal rank for the six cells.
 
@@ -176,7 +186,7 @@ The projection rests on these assumptions.
 
 The selected value is the character-based projection because it was larger. It is 27,223.8 seconds, below the 604,800-second ceiling, or seven days.
 
-Interpretation: the projection says the full pending workload fits the ceiling if the sample rate holds. It is not a measured full-run duration.
+The projection says the full pending workload fits the ceiling if the sample rate holds. It is not a measured full-run duration.
 
 ## Batch sizes and the embedding runtime
 
@@ -191,17 +201,19 @@ The scored run made every embedding request to the CPU-only BGE-M3 service on a 
 
 Peak resident memory is the highest resident memory of the embedding process. Idle CPU is the CPU use while the service was idle. Warm p95 is the 95th percentile of request latency after warmup, and it covers one embedding request rather than a search. The 120-text probe is the time to embed 120 texts.
 
-A launch that leaves the logical and physical batch sizes unset embeds no text longer than 512 tokens whole. Some generated and official texts exceed 512 tokens, so the batch capacity decides whether they can be embedded in full. Setting the context and both batch sizes to 2,048 embeds each text whole, and the scored run embedded every generated and official target text whole.
+A launch that leaves the logical and physical batch sizes unset embeds no text longer than 512 tokens whole. Some generated and official texts exceed 512 tokens, so the batch capacity decides whether they can be embedded in full. Setting the context and both batch sizes to 2,048 embeds each text whole. The scored run embedded every generated and official target text whole.
 
 Scoring observed contention on the embedding service. `EMBEDDING_REQUEST_TIMEOUT_SECONDS` validates as a finite value greater than 0 and at most 600 seconds, and the scoring run used 600 seconds. The timeout, the context and the batch sizes are outside the configuration hash that identifies vector semantics.
 
 ## What the result supports
 
-Interpretation: TranslateGemma 12B preserved retrieval on this cohort. The result supports its use for the translation stage, within the limits below. It does not show that the translations are good by human standards, and it does not show that 12B is the best available model.
+TranslateGemma 12B preserved retrieval on this cohort, which supports using it for the translation stage within the limits below. It does not show that the translations are good by human standards, and it does not show that 12B is the best available model.
 
 The Finnish name cell is the weak point in this cohort. With 10 cases, one case moves the cell rate by 0.10. The cell is above the 0.80 floor. The result does not show why the miss happened.
 
-The proxy is easier than the product's full search. It chooses among 10 official targets, not among 11,086 courses or 58,962 chunks. It uses raw cosine and whole fields, not the product's hub-centred chunk search. A translation that passes here can rank poorly in the full search. The [exact and approximate semantic retrieval](/docs/experiments/search-and-translation/semantic-retrieval.md) report covers the product's search read path, and the [lexical matching equivalence and collation](/docs/experiments/search-and-translation/lexical-matching-and-collation.md) report covers the lexical side.
+The proxy is easier than the product's full search. It chooses among 10 official targets, not among 11,086 courses or 58,962 chunks. It uses raw cosine and whole fields, not the product's hub-centered chunk search. A translation that passes here can rank poorly in the full search.
+
+The [exact and approximate semantic retrieval](/docs/experiments/search-and-translation/semantic-retrieval.md) log covers the product's search read path, and the [lexical matching equivalence and collation](/docs/experiments/search-and-translation/lexical-matching-and-collation.md) log covers the lexical side.
 
 The absolute cosine values are not a quality scale. The paired values are high because the vectors share a common direction. The ranking, not the absolute value, is the result.
 
@@ -228,8 +240,12 @@ The 27B candidate was the next step only if 12B failed a floor, and conditional 
 
 - Whether TranslateGemma 27B at Q4_K_M raises the Finnish name cell or the overall mean reciprocal rank above the 12B result. Untested.
 - Whether a conditional fine-tune changes the result. Untested.
-- Whether these translations preserve retrieval in the product's chunked, hub-centred semantic search over the full catalogue. Untested.
+- Whether these translations preserve retrieval in the product's chunked, hub-centered semantic search over the full catalogue. Untested.
 - Whether a human rating of fluency, terminology and adequacy agrees with the retrieval proxy. Untested.
 - Whether the full pass duration, which was not recorded, matched the 27,223.8-second projection. Untested.
 
-After the evaluation, the 12B model ran the full translation pass over every missing representative field. The pass filled every translatable gap, and the remaining per-language absence is source absence, not a failed translation. After the import, all 58,962 chunks across 11,086 representative versions were embedded, and a rerun over the same data generated nothing. The translation run produced and transferred no vectors. The full pass recorded no end-to-end duration, so 27,223.8 seconds is a projection, not a measured duration. The evaluation itself wrote no database row and overwrote no official text, and its 60-case output was not imported.
+After the evaluation, the 12B model ran the full translation pass over every missing representative field. The pass filled every translatable gap. The remaining per-language absence is source absence, not a failed translation.
+
+After the import, all 58,962 chunks across 11,086 representative versions were embedded. A rerun over the same data generated nothing. The translation run produced and transferred no vectors.
+
+The full pass recorded no end-to-end duration, so 27,223.8 seconds is a projection, not a measured duration. The evaluation itself wrote no database row and overwrote no official text. Its 60-case output was not imported.

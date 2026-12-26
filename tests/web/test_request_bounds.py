@@ -37,3 +37,23 @@ def test_feature_routes_refuse_inputs_over_the_configured_bounds() -> None:
         ).status_code
         == 422
     )
+    assert (
+        client.post(
+            "/api/prerequisites-covered",
+            json={
+                "selected_courses": ["course-group-a"] * (web.web_request_max_course_items + 1),
+            },
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/next-courses",
+            json={
+                "display_language": "en",
+                "basis": "custom",
+                "custom_courses": ["course-group-a"] * (web.web_request_max_course_items + 1),
+            },
+        ).status_code
+        == 422
+    )

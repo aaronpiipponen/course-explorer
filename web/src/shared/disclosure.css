@@ -1,4 +1,4 @@
-/** Grid-clipped disclosure motion shared by route and member panels. */
+/** Grid-clipped disclosure motion shared by the route panel. */
 .disclosure {
   display: grid;
   grid-template-rows: 0fr;
@@ -11,10 +11,8 @@
   grid-template-rows: 1fr;
   opacity: 1;
 }
-.disclosure.anim {
-  transition:
-    grid-template-rows var(--phone-rise-duration) var(--phone-rise-ease),
-    opacity var(--phone-rise-duration) var(--phone-rise-ease);
+.disclosure.instant {
+  transition: none;
 }
 .disclosure.open:not(.anim) > .panelclip {
   overflow: visible;

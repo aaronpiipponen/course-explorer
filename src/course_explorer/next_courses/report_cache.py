@@ -14,8 +14,7 @@ import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from course_explorer.next_courses.service import NextCourseMode
-from course_explorer.prerequisite.commands import PrerequisiteCalculationBasis
+from course_explorer.next_courses.service import DiscoveryBasis, NextCourseMode
 from course_explorer.search.lookup import DisplayLanguage
 from course_explorer.shared_cache import SharedByteCache
 
@@ -29,7 +28,8 @@ class NextCourseReportKey:
 
     selected_group_ids: tuple[str, ...]
     completed_group_ids: tuple[str, ...]
-    basis: PrerequisiteCalculationBasis
+    custom_group_ids: tuple[str, ...]
+    basis: DiscoveryBasis
     mode: NextCourseMode
     display_language: DisplayLanguage
     include_inferred: bool
@@ -43,7 +43,8 @@ class NextCourseRawKey:
 
     selected_inputs: tuple[str, ...]
     completed_inputs: tuple[str, ...]
-    basis: PrerequisiteCalculationBasis
+    custom_inputs: tuple[str, ...]
+    basis: DiscoveryBasis
     mode: NextCourseMode
     display_language: DisplayLanguage
     include_inferred: bool
@@ -106,6 +107,7 @@ def _canonical_bytes(key: NextCourseReportKey) -> bytes:
             [
                 list(key.selected_group_ids),
                 list(key.completed_group_ids),
+                list(key.custom_group_ids),
                 str(key.basis),
                 str(key.mode),
                 key.display_language,
@@ -126,6 +128,7 @@ def _raw_bytes(key: NextCourseRawKey) -> bytes:
             [
                 list(key.selected_inputs),
                 list(key.completed_inputs),
+                list(key.custom_inputs),
                 str(key.basis),
                 str(key.mode),
                 key.display_language,

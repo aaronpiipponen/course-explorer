@@ -1,17 +1,18 @@
-"""Machine-readable next-course discovery for a selected/completed course basis.
+"""Machine-readable next-course discovery for a selected, completed or custom course basis.
 
 Usage:
     uv run python scripts/next_courses.py --display-language {fi|en}
-        [--completed ID]... [--selected ID]... [--basis {completed|selected}]
+        [--completed ID]... [--selected ID]... [--custom ID]...
+        [--basis {completed|selected|custom}]
         [--mode {all|at_least_one}] [--include-inferred]
         [--active-only | --all-courses]
 
 The script is an adapter over `course_explorer.next_courses.commands.run_next_courses_command`
-and prints exactly one JSON report line. `--selected`/`--completed` accept canonical group IDs or
-exact official codes. Without `--selected` the completed set is also the selected set, and
-`--basis selected` then uses it. The default basis is the completed subset, the default mode is
+and prints exactly one JSON report line. `--selected`/`--completed`/`--custom` accept canonical
+group IDs or exact official codes. Without `--selected` the completed set is also the selected set,
+and `--basis selected` then uses it. The default basis is the completed subset, the default mode is
 `all`, and the default activity scope is active courses only (`--all-courses` returns inactive
-courses labelled). `--include-inferred` lets accepted inferred prerequisites participate exactly
+courses labeled). `--include-inferred` lets accepted inferred prerequisites participate exactly
 like official ones. Every listed course has at least one enabled prerequisite. The proposal omits
 basis courses. The command is read-only and runs in-process.
 """
@@ -30,7 +31,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--selected", action="append", default=[])
     parser.add_argument("--completed", action="append", default=[])
-    parser.add_argument("--basis", choices=("completed", "selected"), default="completed")
+    parser.add_argument("--custom", action="append", default=[])
+    parser.add_argument("--basis", choices=("completed", "selected", "custom"), default="completed")
     parser.add_argument("--mode", choices=("all", "at_least_one"), default="all")
     parser.add_argument("--display-language", choices=("fi", "en"), required=True)
     parser.add_argument("--include-inferred", action="store_true")
@@ -42,6 +44,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     report = run_next_courses_command(
         selected_courses=args.selected,
         completed_courses=args.completed,
+        custom_courses=args.custom,
         basis=args.basis,
         mode=args.mode,
         display_language=args.display_language,

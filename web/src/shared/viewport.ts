@@ -30,6 +30,14 @@ export const OVERLAY_SELECTORS = {
 } as const;
 
 /**
+ * The open surfaces that keep the plan's Ctrl+Z away: a modal dialog's scrim, a picker that covers
+ * a pane, and the phone's full-screen sheets. A side drawer, a help drawer, a profile panel or a
+ * menu leaves the page visible and does not stop an undo.
+ */
+export const UNDO_BLOCKING_SELECTORS =
+  ".dialog-scrim, .root-picker.open, .compare-picker-overlay.open, .phone-sheet-scrim, .phone-more-scrim";
+
+/**
  * The overlays that keep a desktop course drag away from the pointer.
  *
  * The structure's module drawer and help drawer are outside the set, so a course can be dragged

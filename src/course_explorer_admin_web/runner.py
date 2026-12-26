@@ -678,13 +678,14 @@ class FixedCommandRunner:
                     failure_line=None,
                 )
         except subprocess.CalledProcessError as exc:
+            failure_line = _checked_failure_line(exc)
             result = CommandResult(
                 exit_code=exc.returncode,
                 report=None,
-                failure_line=_checked_failure_line(exc),
+                failure_line=failure_line,
                 guidance_line=administrative_commands.operator_guidance(
                     _guidance_operation(request),
-                    configuration_error=isinstance(exc, ValidationError),
+                    configuration_error=json.loads(failure_line)["error"] == "ValidationError",
                 ),
             )
         except Exception as exc:

@@ -7,7 +7,7 @@ import type {
 } from "../../state/types";
 import type { StudyStructureReport } from "../../api/types";
 import type { StructureEdits, StructureState } from "./state";
-import { UNPLACED_KEY } from "./state";
+import { placedCourseIds, UNPLACED_KEY } from "./state";
 import type { ImportedPlan } from "../imports/plan";
 import {
   buildProgrammeForest,
@@ -24,7 +24,6 @@ import {
   holderPulls,
   insideScope,
   moveScope,
-  replacedScopeHomes,
   officialPulls,
   moveResetOptions,
   resetMoved,
@@ -44,6 +43,8 @@ export type StructureChange = {
   removedCourseIds?: readonly CourseId[];
   /** Course identities removed from selection unless they are completed. */
   discardUncompletedCourseIds?: readonly CourseId[];
+  /** Courses that end up loose in Unplaced studies: kept in the selection and appended when absent. */
+  looseCourseIds?: readonly CourseId[];
   /** A supplied value replaces the pending study-plan hierarchy. An omitted field leaves it in place. */
   pendingPlanImport?: ImportedPlan | null;
 };
@@ -82,6 +83,8 @@ type ProgrammeOutcome = {
   /** The reset actions the move offers beside Move, from the moved module's own state. */
   moveOptions: "reset" | "reset-all" | "both" | undefined;
   discards: readonly CourseId[];
+  /** The courses a keep-completion reset of the moved holder leaves loose in Unplaced studies. */
+  looseCourseIds: readonly CourseId[];
 };
 
 /** Return the saved order without the listed identities, keeping every other rank as it is. */
@@ -270,6 +273,7 @@ function programmeOutcome(
       resetRestoredKey: source === null ? null : holder.node.key,
       moveOptions,
       discards: [],
+      looseCourseIds: resetEdits?.looseCourseIds ?? [],
     };
   }
   if (!state.programmeGroupIds.includes(operation.groupId))
@@ -349,7 +353,7 @@ function programmeOutcome(
       // keeps its removal and its places with it.
       scoped = resetScope(
         moveScope(edited, content, source, holder.node),
-        replacedScopeHomes(homes, source.key),
+        homes,
         clearedKey,
         true,
       );
@@ -388,7 +392,6 @@ function programmeOutcome(
       key === UNPLACED_KEY ||
       insideScope(clearedKey, key) ||
       (replacementKey !== null && insideScope(replacementKey, key)),
-    completedCourseIds,
   );
   const finalEdits: StructureEdits = {
     ...scoped,
@@ -420,6 +423,7 @@ function programmeOutcome(
     resetRestoredKey: null,
     moveOptions: undefined,
     discards: affected.subtree.map((course) => course.group_id),
+    looseCourseIds: [],
   };
 }
 
@@ -427,7 +431,7 @@ function programmeOutcome(
  * Return the courses one programme operation would pull into a holder it adds or restores.
  *
  * It reads the same outcome the write applies, so an interface can confirm the moves first and a
- * cancelled confirmation writes nothing. A reset returns the courses whose official home is inside
+ * canceled confirmation writes nothing. A reset returns the courses whose official home is inside
  * the reset scope and which the nodes outside it render.
  */
 export function programmeMoves(
@@ -491,8 +495,11 @@ export function programmeMoves(
  *
  * The callback reads the current profile state and returns the complete next structure, or
  * `null` for a change that writes nothing. The ordered selection and completion migration runs
- * once on the returned structure, so a course the next structure does not place leaves the
- * selection unless it is completed or explicitly removed.
+ * once on the returned structure. A placed course that the next structure does not place leaves
+ * the selection unless it is completed or listed in `looseCourseIds`, and a course in
+ * `discardUncompletedCourseIds` leaves it unless it is completed. Courses that the next structure
+ * places or lists in `looseCourseIds` are then added to the selection. A course in
+ * `removedCourseIds` leaves both the selection and completion, and every other completion is kept.
  */
 export function applyStructure(
   store: BrowserStore,
@@ -502,11 +509,14 @@ export function applyStructure(
     const result = change(state);
     if (result === null) return state;
     const { next } = result;
-    const previous = state.structure.placedCourseIds;
+    const previous = placedCourseIds(state.structure);
     const completed = new Set(state.completedCourseIds);
-    const keep = new Set(next.placedCourseIds);
+    const keep = new Set(placedCourseIds(next));
+    const loose = result.looseCourseIds ?? [];
     const dropped = new Set(
-      previous.filter((id) => !keep.has(id) && !completed.has(id)),
+      previous.filter(
+        (id) => !keep.has(id) && !completed.has(id) && !loose.includes(id),
+      ),
     );
     for (const id of result.discardUncompletedCourseIds ?? [])
       if (!completed.has(id)) dropped.add(id);
@@ -515,7 +525,7 @@ export function applyStructure(
       (id) => !dropped.has(id) && !explicitlyRemoved.has(id),
     );
     const seen = new Set(selected);
-    for (const id of next.placedCourseIds)
+    for (const id of [...placedCourseIds(next), ...loose])
       if (!seen.has(id)) {
         seen.add(id);
         selected.push(id);
@@ -535,8 +545,7 @@ export function applyStructure(
         coursePlacements: next.coursePlacements,
         modulePlacements: next.modulePlacements,
         moduleVersions: { ...next.moduleVersions },
-        placedCourseIds: [...next.placedCourseIds],
-        courseHolders: next.courseHolders ?? state.structure.courseHolders,
+        courseHolders: next.courseHolders,
         courseOrder: next.courseOrder.filter((id) => chosen.has(id)),
       },
       pendingPlanImport:
@@ -600,7 +609,6 @@ export function resetCompletionChange(
       programmeGroupIds: ordinary.next.programmeGroupIds,
       ...edits,
       moduleVersions: ordinary.next.moduleVersions,
-      placedCourseIds: projection.subtree.map((course) => course.group_id),
       courseHolders: courseHolders(projection),
       courseOrder: ordinary.next.courseOrder,
     },
@@ -612,7 +620,7 @@ export function resetCompletionChange(
  * Apply one programme operation to the latest stored structure.
  *
  * Add appends a programme. Replace, Reset and Delete act on the one named programme: that
- * programme's customisation is cleared, its rendered courses are discarded while uncompleted,
+ * programme's customization is cleared, its rendered courses are discarded while uncompleted,
  * and every completion stays completed and selected at its next official place or, with no
  * official place left, loose under Unplaced studies. A missing programme or a report the
  * supplied content lacks raises `Programme is unavailable`.
@@ -697,11 +705,11 @@ export function changeProgrammes(
           before,
           projection,
         ),
-        placedCourseIds: projection.subtree.map((course) => course.group_id),
         courseHolders: courseHolders(projection),
         courseOrder: outcome.courseOrder,
       },
       discardUncompletedCourseIds: outcome.discards,
+      looseCourseIds: outcome.looseCourseIds,
       removedCourseIds: removedCompleted,
     };
     if (operation.kind === "reset" && removeCompletedCourses)
@@ -789,7 +797,6 @@ export function resetUnplaced(
           resolved,
           projection,
         ),
-        placedCourseIds: projection.subtree.map((course) => course.group_id),
         courseHolders: courseHolders(projection),
         courseOrder: clearCourseOrder(edits.courseOrder, discard),
       },

@@ -54,7 +54,7 @@ export function PrerequisiteEdge({ id, data }: EdgeProps) {
         className={`${className} halo`}
         style={
           {
-            stroke: "#0a0a0f",
+            stroke: "var(--color-panel)",
             strokeWidth: 6,
           } as React.CSSProperties
         }

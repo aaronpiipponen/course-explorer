@@ -1,5 +1,5 @@
 /** Live profile menu trigger and operation owner over the browser store. */
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useCurrentProfile } from "../../state/useCurrentProfile";
 import { useAction } from "../../shared/useAction";
@@ -25,17 +25,32 @@ function succeeded(
  * Render the live profile trigger and its operation owner over the browser store.
  *
  * `onClosedEscape` receives an Escape that reaches the closed profile content while its exit
- * animation keeps it mounted, so the containing sheet can dismiss itself.
+ * animation keeps it mounted, so the containing sheet can dismiss itself. `onPanelOpenChange`
+ * receives each profile panel open and close so the containing phone More sheet can reserve its
+ * scrollbar.
  */
 export function ProfileButton({
   onClosedEscape,
-}: { onClosedEscape?: () => void } = {}) {
+  onPanelOpenChange,
+  moreSheet = false,
+}: {
+  onClosedEscape?: () => void;
+  onPanelOpenChange?: (open: boolean) => void;
+  /** Label the trigger as the profile panel entry inside the phone More sheet. */
+  moreSheet?: boolean;
+} = {}) {
   const { store, profile, currentProfileId, profiles } = useCurrentProfile();
   const { t } = useWording();
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState<HTMLDivElement | null>(null);
   useScrollbarShift(menu, open);
   usePhoneTabsOnClose(open);
+  // The report runs in a layout effect so the More sheet reserves its scrollbar before the first
+  // paint, and it waits for Radix to mount the panel content in a following commit, which the
+  // containing sheet measures.
+  useLayoutEffect(() => {
+    onPanelOpenChange?.(open && menu !== null);
+  }, [open, menu, onPanelOpenChange]);
   const { runAction, error } = useAction(PROFILE_NOTICE_MS);
   const { runAction: runRename, error: renameError } =
     useAction(PROFILE_NOTICE_MS);
@@ -53,7 +68,16 @@ export function ProfileButton({
             type="button"
             aria-expanded={open}
           >
-            <span className="profile-name">{profile.name}</span>
+            <span className="profile-name">
+              {moreSheet ? (
+                <>
+                  {t("Profiles")} ·{" "}
+                  <span className="profile-name-current">{profile.name}</span>
+                </>
+              ) : (
+                profile.name
+              )}
+            </span>
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <path d="m4 6 4 4 4-4" />
             </svg>
@@ -76,6 +100,9 @@ export function ProfileButton({
               currentProfileId={currentProfileId}
               onSwitch={switchProfile}
               onDelete={(id) => runAction(() => store.deleteProfile(id))}
+              onCreateEmpty={() =>
+                runAction(() => store.createEmptyProfile(t("New profile")))
+              }
               onSaveAs={(name) =>
                 succeeded(runAction, () => store.saveAsProfile(name))
               }

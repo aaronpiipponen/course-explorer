@@ -78,7 +78,8 @@ def test_oversize_target_fails_without_generation_or_false_coverage(
     cycle_id = _latest_cycle_id(factory)
     failed = repository.read_target(cycle_id, "job-t1")
     assert failed.inference_state == "failed"
-    # The failed target keeps its retained shortlist and planned key so the next entry retries it.
+    # The failed target keeps its retained shortlist and has no planned key, so the next entry
+    # prepares it again.
     assert failed.target_input is not None
     assert failed.generation_work_key_sha256 is None
     assert repository.read_target(cycle_id, "job-t2").inference_state == "completed"
@@ -185,7 +186,7 @@ def test_invalid_current_output_never_completes_and_valid_retry_completes(
         ),
     )
 
-    # The first twelve job-t1 completions return a multi-set (invalid) result, then the boundary
+    # The first eleven job-t1 completions return a multi-set (invalid) result, then the boundary
     # returns the default valid empty result. No invalid answer may be recorded as completed.
     invalid = (
         '{"required":[{"requirement_id":"r1","options":[{"course_codes":["JOBC.00"],'
@@ -376,7 +377,7 @@ def test_operator_disposition_clear_resumes_automatic_processing(
     # The explicit decision is set through the real repository owner.
     assert repository.set_target_disposition("job-t1", choice).disposition == choice
 
-    # A disposed invocation honours the decision: zero requests, reservations or episodes for it,
+    # A disposed invocation honors the decision: zero requests, reservations or episodes for it,
     # while the survivor is published usefully and a done cycle completes without output.
     observed: list[InferenceJobProgress] = []
     if choice == "failed":

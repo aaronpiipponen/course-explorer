@@ -209,7 +209,7 @@ def test_projection_shares_identical_logical_subtrees_independent_of_provenance(
 def test_projection_shares_identical_numeric_subtrees_with_all_source_marks(
     solver_bundle: None,
 ) -> None:
-    """Two module parents share one numeric drawing backed by distinct ordered slots."""
+    """Two module parents draw as distinct module boxes backed by distinct ordered slots."""
     requirements = AndRequirement(
         type="and",
         origin=PrerequisiteOrigin.COMPOSED,
@@ -227,18 +227,12 @@ def test_projection_shares_identical_numeric_subtrees_with_all_source_marks(
     )
     display = compilation.display
     assert display is not None
-    numeric = [node for node in display.nodes if node.kind == "cardinality"]
-    assert len(numeric) == 1
-    box = numeric[0]
-    assert box.markable is True
-    bindings = [
-        binding for binding in compilation.solver.bindings if box.node_id in binding.mark_node_ids
-    ]
-    assert len({binding.piece_id for binding in bindings}) == 2
-    assert sum(len(binding.use_ids) for binding in bindings) >= 2
+    # A module's own rule tree is not drawn, so its numeric rule has no box.
+    assert not [node for node in display.nodes if node.kind in ("cardinality", "credits")]
     modules = [node for node in display.nodes if node.kind == "module"]
     assert len(modules) == 2
     assert len({node.node_id for node in modules}) == 2
+    assert all(node.markable for node in modules)
     assert all(node.member_group_ids == ("p", "q", "r") for node in modules)
 
     # Actual satisfaction reaches every bound piece: p and q fulfill both modules at zero cost.
@@ -247,29 +241,17 @@ def test_projection_shares_identical_numeric_subtrees_with_all_source_marks(
     assert satisfied["new_courses"] == []
     assert Decimal(satisfied["total_new_credits"]) == Decimal("0")
 
-    # Completing the one shared numeric box manually fulfills both modules without completing members.
+    # Completing both module boxes manually fulfills them without completing members.
     manual_structure = compilation.solver.model_copy(
-        update={
-            "completed_node_keys": (box.node_id,),
-            "bindings": tuple(
-                binding.model_copy(
-                    update={
-                        "mark_node_ids": tuple(
-                            node_id for node_id in binding.mark_node_ids if node_id == box.node_id
-                        )
-                    }
-                )
-                for binding in compilation.solver.bindings
-            ),
-        }
+        update={"completed_node_keys": tuple(node.node_id for node in modules)}
     )
     manual = solve_route(manual_structure, [])
     assert manual["state"] == "exact"
     assert Decimal(manual["total_new_credits"]) == Decimal("0")
 
-    # Excluding the shared box denies both module rules.
+    # Excluding one module box denies its rule.
     excluded_structure = compilation.solver.model_copy(
-        update={"excluded_node_keys": (box.node_id,)}
+        update={"excluded_node_keys": (modules[0].node_id,)}
     )
     excluded = solve_route(excluded_structure, [])
     assert excluded["state"] == "no_solution"
@@ -289,14 +271,14 @@ def test_projection_shares_identical_numeric_subtrees_with_all_source_marks(
         independent,
         (course_summary("a"), course_summary("b"), course_summary("p"), course_summary("q")),
     )
-    independent_numeric = [
-        node for node in independent_compilation.display.nodes if node.kind == "cardinality"
+    independent_modules = [
+        node for node in independent_compilation.display.nodes if node.kind == "module"
     ]
-    assert len(independent_numeric) == 2
-    assert {node.owner_group_id for node in independent_numeric} == {"a", "b"}
+    assert len(independent_modules) == 2
+    assert {node.owner_group_id for node in independent_modules} == {"a", "b"}
 
 
-def test_saved_module_box_key_fulfils_its_calculation_support(solver_bundle: None) -> None:
+def test_saved_module_box_key_fulfills_its_calculation_support(solver_bundle: None) -> None:
     """A saved box key is scoped to its display identity and never converted."""
     requirements = _module("m", module_cardinality(2, 2, "p", "q"))
     first = make_compilation(
@@ -317,7 +299,7 @@ def test_saved_module_box_key_fulfils_its_calculation_support(solver_bundle: Non
     assert binding.owner_group_id == "root"
     assert f"s:root:{binding.piece_id}" == binding.support_id
 
-    # The saved box key fulfils its calculation support automatically, without completing the members.
+    # The saved box key fulfills its calculation support automatically, without completing the members.
     manual = solve_route(marked.solver, [])
     assert manual["state"] == "exact"
     assert manual["new_courses"] == []
@@ -698,7 +680,9 @@ def test_single_child_and_or_wrappers_collapse_without_changing_meaning(
     free_modules = _nodes(free_compilation.display, "module")
     assert len(free_modules) == 1
     assert free_modules[0].member_group_ids == ()
-    assert len(_nodes(free_compilation.display, "ignored")) == 1
+    # The disclosure stays in the diagnostics and draws no box.
+    assert [part.kind for part in ignored_parts(free_compilation.solver)] == ["free_choice"]
+    assert sorted({node.kind for node in free_compilation.display.nodes}) == ["course", "module"]
 
     # Normalized same-operator nesting emits exactly one connector with one edge per endpoint pair.
     nested = AndRequirement(
@@ -1636,25 +1620,19 @@ def test_module_cards_follow_activity_retention_and_unretained_member_reports_no
     }
     module_node = _nodes(all_courses.display, "module")[0]
     assert module_node.member_group_ids == ("active-member", "inactive-member")
-    internal = _nodes(all_courses.display, "internal_requirement")
-    assert [node.member_group_ids for node in internal] == [("inactive-member",)]
 
     # Active-only drops the unretained inactive member, so the rule cannot meet its bound.
     active_only = compiler.compile("root", active_only=True)
     active_module = _nodes(active_only.display, "module")[0]
     assert active_module.member_group_ids == ("active-member",)
-    assert _nodes(active_only.display, "internal_requirement") == []
     assert solve_route(active_only.solver, [])["state"] == "no_solution"
 
-    # Retaining the selected identity restores the card, the disclosure and a satisfiable route.
+    # Retaining the selected identity restores the card and a satisfiable route.
     retained = compiler.compile("root", active_only=True, retained_group_ids=("inactive-member",))
     assert _nodes(retained.display, "module")[0].member_group_ids == (
         "active-member",
         "inactive-member",
     )
-    assert [node.member_group_ids for node in _nodes(retained.display, "internal_requirement")] == [
-        ("inactive-member",)
-    ]
     retained_path = solve_route(retained.solver, ["inactive-member"])
     assert retained_path["state"] == "exact"
 
@@ -1842,7 +1820,7 @@ def test_external_module_dependencies_preserve_conditional_route_evidence(
         }
     )
 
-    # A mixed module choice represents this option as a childless requirement disclosure.
+    # A mixed module choice is not drawn: the module's only child is the external prerequisite.
     choice_module = catalogue_module(
         "module-choice",
         (
@@ -1900,10 +1878,268 @@ def test_external_module_dependencies_preserve_conditional_route_evidence(
         if node.module_group_id == "module-choice"
     )
     assert choice_module_node.member_group_ids == ("choice-external", "choice-internal")
-    assert _nodes(choice_compilation.display, "cardinality")
-    assert _nodes(choice_compilation.display, "internal_requirement")
-    assert "choice-dep" in {
-        node.course_group_id for node in _nodes(choice_compilation.display, "course")
+    assert not _nodes(choice_compilation.display, "cardinality")
+    assert {
+        (edge.source_node_id, edge.target_node_id) for edge in choice_compilation.display.edges
+    } == {
+        ("course:choice-root", choice_module_node.node_id),
+        (choice_module_node.node_id, "course:choice-dep"),
+    }
+
+
+def test_module_is_one_node_whose_children_are_its_members_non_member_prerequisites(
+    solver_bundle: None, native_graph
+) -> None:
+    """A module draws as one node over its members' outside prerequisites and no member."""
+    year_period = (CatalogueCurriculumPeriod(id="period-2026", academic_year_start=2026),)
+
+    def unit(group_id: str, position: int):
+        return module_rule(
+            ModuleRuleType.COURSE_UNIT_RULE,
+            sibling_position=position,
+            referenced_group_id=group_id,
+        )
+
+    def module_of(group_id: str, *children):
+        return catalogue_module(
+            group_id,
+            (
+                module_version(
+                    f"{group_id}-v1",
+                    rule=module_rule(
+                        ModuleRuleType.COMPOSITE_RULE, all_mandatory=True, children=children
+                    ),
+                    curriculum_periods=year_period,
+                ),
+            ),
+        )
+
+    def requires(group_id: str, *alternatives: str):
+        return catalogue_course(
+            group_id,
+            prerequisite_options=tuple(
+                prerequisite_option(
+                    index,
+                    PrerequisiteRequirementKind.COMPULSORY,
+                    prerequisite_course_member(0, alternative),
+                )
+                for index, alternative in enumerate(alternatives)
+            ),
+        )
+
+    outer = module_of(
+        "M",
+        unit("B", 0),
+        unit("C", 1),
+        unit("D", 2),
+        unit("D2", 3),
+        module_rule(ModuleRuleType.MODULE_RULE, sibling_position=4, referenced_group_id="N"),
+    )
+    nested = module_of("N", unit("F", 0))
+    root = catalogue_course(
+        "root",
+        prerequisite_options=(
+            prerequisite_option(
+                0,
+                PrerequisiteRequirementKind.COMPULSORY,
+                prerequisite_module_member(0, "M"),
+                prerequisite_course_member(1, "O"),
+                prerequisite_course_member(2, "P"),
+            ),
+        ),
+    )
+    courses = (
+        root,
+        # Outside chains: O to D to B to C, and P to D2 to C. C has a non-member choice.
+        requires("O", "D"),
+        requires("D", "B"),
+        requires("B", "C"),
+        requires("C", "E1", "E2"),
+        requires("P", "D2"),
+        requires("D2", "C"),
+        catalogue_course("F"),
+        catalogue_course("E1"),
+        catalogue_course("E2"),
+    )
+    display = (
+        native_graph(
+            FakeCurriculumRead(courses, (outer, nested)),
+            RecordingInferredSetRead(),
+            RecordingEquivalenceGroupRead(),
+        )
+        .compile("root")
+        .display
+    )
+    assert display is not None
+
+    # One module node holds the nested module's course, and none of its rule is drawn.
+    module_node = _nodes(display, "module")[0]
+    assert len(_nodes(display, "module")) == 1
+    assert module_node.member_group_ids == ("B", "C", "D", "D2", "F")
+    assert {node.owner_group_id for node in display.nodes if node.kind in ("and", "or")} == {
+        "root",
+        "C",
+    }
+    pairs = set(_endpoint_pairs(display))
+    assert not {target for source, target in pairs if source == module_node.node_id} & {
+        f"course:{member}" for member in module_node.member_group_ids
+    }
+
+    # A member reached from an outside tree draws as an ordinary course with its chain.
+    assert {
+        ("course:O", "course:D"),
+        ("course:D", "course:B"),
+        ("course:B", "course:C"),
+        ("course:P", "course:D2"),
+        ("course:D2", "course:C"),
+    } <= pairs
+
+    # The member's non-member choice is one box, a child of the module and of the outside course.
+    choice = next(node for node in _nodes(display, "or") if node.owner_group_id == "C")
+    assert (module_node.node_id, choice.node_id) in pairs
+    assert ("course:C", choice.node_id) in pairs
+
+
+def test_connector_with_no_drawn_child_is_elided_and_a_member_choice_keeps_its_or(
+    solver_bundle: None, native_graph
+) -> None:
+    """A numeric connector over hidden members vanishes, while an OR with a real child stays."""
+    year_period = (CatalogueCurriculumPeriod(id="period-2026", academic_year_start=2026),)
+    module = catalogue_module(
+        "M",
+        (
+            module_version(
+                "M-v1",
+                rule=module_rule(
+                    ModuleRuleType.COMPOSITE_RULE,
+                    all_mandatory=True,
+                    children=(
+                        module_rule(ModuleRuleType.COURSE_UNIT_RULE, referenced_group_id="A"),
+                        module_rule(
+                            ModuleRuleType.COURSE_UNIT_RULE,
+                            sibling_position=1,
+                            referenced_group_id="B",
+                        ),
+                    ),
+                ),
+                curriculum_periods=year_period,
+            ),
+        ),
+    )
+
+    def requires(group_id: str, *member_groups: tuple[str, ...]):
+        return catalogue_course(
+            group_id,
+            prerequisite_options=tuple(
+                prerequisite_option(
+                    index,
+                    PrerequisiteRequirementKind.COMPULSORY,
+                    *(prerequisite_course_member(slot, group) for slot, group in enumerate(groups)),
+                )
+                for index, groups in enumerate(member_groups)
+            ),
+        )
+
+    root = catalogue_course(
+        "root",
+        prerequisite_options=(
+            prerequisite_option(
+                0,
+                PrerequisiteRequirementKind.COMPULSORY,
+                prerequisite_module_member(0, "M"),
+            ),
+        ),
+    )
+    # A requires a member or an outside course, so its OR keeps the one drawn child.
+    courses = (root, requires("A", ("B",), ("E",)), catalogue_course("B"), catalogue_course("E"))
+    display = (
+        native_graph(
+            FakeCurriculumRead(courses, (module,)),
+            RecordingInferredSetRead(),
+            RecordingEquivalenceGroupRead(),
+        )
+        .compile("root")
+        .display
+    )
+    assert display is not None
+    module_node = _nodes(display, "module")[0]
+    choice = _nodes(display, "or")[0]
+    assert choice.owner_group_id == "A"
+    assert set(_endpoint_pairs(display)) == {
+        ("course:root", module_node.node_id),
+        (module_node.node_id, choice.node_id),
+        (choice.node_id, "course:E"),
+    }
+
+    # A numeric connector whose children are all hidden members draws neither a node nor an edge.
+    requirements = AndRequirement(
+        type="and",
+        origin=PrerequisiteOrigin.COMPOSED,
+        composed_role=ComposedAndRole.LOGICAL,
+        children=(
+            _module(
+                "m",
+                AndRequirement(
+                    type="and",
+                    origin=PrerequisiteOrigin.COMPOSED,
+                    composed_role=ComposedAndRole.LOGICAL,
+                    children=(
+                        official_course("q"),
+                        official_course("r"),
+                        expanded_course("p", module_cardinality(1, 1, "q", "r")),
+                    ),
+                ),
+            ),
+        ),
+    )
+    numeric = make_compilation(
+        course_summary("root"),
+        requirements,
+        (course_summary("p"), course_summary("q"), course_summary("r")),
+    ).display
+    assert numeric is not None
+    assert {node.kind for node in numeric.nodes} == {"course", "module"}
+    assert set(_endpoint_pairs(numeric)) == {("course:root", _nodes(numeric, "module")[0].node_id)}
+
+    # A member that requires one of two members and an outside course draws the outside course alone:
+    # the elided OR leaves nothing behind that would keep the AND box.
+    member_choice = make_compilation(
+        course_summary("root"),
+        AndRequirement(
+            type="and",
+            origin=PrerequisiteOrigin.COMPOSED,
+            composed_role=ComposedAndRole.LOGICAL,
+            children=(
+                _module(
+                    "m",
+                    AndRequirement(
+                        type="and",
+                        origin=PrerequisiteOrigin.COMPOSED,
+                        composed_role=ComposedAndRole.LOGICAL,
+                        children=(
+                            official_course("q"),
+                            official_course("r"),
+                            expanded_course(
+                                "p",
+                                AndRequirement(
+                                    type="and",
+                                    origin=PrerequisiteOrigin.OFFICIAL,
+                                    official_kind=OfficialPrerequisiteKind.COMPULSORY,
+                                    children=(official_or("q", "r"), official_course("e")),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        ),
+        tuple(course_summary(group_id) for group_id in ("p", "q", "r", "e")),
+    ).display
+    assert member_choice is not None
+    module_id = _nodes(member_choice, "module")[0].node_id
+    assert set(_endpoint_pairs(member_choice)) == {
+        ("course:root", module_id),
+        (module_id, "course:e"),
     }
 
 
@@ -2172,7 +2408,7 @@ def test_module_membership_scopes_shared_external_course_connections(
 def test_member_prerequisite_choice_draws_its_conditional_or(
     solver_bundle: None, native_graph
 ) -> None:
-    """A member's official and inferred alternatives keep one conditional OR with its disclosure."""
+    """A member's official and inferred alternatives keep one conditional OR over its drawn child."""
     year_period = (CatalogueCurriculumPeriod(id="period-2026", academic_year_start=2026),)
     module_a = catalogue_module(
         "A",
@@ -2263,13 +2499,9 @@ def test_member_prerequisite_choice_draws_its_conditional_or(
     assert len(or_nodes) == 1
     choice_or = or_nodes[0]
     assert choice_or.owner_group_id == "P"
-    disclosure = next(
-        node for node in _nodes(display, "internal_requirement") if node.owner_group_id == "P"
-    )
-    assert disclosure.member_group_ids == ("Q",)
     assert {
         edge.target_node_id for edge in display.edges if edge.source_node_id == choice_or.node_id
-    } == {disclosure.node_id, "course:E"}
+    } == {"course:E"}
     reachable = {module_node.node_id}
     pending = [module_node.node_id]
     while pending:

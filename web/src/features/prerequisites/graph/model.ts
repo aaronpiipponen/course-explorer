@@ -14,7 +14,7 @@ import { diagnosticText, reasonText, uiText } from "../../../shared/wording";
 /** One renderer-owned node of the prerequisite drawing. */
 export type ModelNode = {
   id: string;
-  kind: "course" | "module" | "connector" | "ignored";
+  kind: "course" | "module" | "connector";
   size: { width: number; height: number };
   markKey: string | null;
   markable: boolean;
@@ -24,6 +24,8 @@ export type ModelNode = {
   course?: CourseSummary;
   module?: ModuleSummary;
   members?: readonly CourseSummary[];
+  /** Academic year start of the module version selected by a fallback. */
+  fallbackYear?: number;
   label?: string;
   inferred?: boolean;
   root?: boolean;
@@ -45,18 +47,7 @@ export type GraphModel = {
   edges: ModelEdge[];
   rootId: string;
 };
-const range = (
-  min: number | string | null,
-  max: number | string | null,
-): string => {
-  if (min === null && max === null) return "";
-  if (max === null) return `${min}+`;
-  if (min === null) return `≤${max}`;
-  const a = Number(min),
-    b = Number(max);
-  return a === b ? `${a}` : `${a}–${b}`;
-};
-/** Return the display label of one logical, numeric or unresolved node. */
+/** Return the display label of one logical or unresolved node. */
 export function connectorLabel(
   node: GraphDisplayNode,
   language: DisplayLanguage,
@@ -66,32 +57,6 @@ export function connectorLabel(
       return uiText(language, "AND");
     case "or":
       return uiText(language, "OR");
-    case "cardinality":
-      return uiText(language, "pick {range}", {
-        range: range(node.require_min, node.require_max),
-      });
-    case "credits":
-      return uiText(language, "{value} cr", {
-        value: range(node.credits_min, node.credits_max),
-      });
-    case "course_count": {
-      const value = range(node.count_min, node.count_max);
-      return value === "1"
-        ? uiText(language, "1 course")
-        : uiText(language, "{value} courses", { value });
-    }
-    case "opaque_credits":
-      return uiText(language, "{value} cr other", {
-        value: range(node.credits_min, node.credits_max),
-      });
-    case "internal_requirement":
-      return uiText(
-        language,
-        node.member_group_ids.length === 1
-          ? "{count} course"
-          : "{count} courses",
-        { count: node.member_group_ids.length },
-      );
     case "unresolved":
       return reasonText(node.reason ?? node.kind, language);
     default:
@@ -177,44 +142,19 @@ export function buildGraphModel(
         ),
         module,
         members,
+        ...(item.fallback_year === null
+          ? {}
+          : { fallbackYear: item.fallback_year }),
         label: connectorLabel(item, language),
         subtype: item.kind,
       });
       continue;
     }
-    if (item.kind === "ignored") {
-      nodes.push({
-        id: item.node_id,
-        kind: "ignored",
-        size: NODE_SIZES.label,
-        markKey: null,
-        markable: false,
-        state,
-        title: reasonText(item.reason ?? "ignored", language),
-        subtitle:
-          item.detail === null
-            ? ""
-            : diagnosticText(item.reason ?? "ignored", item.detail, language),
-      });
-      continue;
-    }
-    const numeric = [
-      "cardinality",
-      "credits",
-      "course_count",
-      "opaque_credits",
-    ].includes(item.kind);
     const junction = ["and", "or"].includes(item.kind);
-    const members =
-      item.kind === "internal_requirement" ? resolvedMembers(item) : undefined;
     nodes.push({
       id: item.node_id,
       kind: "connector",
-      size: numeric
-        ? NODE_SIZES.constraint
-        : junction
-          ? NODE_SIZES.junction
-          : NODE_SIZES.label,
+      size: junction ? NODE_SIZES.junction : NODE_SIZES.label,
       markKey: item.markable ? item.node_id : null,
       markable: item.markable,
       state,
@@ -225,7 +165,6 @@ export function buildGraphModel(
           : item.reason !== null
             ? reasonText(item.reason, language)
             : "",
-      members,
       label: connectorLabel(item, language),
       subtype: item.kind,
     });
@@ -256,7 +195,7 @@ export function buildGraphModel(
   };
 }
 /**
- * Return the nodes and connections a hover or an open panel highlights.
+ * Return the nodes and connections a hover or an open menu highlights.
  *
  * Two independent walks start at the requested node. The parent walk follows a connection only
  * into its source, and the child walk follows it only into its target. Each walk continues

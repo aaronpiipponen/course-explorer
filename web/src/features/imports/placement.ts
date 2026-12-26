@@ -9,6 +9,7 @@
 import {
   buildProgrammeForest,
   buildStructure,
+  courseHolders,
   nextChoices,
   officialHomes,
   programmeKey,
@@ -18,7 +19,7 @@ import {
   type StructureRuleOrigin,
 } from "../structure/model";
 import { placeCourse, placeModule } from "../structure/edits";
-import { UNPLACED_KEY, type StructureEdits } from "../structure/state";
+import type { StructureEdits } from "../structure/state";
 import type { StructureChange } from "../structure/actions";
 import type { ProfileState } from "../../state/types";
 import {
@@ -117,9 +118,13 @@ export function placePendingImport(
   const language = state.language;
   const issues: ImportIssue[] = [];
   const removed = new Set<string>();
+  const loose: string[] = [];
   const available = plan.programmes.filter(
     (programme) =>
       programme.groupId !== null && content.reports[programme.groupId],
+  );
+  const programmeIds = new Set(
+    available.map((programme) => programme.groupId!),
   );
   const forest = buildProgrammeForest(
     available.map((programme) => content.reports[programme.groupId!]),
@@ -181,7 +186,8 @@ export function placePendingImport(
         removed.add(item.groupId);
         continue;
       }
-      edits = placeCourse(edits, homes, item.groupId, UNPLACED_KEY);
+      edits = placeCourse(edits, homes, item.groupId, null);
+      loose.push(item.groupId);
     }
   };
   const walk = (parent: StructureNode, items: readonly ImportedItem[]) => {
@@ -284,7 +290,11 @@ export function placePendingImport(
       if (!capturedCourses.has(id) && edits.coursePlacements[id] === undefined)
         edits = placeCourse(edits, homes, id, null);
     for (const id of scope.modules.keys())
-      if (!capturedModules.has(id) && edits.modulePlacements[id] === undefined)
+      if (
+        !capturedModules.has(id) &&
+        !programmeIds.has(id) &&
+        edits.modulePlacements[id] === undefined
+      )
         edits = placeModule(edits, homes, id, null);
   };
   for (const programme of plan.programmes) {
@@ -309,10 +319,11 @@ export function placePendingImport(
         programmeGroupIds: available.map((programme) => programme.groupId!),
         ...edits,
         moduleVersions: { ...state.structure.moduleVersions },
-        placedCourseIds: projection.subtree.map((course) => course.group_id),
+        courseHolders: courseHolders(projection),
         courseOrder: [],
       },
       removedCourseIds: [...removed],
+      looseCourseIds: loose,
       pendingPlanImport: null,
     },
     issues,

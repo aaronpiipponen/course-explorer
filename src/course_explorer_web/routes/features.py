@@ -1,6 +1,6 @@
-"""POST adapter for the site's served feature switches, dataset identity, display label,
-university names, curriculum source attribution, assumed course credits and study-plan import
-configuration.
+"""POST adapter for the site's served feature switches, dataset identity, instance key, display
+label, university names, curriculum source attribution, assumed course credits and study-plan
+import configuration.
 """
 
 from fastapi import APIRouter, Response
@@ -19,8 +19,8 @@ class FeaturesRequest(BaseModel):
 
 
 class WebFeaturesReport(BaseModel):
-    """The served feature switches, the served dataset identity, the site's display label, the
-    configured university's names, its curriculum source attribution, the configured
+    """The served feature switches, the served dataset identity, the configured instance key, the site's
+    display label, the configured university's names, its curriculum source attribution, the configured
     assumed course credit value and the configured study-plan import script and formats.
     """
 
@@ -30,6 +30,7 @@ class WebFeaturesReport(BaseModel):
     inference_enabled: bool
     prerequisites_enabled: bool
     dataset_identity: str
+    instance_key: str
     display_label: str
     university_names: dict[str, str]
     source_attribution: dict[str, str]
@@ -40,8 +41,8 @@ class WebFeaturesReport(BaseModel):
 
 @router.post("/api/features")
 def features(request: FeaturesRequest) -> Response:
-    """Return the configured feature switches and identity with the site's display label,
-    university names, source attribution, assumed course credits and study-plan import
+    """Return the configured feature switches, identity and instance key with the site's display
+    label, university names, source attribution, assumed course credits and study-plan import
     configuration.
     """
     bundle = preloaded_serving_settings()
@@ -51,6 +52,7 @@ def features(request: FeaturesRequest) -> Response:
         inference_enabled=bundle.web.inference_enabled,
         prerequisites_enabled=bundle.web.prerequisites_enabled,
         dataset_identity=bundle.dataset.identity,
+        instance_key=bundle.web.instance_key,
         display_label=bundle.web.display_label,
         university_names={"en": university.name_en, "fi": university.name_fi},
         source_attribution=(

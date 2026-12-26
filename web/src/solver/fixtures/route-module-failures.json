@@ -247,7 +247,7 @@
         },
         {
           "mark_node_ids": [],
-          "node_ids": ["course:active-a"],
+          "node_ids": ["s:root:d:6c8d1642a045881df7f534ad"],
           "owner_group_id": "root",
           "piece_id": "p:a13406629233bf62661fdd4f",
           "support_id": "s:root:p:a13406629233bf62661fdd4f",
@@ -295,9 +295,9 @@
       "members": [
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:7a68b5caf270db25700c7ed1",
+          "member_id": "m:0ee41bbeab0c49fbae08d063",
           "source_node_id": "course:root",
-          "target_node_id": "course:active-a"
+          "target_node_id": "s:root:d:6c8d1642a045881df7f534ad"
         }
       ],
       "modules": [],
@@ -347,7 +347,7 @@
         {
           "children": [],
           "context_id": "c:3c04b8152428fffb2db27436",
-          "member_ids": ["m:7a68b5caf270db25700c7ed1"],
+          "member_ids": ["m:0ee41bbeab0c49fbae08d063"],
           "owner_group_id": "root",
           "piece_id": "p:a13406629233bf62661fdd4f"
         },
@@ -792,15 +792,15 @@
       "bindings": [
         {
           "mark_node_ids": [],
-          "node_ids": ["s:root:d:eb7d54e5ec9bacac30662152"],
+          "node_ids": ["course:root"],
           "owner_group_id": "root",
           "piece_id": "p:244443d4481007ddee4fc006",
           "support_id": "s:root:p:244443d4481007ddee4fc006",
           "use_ids": ["u:e80c10228472e23fd9422b48"]
         },
         {
-          "mark_node_ids": ["s:root:d:eb7d54e5ec9bacac30662152"],
-          "node_ids": ["s:root:d:eb7d54e5ec9bacac30662152"],
+          "mark_node_ids": [],
+          "node_ids": ["course:root"],
           "owner_group_id": "root",
           "piece_id": "p:68b515a16fc64c368c822a28",
           "support_id": "s:root:p:68b515a16fc64c368c822a28",
@@ -856,15 +856,9 @@
       "members": [
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:ea8996376acfb88c8b4c5325",
-          "source_node_id": "s:root:d:eb7d54e5ec9bacac30662152",
-          "target_node_id": "course:active-a"
-        },
-        {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:f84e79f6ed9ba7e83df07a20",
+          "member_id": "m:7a68b5caf270db25700c7ed1",
           "source_node_id": "course:root",
-          "target_node_id": "s:root:d:eb7d54e5ec9bacac30662152"
+          "target_node_id": "course:active-a"
         }
       ],
       "modules": [],
@@ -934,33 +928,33 @@
         {
           "children": [
             {
-              "context_id": "c:9c429ee680a9964e87014b80",
+              "context_id": "c:dbc90cc37b033a1482b5a358",
               "slot": 0
             }
           ],
           "context_id": "c:4b389ca28b538cd45148a472",
-          "member_ids": ["m:f84e79f6ed9ba7e83df07a20"],
+          "member_ids": [],
           "owner_group_id": "root",
           "piece_id": "p:68b515a16fc64c368c822a28"
         },
         {
+          "children": [],
+          "context_id": "c:691dcd20a27be6f36a83f5f4",
+          "member_ids": ["m:7a68b5caf270db25700c7ed1"],
+          "owner_group_id": "root",
+          "piece_id": "p:7fa1a3cd6277e556ab232b19"
+        },
+        {
           "children": [
             {
-              "context_id": "c:f449d5d024796cadcc9c61e0",
+              "context_id": "c:691dcd20a27be6f36a83f5f4",
               "slot": 0
             }
           ],
-          "context_id": "c:9c429ee680a9964e87014b80",
+          "context_id": "c:dbc90cc37b033a1482b5a358",
           "member_ids": [],
           "owner_group_id": "root",
           "piece_id": "p:244443d4481007ddee4fc006"
-        },
-        {
-          "children": [],
-          "context_id": "c:f449d5d024796cadcc9c61e0",
-          "member_ids": ["m:ea8996376acfb88c8b4c5325"],
-          "owner_group_id": "root",
-          "piece_id": "p:7fa1a3cd6277e556ab232b19"
         }
       ],
       "projection_root_context_id": "c:4b389ca28b538cd45148a472",
@@ -1003,7 +997,7 @@
       "bindings": [
         {
           "mark_node_ids": [],
-          "node_ids": ["s:root:d:5e5ecd5c15cea098e37cdf06"],
+          "node_ids": ["s:root:d:133bd1ddf6ff3a977f1bdd42"],
           "owner_group_id": "root",
           "piece_id": "p:2587b54b93f14255f10feb61",
           "support_id": "s:root:p:2587b54b93f14255f10feb61",
@@ -1011,7 +1005,7 @@
         },
         {
           "mark_node_ids": [],
-          "node_ids": ["s:root:d:4fa09d2f775667136bfd1369"],
+          "node_ids": ["s:root:d:d037cb951174b34566df2720"],
           "owner_group_id": "root",
           "piece_id": "p:43031adc265d9a8847463c44",
           "support_id": "s:root:p:43031adc265d9a8847463c44",
@@ -1067,20 +1061,20 @@
       "members": [
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:2e1a9fc5602f6253d7177635",
-          "source_node_id": "s:root:d:5e5ecd5c15cea098e37cdf06",
-          "target_node_id": "s:root:d:4fa09d2f775667136bfd1369"
-        },
-        {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:8a4fea6e972bf565da982403",
+          "member_id": "m:5849a01891a5fc15b8eeefbf",
           "source_node_id": "course:root",
-          "target_node_id": "s:root:d:5e5ecd5c15cea098e37cdf06"
+          "target_node_id": "s:root:d:133bd1ddf6ff3a977f1bdd42"
         },
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:a409c868f2ea59973046603f",
-          "source_node_id": "s:root:d:5e5ecd5c15cea098e37cdf06",
+          "member_id": "m:a1e9d2db713881a9d35f7981",
+          "source_node_id": "s:root:d:133bd1ddf6ff3a977f1bdd42",
+          "target_node_id": "s:root:d:d037cb951174b34566df2720"
+        },
+        {
+          "fact_id": "f:60e71a4bcbed67b803e3c397",
+          "member_id": "m:aad961250ccea5c1ef33277b",
+          "source_node_id": "s:root:d:133bd1ddf6ff3a977f1bdd42",
           "target_node_id": "course:active-a"
         }
       ],
@@ -1153,31 +1147,31 @@
       "projection_contexts": [
         {
           "children": [],
-          "context_id": "c:1080aa50a2966ad35bd955f4",
-          "member_ids": ["m:a409c868f2ea59973046603f"],
+          "context_id": "c:63c19be1cffc7885cd77bc02",
+          "member_ids": ["m:aad961250ccea5c1ef33277b"],
           "owner_group_id": "root",
           "piece_id": "p:7fa1a3cd6277e556ab232b19"
         },
         {
           "children": [
             {
-              "context_id": "c:1080aa50a2966ad35bd955f4",
+              "context_id": "c:63c19be1cffc7885cd77bc02",
               "slot": 0
             },
             {
-              "context_id": "c:cf75c326488598a7ea9ac535",
+              "context_id": "c:aff2b5beb3747bfb210b3b58",
               "slot": 1
             }
           ],
           "context_id": "c:7778da501fbeca0b71e5e4c0",
-          "member_ids": ["m:8a4fea6e972bf565da982403"],
+          "member_ids": ["m:5849a01891a5fc15b8eeefbf"],
           "owner_group_id": "root",
           "piece_id": "p:2587b54b93f14255f10feb61"
         },
         {
           "children": [],
-          "context_id": "c:cf75c326488598a7ea9ac535",
-          "member_ids": ["m:2e1a9fc5602f6253d7177635"],
+          "context_id": "c:aff2b5beb3747bfb210b3b58",
+          "member_ids": ["m:a1e9d2db713881a9d35f7981"],
           "owner_group_id": "root",
           "piece_id": "p:43031adc265d9a8847463c44"
         }
@@ -1603,8 +1597,8 @@
           "use_ids": ["u:b04d16eb9df55a28911eb5fe"]
         },
         {
-          "mark_node_ids": ["s:root:d:bda1f842aabe519cccefbafb"],
-          "node_ids": ["s:root:d:bda1f842aabe519cccefbafb"],
+          "mark_node_ids": [],
+          "node_ids": ["course:root"],
           "owner_group_id": "root",
           "piece_id": "p:022b682b4013ef1b528c9a76",
           "support_id": "s:root:p:022b682b4013ef1b528c9a76",
@@ -1694,21 +1688,15 @@
       "members": [
         {
           "fact_id": "f:701dc8a8bc8482b7f38d433f",
-          "member_id": "m:0cb845b403d3b7098a0f6d7c",
-          "source_node_id": "s:root:d:bda1f842aabe519cccefbafb",
-          "target_node_id": "course:active-head"
-        },
-        {
-          "fact_id": "f:701dc8a8bc8482b7f38d433f",
           "member_id": "m:151155499aacda84aca4353d",
           "source_node_id": "course:active-head",
           "target_node_id": "course:inactive-tail"
         },
         {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:e96aa57c5006bad81b136b86",
+          "fact_id": "f:701dc8a8bc8482b7f38d433f",
+          "member_id": "m:42ee6e87687b4a17b9f60bc5",
           "source_node_id": "course:root",
-          "target_node_id": "s:root:d:bda1f842aabe519cccefbafb"
+          "target_node_id": "course:active-head"
         }
       ],
       "modules": [],
@@ -1799,21 +1787,30 @@
       ],
       "projection_contexts": [
         {
-          "children": [],
-          "context_id": "c:3b1e81e68ab2751a2b494b14",
-          "member_ids": ["m:0cb845b403d3b7098a0f6d7c"],
-          "owner_group_id": "active-head",
-          "piece_id": "p:4725604b4daffe2723f22fa2"
+          "children": [
+            {
+              "context_id": "c:b68fc2b594555d4aed9f9b6d",
+              "slot": 0
+            },
+            {
+              "context_id": "c:7a6b5769f640848a6af40ed8",
+              "slot": 1
+            }
+          ],
+          "context_id": "c:1b5b5cd2daf2aa1c1fefa5a4",
+          "member_ids": [],
+          "owner_group_id": "root",
+          "piece_id": "p:f38466fe845cb5224d405b35"
         },
         {
           "children": [
             {
-              "context_id": "c:f8f905f62c975b20f2f18b02",
+              "context_id": "c:1b5b5cd2daf2aa1c1fefa5a4",
               "slot": 0
             }
           ],
           "context_id": "c:527c4de7419384ca2f8b4e3f",
-          "member_ids": ["m:e96aa57c5006bad81b136b86"],
+          "member_ids": [],
           "owner_group_id": "root",
           "piece_id": "p:022b682b4013ef1b528c9a76"
         },
@@ -1825,20 +1822,11 @@
           "piece_id": "p:30a18a9963ff79da8ad916ea"
         },
         {
-          "children": [
-            {
-              "context_id": "c:3b1e81e68ab2751a2b494b14",
-              "slot": 0
-            },
-            {
-              "context_id": "c:7a6b5769f640848a6af40ed8",
-              "slot": 1
-            }
-          ],
-          "context_id": "c:f8f905f62c975b20f2f18b02",
-          "member_ids": [],
-          "owner_group_id": "root",
-          "piece_id": "p:f38466fe845cb5224d405b35"
+          "children": [],
+          "context_id": "c:b68fc2b594555d4aed9f9b6d",
+          "member_ids": ["m:42ee6e87687b4a17b9f60bc5"],
+          "owner_group_id": "active-head",
+          "piece_id": "p:4725604b4daffe2723f22fa2"
         }
       ],
       "projection_root_context_id": "c:527c4de7419384ca2f8b4e3f",
@@ -2049,7 +2037,7 @@
       "bindings": [
         {
           "mark_node_ids": [],
-          "node_ids": ["s:root:d:ace6cedc5e3d42a164aac05f"],
+          "node_ids": ["course:root"],
           "owner_group_id": "root",
           "piece_id": "p:3deecdec0d8df87e999e3450",
           "support_id": "s:root:p:3deecdec0d8df87e999e3450",
@@ -2064,8 +2052,8 @@
           "use_ids": ["u:98e92f72beec4fafcb128b8d"]
         },
         {
-          "mark_node_ids": ["s:root:d:ace6cedc5e3d42a164aac05f"],
-          "node_ids": ["s:root:d:ace6cedc5e3d42a164aac05f"],
+          "mark_node_ids": [],
+          "node_ids": ["course:root"],
           "owner_group_id": "root",
           "piece_id": "p:89f781018747957140eb6652",
           "support_id": "s:root:p:89f781018747957140eb6652",
@@ -2120,15 +2108,9 @@
       "members": [
         {
           "fact_id": "f:701dc8a8bc8482b7f38d433f",
-          "member_id": "m:b77716ccc4ddbbab1b8e808e",
-          "source_node_id": "s:root:d:ace6cedc5e3d42a164aac05f",
-          "target_node_id": "course:inactive-b"
-        },
-        {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:df3e4b778a4b6a54b19d4b94",
+          "member_id": "m:5a1eff233ad061f418d83ff5",
           "source_node_id": "course:root",
-          "target_node_id": "s:root:d:ace6cedc5e3d42a164aac05f"
+          "target_node_id": "course:inactive-b"
         }
       ],
       "modules": [],
@@ -2197,31 +2179,31 @@
       "projection_contexts": [
         {
           "children": [],
-          "context_id": "c:2312d31d14b483b963530467",
-          "member_ids": ["m:b77716ccc4ddbbab1b8e808e"],
+          "context_id": "c:16f184d7c20b22db98025166",
+          "member_ids": ["m:5a1eff233ad061f418d83ff5"],
           "owner_group_id": "root",
           "piece_id": "p:50fc2d9a62b167852d4051ff"
         },
         {
           "children": [
             {
-              "context_id": "c:61ac5b5d09e0dcec3125479b",
+              "context_id": "c:5802c9a39da83d351e4b1705",
               "slot": 0
             }
           ],
           "context_id": "c:4e089fd38b84e4c9c0f6ccd6",
-          "member_ids": ["m:df3e4b778a4b6a54b19d4b94"],
+          "member_ids": [],
           "owner_group_id": "root",
           "piece_id": "p:89f781018747957140eb6652"
         },
         {
           "children": [
             {
-              "context_id": "c:2312d31d14b483b963530467",
+              "context_id": "c:16f184d7c20b22db98025166",
               "slot": 0
             }
           ],
-          "context_id": "c:61ac5b5d09e0dcec3125479b",
+          "context_id": "c:5802c9a39da83d351e4b1705",
           "member_ids": [],
           "owner_group_id": "root",
           "piece_id": "p:3deecdec0d8df87e999e3450"
@@ -2274,8 +2256,8 @@
           "use_ids": ["u:811047c742ebff4bf563fe0b"]
         },
         {
-          "mark_node_ids": ["s:root:d:1ebd637dc1fd4a9b317565ce"],
-          "node_ids": ["s:root:d:1ebd637dc1fd4a9b317565ce"],
+          "mark_node_ids": [],
+          "node_ids": ["course:root"],
           "owner_group_id": "root",
           "piece_id": "p:adb2b002cbced9cdc4552cc2",
           "support_id": "s:root:p:adb2b002cbced9cdc4552cc2",
@@ -2355,21 +2337,15 @@
         },
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:70752d62e701fb13cd5d6e29",
-          "source_node_id": "s:root:d:1ebd637dc1fd4a9b317565ce",
-          "target_node_id": "s:root:d:44e6bb39aaf4ece41787a350"
-        },
-        {
-          "fact_id": "f:60e71a4bcbed67b803e3c397",
           "member_id": "m:753821744139508e95c2f15a",
           "source_node_id": "s:root:d:44e6bb39aaf4ece41787a350",
           "target_node_id": "course:active-a"
         },
         {
           "fact_id": "f:60e71a4bcbed67b803e3c397",
-          "member_id": "m:7c4efee1522402dab1c02ceb",
+          "member_id": "m:dba198ddc9183ea41259f728",
           "source_node_id": "course:root",
-          "target_node_id": "s:root:d:1ebd637dc1fd4a9b317565ce"
+          "target_node_id": "s:root:d:44e6bb39aaf4ece41787a350"
         }
       ],
       "modules": [],
@@ -2469,12 +2445,12 @@
         {
           "children": [
             {
-              "context_id": "c:638b4b98b1216019bc827ec6",
+              "context_id": "c:be81638de60704cade9b2b73",
               "slot": 0
             }
           ],
           "context_id": "c:5a4b4e498b1f02a832b05c8f",
-          "member_ids": ["m:7c4efee1522402dab1c02ceb"],
+          "member_ids": [],
           "owner_group_id": "root",
           "piece_id": "p:adb2b002cbced9cdc4552cc2"
         },
@@ -2489,8 +2465,8 @@
               "slot": 1
             }
           ],
-          "context_id": "c:638b4b98b1216019bc827ec6",
-          "member_ids": ["m:70752d62e701fb13cd5d6e29"],
+          "context_id": "c:be81638de60704cade9b2b73",
+          "member_ids": ["m:dba198ddc9183ea41259f728"],
           "owner_group_id": "root",
           "piece_id": "p:c65ed616d10c7072bfaad812"
         },

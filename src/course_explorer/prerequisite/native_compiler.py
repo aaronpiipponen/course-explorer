@@ -51,7 +51,7 @@ if TYPE_CHECKING:
     from course_explorer.prerequisite.projection import PrerequisiteGraphCompilation
 
 # Format version the loaded compiler library must report.
-FORMAT_VERSION = 7
+FORMAT_VERSION = 11
 _NATIVE_LOCK = threading.RLock()
 
 _PIECE_KINDS = {
@@ -72,13 +72,7 @@ _DISPLAY_KINDS = {
     1: "module",
     2: "and",
     3: "or",
-    4: "cardinality",
-    5: "credits",
-    6: "course_count",
-    7: "opaque_credits",
-    8: "internal_requirement",
-    9: "unresolved",
-    10: "ignored",
+    4: "unresolved",
 }
 _ORIGINS = {
     0: PrerequisiteOrigin.OFFICIAL,
@@ -183,6 +177,8 @@ class _Module(ctypes.Structure):
         ("code", ctypes.c_char_p),
         ("name_fi", ctypes.c_char_p),
         ("name_en", ctypes.c_char_p),
+        ("target_credits_min", ctypes.c_char_p),
+        ("target_credits_max", ctypes.c_char_p),
         ("has_code", ctypes.c_uint8),
         ("has_name_fi", ctypes.c_uint8),
         ("has_name_en", ctypes.c_uint8),
@@ -244,12 +240,7 @@ class _DisplayNode(ctypes.Structure):
         ("owner_group_id", ctypes.c_char_p),
         ("course_group_id", ctypes.c_char_p),
         ("module_group_id", ctypes.c_char_p),
-        ("require_min", ctypes.c_int32),
-        ("require_max", ctypes.c_int32),
-        ("credits_min", ctypes.c_char_p),
-        ("credits_max", ctypes.c_char_p),
-        ("count_min", ctypes.c_int32),
-        ("count_max", ctypes.c_int32),
+        ("fallback_year", ctypes.c_int32),
         ("referenced_group_id", ctypes.c_char_p),
         ("reason", ctypes.c_char_p),
         ("detail", ctypes.c_char_p),
@@ -488,6 +479,8 @@ def _modules(structure: _Structure) -> tuple[ModuleSummary, ...]:
                 code=_text(record.code) if record.has_code else None,
                 name_fi=_text(record.name_fi) if record.has_name_fi else None,
                 name_en=_text(record.name_en) if record.has_name_en else None,
+                credits_min=_decimal(record.target_credits_min),
+                credits_max=_decimal(record.target_credits_max),
             )
         )
     return tuple(modules)
@@ -610,12 +603,7 @@ def _display(record: _Structure):
                 owner_group_id=_optional(item.owner_group_id),
                 course_group_id=_optional(item.course_group_id),
                 module_group_id=_optional(item.module_group_id),
-                require_min=_optional_int(item.require_min),
-                require_max=_optional_int(item.require_max),
-                credits_min=_decimal(item.credits_min),
-                credits_max=_decimal(item.credits_max),
-                count_min=_optional_int(item.count_min),
-                count_max=_optional_int(item.count_max),
+                fallback_year=_optional_int(item.fallback_year),
                 referenced_group_id=_optional(item.referenced_group_id),
                 reason=_optional(item.reason),
                 detail=_optional(item.detail),
@@ -806,6 +794,8 @@ def _configure(library: ctypes.CDLL) -> Callable[[], int]:
         ctypes.c_int,
         ctypes.c_int32,
         ctypes.c_int,
+        ctypes.c_int32,
+        ctypes.POINTER(ctypes.c_int32),
     ]
     library.course_prerequisite_structures.restype = ctypes.POINTER(_Structure)
     library.course_prerequisite_structures.argtypes = [
@@ -901,6 +891,7 @@ def _compile(
     excluded_keys: tuple[str, ...],
     lightweight: bool = False,
     project: bool = True,
+    max_compiled_pieces: int | None = None,
 ) -> NativeBundle:
     """Compile one request while holding the worker's native lock."""
     with _NATIVE_LOCK:
@@ -910,6 +901,7 @@ def _compile(
         excluded_buffer, excluded_offsets = _blob(excluded)
         completed_buffer, completed_offsets = _blob(completed)
         keys_buffer, keys_offsets = _blob(excluded_keys)
+        compile_refused = ctypes.c_int32(0)
         pointer = library.course_prerequisite_compile_bundle(
             handle,
             target_buffer,
@@ -933,7 +925,13 @@ def _compile(
             len(excluded_keys),
             1 if lightweight else 0,
             1 if project else 0,
+            -1 if max_compiled_pieces is None else max_compiled_pieces,
+            ctypes.byref(compile_refused),
         )
+        if compile_refused.value:
+            from course_explorer.prerequisite.graph import PrerequisiteCompileLimitError
+
+            raise PrerequisiteCompileLimitError(targets[0])
         return _materialize(pointer, lightweight=lightweight)
 
 
@@ -949,6 +947,7 @@ def compile_graph(
     completed: tuple[str, ...] = (),
     excluded_keys: tuple[str, ...] = (),
     max_drawing_elements: int | None = None,
+    max_compiled_pieces: int | None = None,
     include_display: bool = True,
 ):
     """Compile one target and materialize its permitted drawing graph."""
@@ -963,6 +962,7 @@ def compile_graph(
         excluded=excluded,
         completed=completed,
         excluded_keys=excluded_keys,
+        max_compiled_pieces=max_compiled_pieces,
     )
     try:
         compilation = cast("DirectPrerequisiteCompilation", bundle.structures[0])

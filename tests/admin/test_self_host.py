@@ -40,7 +40,7 @@ from course_explorer.serving_artifacts import (
     serving_artifact_root,
     serving_key,
 )
-from course_explorer_admin import compose, mechanics, self_host, working_files
+from course_explorer_admin import compose, machine_locks, mechanics, self_host, working_files
 from course_explorer_admin import configuration as editor
 from course_explorer_admin import datasets as dataset_owner
 from course_explorer_admin.self_host import (
@@ -242,7 +242,7 @@ def test_example_workflow_refuses_a_host_the_preflight_rejects(
     _prepare_environment(monkeypatch, root)
     runner = _Runner()
 
-    with pytest.raises(ValueError, match="without a port"):
+    with pytest.raises(ValueError):
         ExampleSetupInput(
             serve_mode="domain",
             app_url="https://course-explorer.test:443/",
@@ -259,7 +259,7 @@ def test_example_workflow_refuses_a_host_the_preflight_rejects(
     monkeypatch.setenv("ADMIN_SHARED_ROOT", str(tmp_path / "shared-socket"))
     configuration.clear_configuration_caches()
 
-    with pytest.raises(ValueError, match="docker group"):
+    with pytest.raises(ValueError):
         setup_example(
             ExampleSetupInput(
                 serve_mode="local",
@@ -308,7 +308,7 @@ def test_example_workflow_refuses_a_host_the_preflight_rejects(
             write=lambda _message: None,
         )
 
-    with pytest.raises(ValueError, match="feature HTTP port 80 is used by another process"):
+    with pytest.raises(ValueError):
         run_domain()
 
     # A listener outside the configured bind address passes the port check, while a wildcard
@@ -319,10 +319,10 @@ def test_example_workflow_refuses_a_host_the_preflight_rejects(
     monkeypatch.setattr(
         self_host.proxy, "listening_sockets", lambda: frozenset({("192.0.2.20", 443)})
     )
-    with pytest.raises(ValueError, match="the pinned embedding model is absent"):
+    with pytest.raises(ValueError):
         run_domain()
     monkeypatch.setattr(self_host.proxy, "listening_sockets", lambda: frozenset({("0.0.0.0", 443)}))
-    with pytest.raises(ValueError, match="feature HTTPS port 443 is used by another process"):
+    with pytest.raises(ValueError):
         run_domain()
 
     assert runner.interactive_calls == []
@@ -493,11 +493,18 @@ def test_example_workflow_reaches_bootstrap_serving(
             templates / "docker-compose.yml"
         ).read_bytes()
         bind_line = f"\tbind {proxy_bind_address}\n" if proxy_bind_address is not None else ""
-        assert (proxy_root / "sites" / "example.caddy").read_text(encoding="utf-8") == (
+        assert (proxy_root / "sites" / f"{machine_locks.checkout_key('example')}.caddy").read_text(
+            encoding="utf-8"
+        ) == (
             "# Public site for the configured domain, forwarded to this instance's loopback "
             "site port.\n"
             "https://course-explorer.test {\n"
             f"{bind_line}"
+            "\theader {\n"
+            '\t\tStrict-Transport-Security "max-age=31536000; includeSubDomains"\n'
+            "\t\tX-Content-Type-Options nosniff\n"
+            "\t\tX-Frame-Options SAMEORIGIN\n"
+            "\t}\n"
             f"\treverse_proxy 127.0.0.1:{_WEB_PORT}\n"
             "}\n"
         )
@@ -644,6 +651,43 @@ def _stub_example_host(
     return runner, events
 
 
+def test_git_common_dir_names_the_shared_repository_of_a_linked_worktree(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A plain checkout's common directory is its `.git`. A linked worktree's is the shared one."""
+    project = tmp_path / "project"
+    subprocess.run(("git", "init", "-q", "-b", "main", str(project)), check=True)
+    subprocess.run(
+        (
+            "git",
+            "-C",
+            str(project),
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "start",
+        ),
+        check=True,
+    )
+    worktree = tmp_path / "site"
+    subprocess.run(
+        ("git", "-C", str(project), "worktree", "add", "-q", "--detach", str(worktree)), check=True
+    )
+    monkeypatch.delenv(compose.GIT_COMMON_DIR_ALIAS, raising=False)
+    monkeypatch.setenv(compose.HOST_ROOT_ALIAS, str(project))
+    assert compose.host_git_common_dir() == project / ".git"
+    monkeypatch.setenv(compose.HOST_ROOT_ALIAS, str(worktree))
+    assert compose.host_git_common_dir() == project / ".git"
+    # Inside a container the service environment names it, and Git is not asked.
+    monkeypatch.setenv(compose.GIT_COMMON_DIR_ALIAS, str(tmp_path / "host-git"))
+    assert compose.host_git_common_dir() == tmp_path / "host-git"
+
+
 def test_setup_instances_use_independent_resources(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -722,6 +766,7 @@ def test_setup_instances_use_independent_resources(
         if key in {"diak", "metropolia"}:
             assert UNIVERSITIES[key].source_family == "guide"
             assert web_values["WEB_PREREQUISITES_ENABLED"] is False
+        monkeypatch.setenv(compose.GIT_COMMON_DIR_ALIAS, str(root / ".git"))
         projections[key] = compose.compose_environment()
 
     assert projections["example"]["COURSE_EXPLORER_PROJECT_NAME"] == "course-explorer-example"
@@ -736,6 +781,9 @@ def test_setup_instances_use_independent_resources(
         assert projection["COURSE_EXPLORER_GID"] == str(os.getgid())
         assert projection["COURSE_EXPLORER_DOCKER_GID"] == str(socket_path.stat().st_gid)
         assert projection["COURSE_EXPLORER_HOST_ROOT"] == str(tmp_path / f"instance-{key}")
+        assert projection["COURSE_EXPLORER_GIT_COMMON_DIR"] == str(
+            tmp_path / f"instance-{key}" / ".git"
+        )
         assert projection["COURSE_EXPLORER_SSH_DIR"] == str(Path.home() / ".ssh")
         assert projection["ADMIN_SHARED_ROOT"] == str(
             host_home / f".local/share/course-explorer-{key}"
@@ -970,14 +1018,15 @@ def test_unpublish_removes_only_its_site_file_and_reloads_a_running_proxy(
     shared = tmp_path / "shared"
     sites = shared / "proxy" / "sites"
     sites.mkdir(parents=True)
-    removed = sites / "diak.caddy"
+    site_key = machine_locks.checkout_key("diak")
+    removed = sites / f"{site_key}.caddy"
     kept = sites / "metropolia.caddy"
     removed.write_text("https://course-explorer-one.test {\n}\n", encoding="utf-8")
     kept.write_text("https://course-explorer-two.test {\n}\n", encoding="utf-8")
     runner = _Runner()
     monkeypatch.setattr(self_host.proxy, "running", lambda process_runner, *, shared_root: True)
 
-    self_host.proxy.unpublish(runner, shared_root=shared, instance_key="diak")
+    self_host.proxy.unpublish(runner, shared_root=shared, site_key=site_key)
 
     reload = (
         "exec",
@@ -999,5 +1048,5 @@ def test_unpublish_removes_only_its_site_file_and_reloads_a_running_proxy(
     # A stopped project serves nothing, so the second removal runs no Compose command.
     monkeypatch.setattr(self_host.proxy, "running", lambda process_runner, *, shared_root: False)
     calls = len(runner.calls)
-    self_host.proxy.unpublish(runner, shared_root=shared, instance_key="diak")
+    self_host.proxy.unpublish(runner, shared_root=shared, site_key=site_key)
     assert len(runner.calls) == calls

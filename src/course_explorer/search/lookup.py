@@ -2,13 +2,20 @@
 
 This module owns the separately callable string-matching methods that compose into the unified
 single-query entry point. Fuzzy name lookup scores one numpy score array over the projection's
-per-language name lists and positions. The other query methods consume the normalized lookup rows of
-one activity scope taken from the dataset projection. Every method maps only represented courses
+per-language name lists and positions. Exact code lookup reads the projection's normalized code map
+and canonical group-to-row map, and substring lookup runs over its scope-aligned NumPy code and
+displayed-name arrays with their presence masks. Every method maps only represented courses
 through the shared `CourseSummary` and returns every qualifying represented course. Matching uses
 the caller-selected `display_language`.
 
 The same normalization, official-name resolution and ordering also drive any caller that narrows
 official courses or modules over a supplied projection.
+
+`ModuleLookupService` is the module mode of the same three methods. It matches a module's own code
+and displayed name only, over the projection's module index. Exact code lookup reads the index's
+code map. Substring lookup compares the index's code and name key arrays, and fuzzy lookup scores
+the index's named-row list and positions through the shared course fuzzy scorer and its token
+table.
 
 `DisplayLanguage` is caller-owned because the shared summary retains both display names. A requested
 display name is used first and the other display name is only a fallback. A hidden second display
@@ -23,6 +30,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Literal
 
 import numpy
@@ -40,6 +48,7 @@ from course_explorer.search import native_lookup
 from course_explorer.search.projection import (
     CourseLookupRow,
     LookupProjection,
+    ModuleLookupRow,
     normalized_text,
     official_name,
 )
@@ -101,11 +110,13 @@ def _alphabetical_key(
     return (not row.summary.is_active, *_row_name_code_key(row, display_language))
 
 
-def _substring_matches(normalized_query: str, display_name_key: str | None, code_key: str) -> bool:
-    """Return whether the normalized query is contained in the displayed name or official code."""
-    if normalized_query in code_key:
-        return True
-    return display_name_key is not None and normalized_query in display_name_key
+def _query_code_tokens(query: str) -> set[str]:
+    """Split a query on commas and whitespace into its normalized, nonblank code tokens."""
+    return {
+        normalized
+        for token in re.split(r"[,\s]+", query.strip())
+        if (normalized := normalized_text(token))
+    }
 
 
 def _fuzzy_name_scores(
@@ -176,9 +187,9 @@ class CourseLookupService:
             else self._projection.active_by_group_id
         )
 
-    def lookup_rows(self, *, include_inactive: bool) -> tuple[CourseLookupRow, ...]:
-        """Return the projection's normalized rows of one activity scope."""
-        return self._projection.courses if include_inactive else self._projection.active_courses
+    def academic_year_starts(self, group_id: str) -> tuple[int, ...]:
+        """Return one canonical course's sorted distinct curriculum-period years, or ``()``."""
+        return self._projection.course_academic_years.get(group_id, ())
 
     def fuzzy_name_search(
         self,
@@ -235,16 +246,18 @@ class CourseLookupService:
         include_inactive: bool = True,
     ) -> tuple[CourseSummary, ...]:
         """Return represented courses whose official code exactly matches one input token (OR)."""
-        tokens = {
-            normalized
-            for token in re.split(r"[,\s]+", query.strip())
-            if (normalized := normalized_text(token))
+        tokens = _query_code_tokens(query)
+        group_ids = {
+            group_id for token in tokens for group_id in self._projection.by_code.get(token, ())
         }
-        scoped = self.lookup_rows(include_inactive=include_inactive)
-
-        matches = [row for row in scoped if row.code_key in tokens]
-        matches.sort(key=lambda row: _alphabetical_key(row, display_language))
-        return tuple(row.summary for row in matches)
+        rows = [
+            self._projection.course_rows_by_group_id[group_id]
+            for group_id in group_ids
+            if include_inactive
+            or self._projection.course_rows_by_group_id[group_id].summary.is_active
+        ]
+        rows.sort(key=lambda row: _alphabetical_key(row, display_language))
+        return tuple(row.summary for row in rows)
 
     def substring_search(
         self,
@@ -255,16 +268,96 @@ class CourseLookupService:
     ) -> tuple[CourseSummary, ...]:
         """Return represented courses whose displayed name or official code contains the query."""
         normalized_query = normalized_text(query)
-        scoped = self.lookup_rows(include_inactive=include_inactive)
+        if include_inactive:
+            scoped = self._projection.courses
+            codes = self._projection.code_keys
+            names = self._projection.substring_name_keys[display_language]
+            present = self._projection.substring_name_present[display_language]
+        else:
+            scoped = self._projection.active_courses
+            codes = self._projection.active_code_keys
+            names = self._projection.active_substring_name_keys[display_language]
+            present = self._projection.active_substring_name_present[display_language]
+        matches = (numpy.strings.find(codes, normalized_query) >= 0) | (
+            present & (numpy.strings.find(names, normalized_query) >= 0)
+        )
+        rows = [scoped[int(position)] for position in numpy.flatnonzero(matches)]
+        rows.sort(key=lambda row: _alphabetical_key(row, display_language))
+        return tuple(row.summary for row in rows)
 
-        matches = [
-            row
-            for row in scoped
-            if _substring_matches(
-                normalized_query,
-                official_name(row.name_fi_key, row.name_en_key, display_language),
-                row.code_key,
+
+@dataclass(frozen=True)
+class FuzzyModuleResult:
+    """One module row with its displayed-name similarity score."""
+
+    row: ModuleLookupRow
+    score: float
+
+
+class ModuleLookupService:
+    """Exact code, substring and fuzzy name lookup over one projection's module index.
+
+    Each method returns every module row that matches, ordered by the index's name, code, group
+    and version ranking for the display language (fuzzy results by descending score first).
+    """
+
+    def __init__(self, search_settings: SearchSettings, *, projection: LookupProjection) -> None:
+        self._search_settings = search_settings
+        self._index = projection.module_index
+
+    def _ordered(
+        self, positions: numpy.ndarray, display_language: DisplayLanguage
+    ) -> tuple[ModuleLookupRow, ...]:
+        """Return the rows at the positions in the display language's ranking."""
+        ranked = positions[numpy.argsort(self._index.order[display_language][positions])]
+        return tuple(self._index.rows[int(position)] for position in ranked)
+
+    def exact_code_search(
+        self, query: str, *, display_language: DisplayLanguage
+    ) -> tuple[ModuleLookupRow, ...]:
+        """Return module rows whose code exactly matches one input token (OR)."""
+        tokens = _query_code_tokens(query)
+        positions = sorted(
+            {position for token in tokens for position in self._index.rows_by_code.get(token, ())}
+        )
+        return self._ordered(numpy.asarray(positions, dtype=numpy.intp), display_language)
+
+    def substring_search(
+        self, query: str, *, display_language: DisplayLanguage
+    ) -> tuple[ModuleLookupRow, ...]:
+        """Return module rows whose displayed name or code contains the query."""
+        normalized_query = normalized_text(query)
+        matches = (numpy.strings.find(self._index.code_keys, normalized_query) >= 0) | (
+            numpy.strings.find(self._index.name_keys[display_language], normalized_query) >= 0
+        )
+        return self._ordered(numpy.flatnonzero(matches), display_language)
+
+    def fuzzy_name_search(
+        self,
+        query: str,
+        *,
+        display_language: DisplayLanguage,
+        min_score: float | None = None,
+    ) -> tuple[FuzzyModuleResult, ...]:
+        """Return every module row whose displayed name is similar enough, best score first."""
+        threshold = self._search_settings.fuzzy_search_min_score if min_score is None else min_score
+        positions = self._index.fuzzy_positions[display_language]
+        scores = _fuzzy_name_scores(
+            normalized_text(query),
+            self._index.fuzzy_names[display_language],
+            positions,
+            self._index.token_tables[display_language],
+            threshold=threshold,
+            token_weight=self._search_settings.fuzzy_token_match_weight,
+            tie_break_weight=self._search_settings.fuzzy_score_tie_break_weight,
+        )
+        kept = numpy.flatnonzero(scores >= threshold)
+        rows = positions[kept]
+        kept_scores = scores[kept]
+        ranked = numpy.lexsort((self._index.order[display_language][rows], -kept_scores))
+        return tuple(
+            FuzzyModuleResult(
+                row=self._index.rows[int(rows[index])], score=float(kept_scores[index])
             )
-        ]
-        matches.sort(key=lambda row: _alphabetical_key(row, display_language))
-        return tuple(row.summary for row in matches)
+            for index in ranked
+        )

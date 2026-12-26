@@ -1,9 +1,11 @@
 /**
- * Vite virtual-module plugin that builds the configured wiki and emits only selected local images.
+ * Vite virtual-module plugin that builds the configured wiki, emits only selected local images and
+ * writes the documents a reader without JavaScript loads.
  */
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildWiki, readWikiMeta } from "./build.mjs";
+import { writeDocuments } from "./documents.mjs";
 
 const virtualId = "virtual:wiki";
 const resolvedVirtualId = `\0${virtualId}`;
@@ -15,9 +17,17 @@ export function wikiPlugin({
   repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../.."),
 } = {}) {
   let sourceFiles = new Set();
+  let registry = null;
+  let assets = {};
+  let base = "/";
+  let root = process.cwd();
   return {
     name: "configured-wiki",
     enforce: "pre",
+    configResolved(config) {
+      base = config.base;
+      root = config.root;
+    },
     async resolveId(id) {
       if (id === virtualId) return resolvedVirtualId;
       if (id === metaVirtualId) return resolvedMetaVirtualId;
@@ -30,12 +40,15 @@ export function wikiPlugin({
         return `export default ${JSON.stringify({ repositoryUrl })};`;
       }
       if (id !== resolvedVirtualId) return null;
-      const { registry, assets } = await buildWiki({ repoRoot });
+      const built = await buildWiki({ repoRoot });
+      registry = built.registry;
+      assets = built.assets;
       const imports = [];
       const tokens = [];
       for (const [index, [token, file]] of Object.entries(assets).entries()) {
+        // Every wiki image keeps its own file, so a document without JavaScript can address it.
         imports.push(
-          `import asset${index} from ${JSON.stringify(`${file}?url`)}`,
+          `import asset${index} from ${JSON.stringify(`${file}?url&no-inline`)}`,
         );
         tokens.push([token, index]);
       }
@@ -75,6 +88,37 @@ export function wikiPlugin({
     },
     generateBundle() {
       for (const path of sourceFiles) this.addWatchFile(path);
+    },
+    async writeBundle(options, bundle) {
+      // A build without the wiki module, such as the solver command bundle, writes no documents.
+      // The documents are written here rather than in `closeBundle` so the precompression plugin's
+      // own `writeBundle` pass still sees them.
+      if (!options.dir || registry === null) return;
+      const urls = new Map();
+      for (const output of Object.values(bundle)) {
+        if (output.type !== "asset") continue;
+        for (const original of output.originalFileNames ?? [])
+          urls.set(resolve(root, original), `${base}${output.fileName}`);
+      }
+      const pages = Object.fromEntries(
+        Object.entries(registry.pages).map(([id, page]) => {
+          let html = page.html;
+          for (const [token, file] of Object.entries(assets)) {
+            const url = urls.get(resolve(file));
+            if (!url)
+              throw new Error(
+                `Wiki build: the document build did not emit ${file} (root ${root}; keys ${[...urls.keys()].slice(0, 3).join(", ")})`,
+              );
+            html = html.replaceAll(token, url);
+          }
+          return [id, { ...page, html }];
+        }),
+      );
+      await writeDocuments({
+        distDirectory: options.dir,
+        registry: { ...registry, pages },
+        repositoryUrl: registry.repositoryUrl,
+      });
     },
   };
 }

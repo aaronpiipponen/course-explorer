@@ -1,0 +1,158 @@
+/** Shared filter-control presentation for the search sliders and dropdowns. */
+.credit-range {
+  display: grid;
+  gap: 6px;
+}
+.credit-range-head {
+  display: flex;
+  height: 11px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: rgb(255 255 255 / 55%);
+  font:
+    500 11px/1 "JetBrains Mono",
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  letter-spacing: 0.08em;
+}
+.credit-range-value {
+  color: #b07be8;
+  white-space: nowrap;
+}
+.credit-range-track {
+  position: relative;
+  height: 36px;
+}
+.credit-range-rail,
+.credit-range-line {
+  position: absolute;
+  top: 17px;
+  right: 8px;
+  left: 8px;
+  height: 2px;
+  border-radius: 999px;
+}
+.credit-range-rail {
+  background: rgb(255 255 255 / 18%);
+}
+.credit-range-fill {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: #b07be8;
+}
+.credit-range input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  background: none;
+  pointer-events: none;
+}
+.credit-range input[type="range"].front-handle {
+  z-index: 1;
+}
+.credit-range input[type="range"]::-webkit-slider-runnable-track {
+  background: none;
+}
+.credit-range input[type="range"]::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border: 1px solid #b07be8;
+  border-radius: 999px;
+  appearance: none;
+  background: var(--color-panel);
+  box-shadow: 0 0 0 3px rgb(176 123 232 / 18%);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.credit-range input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 1px solid #b07be8;
+  border-radius: 999px;
+  background: var(--color-panel);
+  box-shadow: 0 0 0 3px rgb(176 123 232 / 18%);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.credit-range input[type="range"]:focus-visible {
+  outline: none;
+}
+.credit-range input[type="range"]:focus-visible::-webkit-slider-thumb {
+  border-color: #fff;
+  box-shadow: 0 0 0 3px rgb(176 123 232 / 55%);
+}
+.credit-range input[type="range"]:focus-visible::-moz-range-thumb {
+  border-color: #fff;
+  box-shadow: 0 0 0 3px rgb(176 123 232 / 55%);
+}
+.filter-select {
+  display: grid;
+  gap: 6px;
+}
+.filter-select label,
+.filter-select-label,
+.filter-cell-label,
+.phone-option-title {
+  color: rgb(255 255 255 / 55%);
+  font:
+    500 11px/1 "JetBrains Mono",
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  letter-spacing: 0.08em;
+}
+.filter-select .filter-dropdown {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 10px;
+  color: #fff;
+  background: var(--color-panel);
+  color-scheme: dark;
+  font:
+    12px "JetBrains Mono",
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+.filter-select .filter-dropdown svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.filter-select .filter-dropdown:focus-visible {
+  border-color: #b07be8;
+  outline: 2px solid rgb(176 123 232 / 55%);
+  outline-offset: 2px;
+}
+.course-menu.filter-menu {
+  width: var(--radix-dropdown-menu-trigger-width);
+  min-width: 0;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.course-menu.filter-menu [role="menuitem"] {
+  padding-block: 8px;
+}

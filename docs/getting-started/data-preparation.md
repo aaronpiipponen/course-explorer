@@ -2,6 +2,8 @@
 
 The preparation path fills the Working dataset with official curriculum data through the administration command's four stages while the site serves the Selected dataset.
 
+At the end, the Working dataset holds ingested curriculum data and its embeddings, and the site continues to serve the Selected dataset.
+
 ## What the path needs
 
 - A copy set up by the [Installation](/docs/getting-started/installation.md) steps, with the configuration and environment files in place and the database and embedding services built.
@@ -10,7 +12,7 @@ The preparation path fills the Working dataset with official curriculum data thr
 
 ## The commands in order
 
-The block runs the path once, from the copy to the first coverage and summary read. Run the commands in this order after the real-database workflow enrolled Selected.
+Run the path once from the copy to the first coverage and summary read. Run the commands in this order after the real-database workflow enrolled Selected.
 
 ```bash
 docker exec PROJECT-admin-1 python scripts/admin.py datasets list
@@ -25,22 +27,30 @@ docker exec PROJECT-admin-1 python scripts/admin.py coverage teaching-text --rol
 docker exec PROJECT-admin-1 python scripts/admin.py summary catalogue --role working
 ```
 
-Every command on this page runs in the administration container. Each command prints one JSON report, and a failure prints one JSON line holding the exception class name, plus one fixed line of guidance, and returns 1.
+Every command on this page runs in the administration container. Each command prints one JSON report. A failure prints one JSON line holding the exception class name, plus one fixed line of guidance, and returns 1.
 
-A run can also be paused with `pause` and continued with `resume` in place of `stop`, as [Stage lifecycle](/docs/operations/stage-lifecycle.md) describes. The stages write Working, so the site's Selected dataset and its serving artifacts are untouched while the pipeline runs. A Selected pointer change follows the restart procedure that [Operations](/docs/operations/README.md#derived-files-served-data-and-the-web-restart) states. The same operations are entries of the numbered [operator menu](/docs/operations/operator-menu.md), which `docker exec -it PROJECT-admin-1 python scripts/admin.py` with no argument opens.
+A run can also be paused with `pause` and continued with `resume` in place of `stop`, as [Stage lifecycle](/docs/operations/stage-lifecycle.md) describes. The stages write Working, so the site's Selected dataset and its serving artifacts are untouched while the pipeline runs.
+
+A Selected pointer change follows the restart procedure that [Operations](/docs/operations/README.md#derived-files-served-data-and-the-web-restart) states. The same operations are entries of the numbered [operator menu](/docs/operations/operator-menu.md), which `docker exec -it PROJECT-admin-1 python scripts/admin.py` with no argument opens.
 
 ## The settings to change
 
 | Step | File | Key | Holds |
 |---|---|---|---|
-| Enrollment and copy | `config/database.toml` | `ADMIN_STATE_ROOT` | The repository-relative root under `data/` that holds both role pointers, the dataset receipts, and the session evidence. The example sets `data/admin`. |
-| Enrollment | `config/database.toml` | `EXAMPLE_POSTGRES_DB` | The configured database that the example workflow leaves unenrolled. The real-database workflow leaves `POSTGRES_DB` at this name and enrolls the named database through the Selected pointer. A configured-database deployment sets `POSTGRES_DB` to a different name and enrolls it with `setup datasets`. |
-| Ingestion | `config/curriculum.toml` | `RAW_DATA_ROOT` | The repository-relative root that holds one directory per capture run. The example sets `data/raw`. |
-| Ingestion | `config/web.toml` | `INSTANCE_KEY` | The university instance whose map entry supplies the public curriculum source, its root identity, its first academic year and its course-page address. The example sets `example`. |
-| Ingestion | `config/curriculum.toml` | `CURRENT_ACADEMIC_YEAR` | The reference academic year of the run. Normalization chooses the representative version against it, and the mapped first year must not be after it. Set it to a year the configured source publishes. When a source's highest published year is earlier, set it to that year. |
-| Ingestion | `config/curriculum.toml` | `ACTIVE_ACADEMIC_YEAR_WINDOW` | The number of academic years inside which a listed version makes a course active. The example sets 3. |
-| Ingestion | `config/curriculum.toml` | `KORI_REQUEST_INTERVAL_SECONDS` | The minimum seconds between source request starts across every concurrent request. The example sets 0.4. |
+| Enrollment and copy | `config/database.toml` | `ADMIN_STATE_ROOT` | The repository-relative root under `data/` that holds both role pointers, the dataset receipts, and the session evidence. |
+| Enrollment | `config/database.toml` | `EXAMPLE_POSTGRES_DB` | The configured database that the example workflow leaves unenrolled. |
+| Ingestion | `config/curriculum.toml` | `RAW_DATA_ROOT` | The repository-relative root that holds one directory per capture run. |
+| Ingestion | `config/web.toml` | `INSTANCE_KEY` | The university instance whose map entry supplies the public curriculum source, its root identity, its first academic year and its course-page address. |
+| Ingestion | `config/curriculum.toml` | `CURRENT_ACADEMIC_YEAR` | The reference academic year of the run. |
+| Ingestion | `config/curriculum.toml` | `ACTIVE_ACADEMIC_YEAR_WINDOW` | The number of academic years inside which a listed version makes a course active. |
+| Ingestion | `config/curriculum.toml` | `KORI_REQUEST_INTERVAL_SECONDS` | The minimum seconds between source request starts across every concurrent request. |
 | Embedding | `config/search.toml` | `EMBEDDING_ARTIFACT_PATH`, `EMBEDDING_ARTIFACT_SHA256` | The pinned embedding model file and its digest. An embedding start requires the file at that path to match the digest. |
+
+The example configuration sets `ADMIN_STATE_ROOT` to `data/admin`, `RAW_DATA_ROOT` to `data/raw`, `INSTANCE_KEY` to `example`, `ACTIVE_ACADEMIC_YEAR_WINDOW` to 3 and `KORI_REQUEST_INTERVAL_SECONDS` to 0.4.
+
+The real-database workflow leaves `POSTGRES_DB` at `EXAMPLE_POSTGRES_DB` and enrolls the named database through the Selected pointer. A configured-database deployment sets `POSTGRES_DB` to a different name and enrolls it with `setup datasets`.
+
+`CURRENT_ACADEMIC_YEAR` is the reference academic year of the run. Normalization chooses the representative version against it, and the mapped first year must not be after it. Set it to a year the configured source publishes. When a source's highest published year is earlier, set it to that year.
 
 The same files hold the retry bounds and the stage state roots, and their example values apply to the public source. [Configuration](/docs/backend/configuration.md) describes how the settings owner reads the subsystem files and the [environment file](/docs/reference/glossary.md#configuration).
 
@@ -81,7 +91,9 @@ Ingestion runs as one stage with two steps: the capture stores exactly what the 
    docker exec PROJECT-admin-1 python scripts/admin.py ingestion status
    ```
 
-   The status reads the recorded state and writes nothing. Its progress names the step the run reached, one of `selecting`, `verification`, `capture`, `before_normalization`, `normalization`, and `complete`, with the count of stored responses and the count of verified responses. The same report carries a measured rate and a projected remaining time when the recorded progress supports them.
+   The status reads the recorded state and writes nothing. Its progress names the step the run reached, one of `selecting`, `verification`, `capture`, `before_normalization`, `normalization`, and `complete`, with the count of stored responses and the count of verified responses.
+
+   The same report carries a measured rate and a projected remaining time when the recorded progress supports them.
 
 3. Stop the stage.
 
@@ -105,7 +117,9 @@ Ingestion runs as one stage with two steps: the capture stores exactly what the 
    docker exec PROJECT-admin-1 python scripts/admin.py embedding start
    ```
 
-   The stage starts the database service and the embedding service it owns, and it stops that embedding service when the run ends. Its report is the lifecycle status of the started session. The start requires the file at `EMBEDDING_ARTIFACT_PATH` to be a regular file that matches `EMBEDDING_ARTIFACT_SHA256`, and the database at the checkout's migration head. A missing or mismatching file refuses the start before any service starts.
+   The stage starts the database service and the embedding service it owns, and it stops that embedding service when the run ends. Its report is the lifecycle status of the started session.
+
+   The start requires the file at `EMBEDDING_ARTIFACT_PATH` to be a regular file that matches `EMBEDDING_ARTIFACT_SHA256`, and the database at the checkout's migration head. A missing or mismatching file refuses the start before any service starts.
 
 2. Stop the stage after the vectors are stored.
 
@@ -121,9 +135,13 @@ Ingestion runs as one stage with two steps: the capture stores exactly what the 
 docker exec PROJECT-admin-1 python scripts/admin.py serving-artifacts
 ```
 
-The command builds the serving artifact set for the site's embedding switch. Its report holds the artifact paths and counts, on a site that serves the embedding features the embedding paths and counts including `search_group_count` and `search_block_count`, and in both modes the study-fragment values. On a site that serves the embedding features, an incomplete current embedding coverage fails the build. [Serving artifact build](/docs/backend/text-and-vectors/serving-artifact-build.md#the-embedding-switch) states what each mode writes, the artifact family and the build transaction, and [Self-host and deploy commands](/docs/backend/interfaces/self-host-and-deploy-commands.md#the-serving-artifact-command) states what a failed build restores and how `--prune` cleans up after it.
+The command builds the serving artifact set for the site's embedding switch. Its report holds the artifact paths and counts. On a site that serves the embedding features, the embedding paths and counts include `search_group_count`, `search_block_count` and `shared_module_vector_path`. In both modes the study-fragment values include `study_fragment_versions`, the version entries that hold a projected root, and `study_fragment_largest_member_set`, the longest member list among them.
 
-The embedding menu and the console preparation action run the same build for the served dataset. This standalone build maintains a served dataset. It is not how pipeline work is published, because the stages write Working. Publish Working with `datasets copy-to-selected`, which builds the copy and then switches, restarts and proves it, as [Datasets](/docs/operations/datasets.md) states. `--dataset ID` builds an in-pipeline dataset. `--prune` is separate housekeeping after a successful restart. It builds nothing, changes no table or `current` target, and removes the obsolete builds, the other year families' builds and owned temporary outputs of the target database, while keeping the `current` build, unknown files and other dataset namespaces. [Serving artifact build](/docs/backend/text-and-vectors/serving-artifact-build.md#the-artifact-family-the-build-directory-and-the-embedding-directory) states which embedding directories it retains in each mode.
+On a site that serves the embedding features, an incomplete current embedding coverage fails the build. [Serving artifact build](/docs/backend/text-and-vectors/serving-artifact-build.md#the-embedding-switch) states what each mode writes, the artifact family and the build transaction, and [Self-host and deploy commands](/docs/backend/interfaces/self-host-and-deploy-commands.md#the-serving-artifact-command) states what a failed build restores and how `--prune` cleans up after it.
+
+The embedding menu and the console preparation action run the same build for the served dataset. This standalone build maintains a served dataset. It is not how pipeline work is published, because the stages write Working.
+
+Publish Working with `datasets copy-to-selected`, which builds the copy and then switches, restarts and proves it, as [Datasets](/docs/operations/datasets.md) states. `--dataset ID` builds an in-pipeline dataset. `--prune` is separate housekeeping after a successful restart, and [Operations](/docs/operations/README.md#derived-files-served-data-and-the-web-restart) states what it removes and what it retains.
 
 > [!IMPORTANT]
 > A completed build reaches the site after the full supervisor restart that [Operations](/docs/operations/README.md#derived-files-served-data-and-the-web-restart) states, and `serving-artifacts --prune` runs after that restart succeeds. The artifact command replaces no running worker and re-creates no container.
@@ -140,7 +158,14 @@ docker exec PROJECT-admin-1 python scripts/admin.py summary catalogue --role wor
 docker exec PROJECT-admin-1 python scripts/admin.py summary inference --role working
 ```
 
-Each command prints one JSON report and one fixed scope line to standard error. The teaching-text coverage counts the effective text of the represented courses per field and language and lists the stale translations. The embedding coverage counts the total, pending, completed, and failed chunks. The catalogue summary counts the periods, courses, active courses, course versions, modules, and module versions. The inference summary counts the eligible, retained, published, and uncovered target courses with the retained cycle and its failures. [The operator menu](/docs/operations/operator-menu.md#coverage-and-summaries) lists the same entries.
+Each command prints one JSON report and one fixed scope line to standard error.
+
+- The teaching-text coverage counts the effective text of the represented courses per field and language and lists the stale translations.
+- The embedding coverage counts the total, pending, completed, and failed chunks.
+- The catalogue summary counts the periods, courses, active courses, course versions, modules, and module versions.
+- The inference summary counts the eligible, retained, published, and uncovered target courses with the retained cycle and its failures.
+
+[The operator menu](/docs/operations/operator-menu.md#coverage-and-summaries) lists the same entries.
 
 ## Migrating a dataset role
 

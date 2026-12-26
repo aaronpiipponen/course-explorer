@@ -24,7 +24,8 @@ The matrix sends the workload's bodies sequentially over HTTP, reads the web, da
 embedding cgroup counters around each call, and records per-operation core-seconds for cache misses
 and hits, memory, background CPU and the admission fit inputs. A cached case measures its configured
 number of misses on distinct request bodies of the same shape, so one fit point is a mean with a
-measured range. A stack that rejects a body stops the run with the label, status and response
+measured range. An uncached recommendation or Recommended modules case measures distinct bodies of
+the same shape. A stack that rejects a body stops the run with the label, status and response
 prefix.
 """
 
@@ -57,11 +58,15 @@ from machine import load_machine_config
 
 _PATHS = {
     "search": "/api/search",
+    "module_search": "/api/module-search",
     "recommendations": "/api/recommendations",
+    "recommended_modules": "/api/recommended-modules",
     "next_courses": "/api/next-courses",
     "prerequisites": "/api/prerequisites",
+    "prerequisites_covered": "/api/prerequisites-covered",
     "comparison": "/api/comparison",
     "study_structure": "/api/study-structure",
+    "module_courses": "/api/study-structure",
     "catalogue": "/api/catalogue",
     "features": "/api/features",
 }
@@ -96,7 +101,7 @@ def _basis(workload: dict, offset: int, size: int) -> list[str]:
 
 
 def _entry(pool: dict, group_id: str) -> dict:
-    """Return one pool course's context entry or fail loudly."""
+    """Return one context entry or fail loudly."""
     try:
         return pool[group_id]
     except KeyError as error:
@@ -124,20 +129,58 @@ def build_body(case: dict, workload: dict, context_values: dict) -> dict:
             "display_language": language,
             "include_inactive": bool(case.get("include_inactive", False)),
         }
-    if operation in ("recommendations", "next_courses"):
-        body = {
+    if operation == "module_search":
+        modules = workload["module_pool"]
+        module_id = modules[int(case.get("module_pool_index", 0)) % len(modules)]
+        entry = _entry(context_values["modules"], module_id)
+        if case["query"] == "code":
+            text = entry["code"]
+        elif case["query"] == "title":
+            text = entry["title_en"] or entry["title_fi"]
+        else:
+            raise ValueError(f"the module search case {case['label']} holds an unknown query rule")
+        if not text:
+            raise RuntimeError(f"the pool module {module_id} has no query text")
+        return {
+            "query": text,
+            "display_language": language,
+            "include_inactive": bool(case.get("include_inactive", False)),
+        }
+    if operation in ("recommendations", "recommended_modules"):
+        return {
+            "selected_courses": [],
+            "completed_courses": _basis(
+                workload, int(case.get("basis_offset", 0)), int(case["basis_size"])
+            ),
+            "custom_courses": [],
+            "basis": "completed",
+            "display_language": language,
+            "active_only": bool(case.get("active_only", True)),
+        }
+    if operation == "next_courses":
+        return {
+            "selected_courses": [],
+            "completed_courses": _basis(
+                workload, int(case.get("basis_offset", 0)), int(case["basis_size"])
+            ),
+            "custom_courses": [],
+            "basis": "completed",
+            "mode": "all",
+            "display_language": language,
+            "include_inferred": bool(case.get("include_inferred", False)),
+            "active_only": bool(case.get("active_only", True)),
+        }
+    if operation == "prerequisites_covered":
+        return {
             "selected_courses": [],
             "completed_courses": _basis(
                 workload, int(case.get("basis_offset", 0)), int(case["basis_size"])
             ),
             "basis": "completed",
-            "display_language": language,
+            "mode": "all",
             "include_inferred": bool(case.get("include_inferred", False)),
             "active_only": bool(case.get("active_only", True)),
         }
-        if operation == "next_courses":
-            body["mode"] = "all"
-        return body
     if operation == "prerequisites":
         return {
             "target_code": case["target"],
@@ -153,6 +196,16 @@ def build_body(case: dict, workload: dict, context_values: dict) -> dict:
         first = pool[int(case["course_a_index"]) % len(pool)]
         second = pool[int(case["course_b_index"]) % len(pool)]
         return {"course_a": first, "course_b": second}
+    if operation == "module_courses":
+        module_id = workload["module_pool"][
+            int(case.get("module_pool_index", 0)) % len(workload["module_pool"])
+        ]
+        entry = _entry(context_values["modules"], module_id)
+        return {
+            "root_group_ids": [module_id],
+            "module_versions": {module_id: entry["version"]},
+            "allow_unavailable": True,
+        }
     if operation == "study_structure":
         if case.get("explicit_version"):
             entry = context_values["study_explicit_version"]
@@ -178,10 +231,12 @@ def build_body(case: dict, workload: dict, context_values: dict) -> dict:
 def _cache_identity(operation: str, body: dict) -> tuple | None:
     """Return the cache key one measured request occupies, or ``None`` when it occupies none.
 
-    Recommendations and next courses share the next-course report cache, so both produce the same
-    key shape. The query-embedding cache is keyed by the query text alone.
+    Next courses occupies the shared next-course report cache, and Prerequisites covered occupies
+    a key of its own in that cache with no display language in its request. Search and module
+    search occupy the query-embedding cache keyed by the query text alone. Recommendations and
+    Recommended modules occupy no cache.
     """
-    if operation in ("recommendations", "next_courses"):
+    if operation == "next_courses":
         return (
             "next_report",
             tuple(sorted(body["completed_courses"])),
@@ -190,7 +245,17 @@ def _cache_identity(operation: str, body: dict) -> tuple | None:
             body["display_language"],
             body.get("mode", "all"),
         )
-    if operation == "search":
+    if operation == "prerequisites_covered":
+        return (
+            "next_report",
+            "prerequisites_covered",
+            tuple(sorted(body["completed_courses"])),
+            body["basis"],
+            body.get("mode", "all"),
+            bool(body["include_inferred"]),
+            bool(body["active_only"]),
+        )
+    if operation in ("search", "module_search"):
         return ("query_embedding", body["query"])
     return None
 
@@ -198,28 +263,48 @@ def _cache_identity(operation: str, body: dict) -> tuple | None:
 def _variant_bodies(
     case: dict, workload: dict, context_values: dict, count: int, used: set
 ) -> list[tuple[dict, dict]]:
-    """Return one distinct request body per sample of a cached or cacheless search case.
+    """Return one distinct request body per sample of a cached or cacheless search or basis case.
 
-    A recommendation or next-courses case takes distinct pool offsets of the same basis size. A
-    search case takes distinct pool courses. A candidate whose cache key the run already requested
-    is skipped, so every returned body of a cached case is a genuine miss, and each returned
-    identity is added to ``used``. A full-pool basis is one canonical request, so it cannot supply
-    distinct bodies and fails loudly.
+    A basis case takes distinct pool offsets of the same basis size, and a module search takes
+    distinct pool modules, skipping a module without a code in a code search. A search case takes
+    distinct pool courses. A recommendation or Recommended modules body is identified by its
+    operation, sorted basis and active-only scope because it occupies no cache. A candidate whose
+    identity the run already requested is skipped, so every returned body of a cached case is a
+    genuine miss, and each returned identity is added to ``used``. A full-pool basis is one
+    canonical request, so it cannot supply distinct bodies and fails loudly.
     """
     pool_size = len(workload["pool"])
     operation = case["operation"]
     variants: list[tuple[dict, dict]] = []
-    if operation in ("recommendations", "next_courses"):
+
+    def identity_for(body: dict) -> tuple:
+        if operation in ("recommendations", "recommended_modules"):
+            return (
+                operation,
+                tuple(sorted(body["completed_courses"])),
+                bool(body["active_only"]),
+            )
+        identity = _cache_identity(operation, body)
+        if identity is None:
+            raise RuntimeError(f"the case {case['label']} holds no cache identity")
+        return identity
+
+    if operation in (
+        "recommendations",
+        "recommended_modules",
+        "next_courses",
+        "prerequisites_covered",
+    ):
         size = int(case["basis_size"])
         if size >= pool_size:
             raise RuntimeError(
                 f"the case {case['label']} uses a full-pool basis, so every sample resolves to "
-                "the same canonical request and cannot be a distinct miss"
+                "the same canonical request and cannot be distinct"
             )
         step = pool_size // count
         if step < 1:
             raise RuntimeError(
-                f"the case {case['label']} asks for more miss samples than the pool provides"
+                f"the case {case['label']} asks for more samples than the pool provides"
             )
         start = int(case.get("basis_offset", 0))
         for index in range(count):
@@ -227,7 +312,7 @@ def _variant_bodies(
             for attempt in range(pool_size):
                 current = (offset + attempt) % pool_size
                 body = build_body({**case, "basis_offset": current}, workload, context_values)
-                identity = _cache_identity(operation, body)
+                identity = identity_for(body)
                 if identity in used:
                     continue
                 used.add(identity)
@@ -241,7 +326,7 @@ def _variant_bodies(
         for step in range(pool_size):
             current = (start + step) % pool_size
             body = build_body({**case, "query_pool_index": current}, workload, context_values)
-            identity = _cache_identity(operation, body)
+            identity = identity_for(body)
             if identity in used:
                 continue
             used.add(identity)
@@ -251,7 +336,28 @@ def _variant_bodies(
         raise RuntimeError(
             f"the case {case['label']} found only {len(variants)} unused query texts"
         )
-    raise RuntimeError(f"the case {case['label']} has no rule for distinct cache-miss bodies")
+    if operation == "module_search":
+        modules = workload["module_pool"]
+        entries = context_values["modules"]
+        start = int(case.get("module_pool_index", 0))
+        for step in range(len(modules)):
+            current = (start + step) % len(modules)
+            module_id = modules[current]
+            entry = _entry(entries, module_id)
+            if case.get("query") == "code" and not entry.get("code"):
+                continue
+            body = build_body({**case, "module_pool_index": current}, workload, context_values)
+            identity = identity_for(body)
+            if identity in used:
+                continue
+            used.add(identity)
+            variants.append(({"module_pool_index": current}, body))
+            if len(variants) == count:
+                return variants
+        raise RuntimeError(
+            f"the case {case['label']} found only {len(variants)} unused module queries"
+        )
+    raise RuntimeError(f"the case {case['label']} has no rule for distinct bodies")
 
 
 def _read_events(path: Path | None, offset: int) -> tuple[list[dict], int]:
@@ -288,12 +394,14 @@ def _result_facts(path: str, payload: bytes) -> tuple[int | None, int | None]:
         report = json.loads(payload)
     except json.JSONDecodeError:
         return None, None
-    if path == "/api/search":
+    if path in ("/api/search", "/api/module-search", "/api/recommended-modules"):
         return len(report.get("results", ())), None
     if path == "/api/recommendations":
         return len(report.get("similarity_results", ())), None
     if path == "/api/next-courses":
         return len(report.get("results", ())), None
+    if path == "/api/prerequisites-covered":
+        return len(report.get("group_ids", ())), None
     if path == "/api/study-structure":
         return (
             len(report.get("roots", ())) + len(report.get("unavailable_root_group_ids", ())),
@@ -366,9 +474,10 @@ def _summary(rows: list[dict]) -> dict:
 def _fit_class(case: dict) -> str | None:
     """Return the admission class of one matrix case, or ``None`` when it has none.
 
-    Inference is not an admission dimension: an inference-enabled recommendation, next-course or
-    graph request keeps the product class of the same route and scope, so its fit entry is named by
-    that class and distinguished by its case label.
+    Module search, Recommended modules, Prerequisites covered and Module courses have no admission
+    class. Inference is not an admission dimension: an inference-enabled next-course or graph
+    request keeps the product class of the same route and scope, so its fit entry is named by that
+    class and distinguished by its case label.
     """
     operation = case["operation"]
     active = bool(case.get("request", {}).get("active_only", True))
@@ -462,9 +571,12 @@ def run(
                 if result["status"] != 200:
                     _fail(label, result)
             _events, events_offset = _read_events(event_path, events_offset)
-            if case["operation"] == "search":
+            if case["operation"] in ("search", "module_search"):
                 # A search without a query cache still runs one distinct query per sample.
                 variants = _variant_bodies(case, workload, context_values, sample_count, used)
+                schedule = [("warm", variant, variant_body) for variant, variant_body in variants]
+            elif case["operation"] in ("recommendations", "recommended_modules"):
+                variants = _variant_bodies(case, workload, context_values, miss_count, used)
                 schedule = [("warm", variant, variant_body) for variant, variant_body in variants]
             else:
                 schedule = [("warm", None, body) for _index in range(sample_count)]
@@ -650,7 +762,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     stack.start()
     try:
-        context_values = context.build_context(stack.environment(), workload)
+        context_values = context.build_context(
+            stack.environment(),
+            workload,
+            checkout=Path(stack.state["checkout"]),
+            admin_state_root=stack.admin_state_root,
+        )
         result = run(
             stack=stack,
             workload=workload,

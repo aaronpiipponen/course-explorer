@@ -5,7 +5,7 @@
  * answers that panel's own inventory and deletion routes. The dataset panel renders the shell's
  * shared inventory read through the shared proof harness. The proofs cover that only the confirmed
  * listed target is posted, that a Working target carries its explicit confirmation flag, that
- * cancelling posts nothing, that the selected dataset offers no deletion at all and that the panel
+ * canceling posts nothing, that the selected dataset offers no deletion at all and that the panel
  * shows the owning guidance line of a failed command.
  */
 import { act, createElement } from "react";

@@ -1,18 +1,20 @@
 # Served read path
 
-Six per-request costs on the served path of 28 October 2026 were removed without changing a response body, and each saved between 0.4 and 372.8 milliseconds.
+This log records six per-request costs on the served path of 28 October 2026 that were removed without changing a response body, each saving between 0.4 and 372.8 milliseconds.
 
-**Evidence status:** Comparative. **Run date:** 28 October 2026.
+**Development log.** Runs of 28 October 2026. The values are medians of five calls per label in one generation, with no concurrent load, and requests were not decomposed.
+
+**Outcome:** adopted. The six removals kept every body identical, and the retained catalogue body saved 372.8 ms. Every other removal saved 79.8 ms or less on its endpoint.
 
 ## The question
 
 The web server answers each read by resolving the served dataset, opening a database engine, reading stored rows, computing a report and serializing it. On the measured build, part of that work repeated on every request although its result could not change between requests.
 
-The selected dataset receipt was parsed again, a database engine was created and disposed, the catalogue report was built and serialized, a repeated next-course request was resolved from its identities, the centroid matrix was loaded as one entity per row, and the [embedding hub](/docs/reference/glossary.md#capture-and-data-preparation) was subtracted row by row in Python.
+The selected dataset receipt was parsed again. A database engine was created and disposed. The catalogue report was built and serialized. A repeated next-course request was resolved from its identities. The centroid matrix was loaded as one entity per row, and the [embedding hub](/docs/reference/glossary.md#capture-and-data-preparation) was subtracted row by row in Python.
 
 The question was which of those costs could be removed without changing a response, and what each removal saved. A change counted only when the served body of its endpoint matched the baseline body.
 
-Two further served changes of the same runs are reported elsewhere. The semantic method stopped repeating its represented-summary read, which [Exact and approximate semantic retrieval](/docs/experiments/search-and-translation/semantic-retrieval.md#the-served-search-request) reports, and the stored neighbour table replaced the per-request nearest-chunk scan, which [Nearest-neighbour retrieval for recommendations](/docs/experiments/recommendations/nearest-neighbour-retrieval.md#latency-before-and-after-the-stored-read) reports.
+Two further served changes of the same runs are reported elsewhere. The semantic method stopped repeating its represented-summary read, which [Exact and approximate semantic retrieval](/docs/experiments/search-and-translation/semantic-retrieval.md#the-served-search-request) reports, and the stored neighbor table replaced the per-request nearest-chunk scan, which [Nearest-neighbor retrieval for recommendations](/docs/experiments/recommendations/nearest-neighbour-retrieval.md#latency-before-and-after-the-stored-read) reports.
 
 ## Method and setup
 
@@ -20,7 +22,7 @@ The measured build served one dataset of 11,086 canonical courses, 58,962 teachi
 
 One supervisor and four [worker processes](/docs/reference/glossary.md#administration) ran behind the front router on a loopback listener. The requests were read-only, and the process kept one [serving dataset identity](/docs/reference/glossary.md#configuration) for the whole run.
 
-Each label ran two warm-up calls and five measured calls, and the tables report the median of the five. The requests were the feature read, the catalogue response, course summaries, prerequisites, the two next-course requests in All mode and in Partially covered mode, recommendations on a 20-course and a 40-course basis, and one comparison.
+Each label ran two warm-up calls and five measured calls, and the tables report the median of the five. The requests were the feature read, the catalogue response, course summaries, prerequisites, the two next-course requests in All mode and in Partly covered mode, recommendations on a 20-course and a 40-course basis, and one comparison.
 
 The before value of each result is the preceding run of the same measurement series, not the first baseline matrix. Each change was checked against the baseline body. A change was kept when the body digest was identical, and the centroid read was kept on equal body bytes.
 
@@ -41,7 +43,7 @@ The saved column is the difference between the two medians on the same row.
 | One resolved receipt per pointer state | Next courses, All mode | 7.5 | 7.1 | 0.4 | identical digest |
 | Retained catalogue body | Catalogue response | 512.1 | 139.3 | 372.8 | identical digest |
 | Repeated next-course request | Next courses, All mode | 18.6 | 7.5 | 11.1 | identical digest |
-| Repeated next-course request | Next courses, Partially covered mode | 19.2 | 7.9 | 11.3 | identical digest |
+| Repeated next-course request | Next courses, Partly covered mode | 19.2 | 7.9 | 11.3 | identical digest |
 | Centroid column read | First recommendation, 20-course basis | 2,476.8 | 2,397.0 | 79.8 | body bytes equal |
 | Served hub subtraction | Recommendation, 20-course basis | 854.3 | 825.3 | 29.0 | identical digest |
 | Served hub subtraction | Recommendation, 40-course basis | 2,018.5 | 1,965.2 | 53.3 | identical digest |
@@ -95,11 +97,13 @@ The named endpoint was the first recommendation on a 20-course basis after a wor
 
 ### The served hub subtraction
 
-The embedding hub subtraction, which centres every vector on its field's hub, became one function for one row or for many rows. Both the single-vector subtraction and the unit-row conversion call it, and the comparison meters run on float64 NumPy arrays. The arithmetic and the clamping are unchanged.
+The embedding hub subtraction, which centers every vector on its field's hub, has one function for one row and one for many rows. `subtract_hub` subtracts one row component by component and returns a tuple. `subtract_hub_rows` broadcasts the hub over the row matrix and overwrites the outcome rows with the outcomes hub, with no repeated-centers matrix.
+
+The comparison meters run on float64 NumPy arrays. The arithmetic and the clamping are unchanged.
 
 ```python
 def subtract_hub(vector, hub):
-    return tuple(subtract_hub_rows((vector,), (TeachingTextField.NAME,), hub, hub)[0].tolist())
+    return tuple(value - centre for value, centre in zip(vector, hub, strict=True))
 ```
 
 The recommendation and comparison bodies of the measured requests kept identical digests. That parity compares the served body, while a scorer-only comparison measures a fixed-pool scorer output. The saving is smaller than a scorer-only saving because the endpoint median covers the whole request and the arithmetic is one stage of it.
@@ -146,10 +150,10 @@ The final verification run measured these medians under a new serving generation
 | Course summaries | 41.9 |
 | Prerequisites | 129.0 |
 | Next courses, All mode | 7.4 |
-| Next courses, Partially covered mode | 7.3 |
+| Next courses, Partly covered mode | 7.3 |
 | Comparison | 30.2 |
 
-The next-course final values carry all three next-course changes of this page. The two recommendation labels are left out because a further served change replaced their nearest-chunk read, which [Nearest-neighbour retrieval for recommendations](/docs/experiments/recommendations/nearest-neighbour-retrieval.md#latency-before-and-after-the-stored-read) reports, so their final medians do not belong to this comparison.
+The next-course final values carry all three next-course changes of this page. The two recommendation labels are left out because a further served change replaced their nearest-chunk read, which [Nearest-neighbor retrieval for recommendations](/docs/experiments/recommendations/nearest-neighbour-retrieval.md#latency-before-and-after-the-stored-read) reports, so their final medians do not belong to this comparison.
 
 ## Open questions
 

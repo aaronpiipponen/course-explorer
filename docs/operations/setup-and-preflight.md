@@ -28,13 +28,23 @@ The dataset enrollment starts the server database service, migrates the configur
 
 The copy lists every receipt-bearing dataset and asks for one source id. It confirms the exact dataset before it copies, requires every stage idle, creates the verified copy and publishes it as Working. The confirmation names the dataset and its database.
 
-The worker code update fast-forwards the worker checkout to one origin branch and installs its locked project environment. It prepares no resource and installs no system package. The worker's stack is installed on the worker itself by its own command, which also prepares the configured artifacts and runtimes and writes a chosen model preset into the worker's model configuration files. [A Windows WSL worker](/docs/getting-started/worker-wsl.md#install-the-worker) and [a Linux worker](/docs/getting-started/worker-linux.md#install-a-remote-worker) state what each host needs, and [Installing a worker](/docs/getting-started/worker-install.md#the-install-steps) states that command, its prompts and its steps.
+The worker code update fast-forwards the worker checkout to one origin branch and installs its locked project environment. It prepares no resource, installs no system package and downloads no model.
 
-The menu reads the server checkout's branch first and asks for the origin branch only when that branch is not `main`. The question shows the server branch as its default, and an empty answer accepts it. The machine command sets the same branch with `--branch BRANCH`, and the default is `main`. Its report holds the worker branch, its revision, whether the server checkout's branch differs from its origin counterpart, and no resource readiness. A same-machine worker has no separate checkout. Its image is built from the server checkout, so one deployment updates it, and this entry refuses with that guidance.
+A same-machine worker refuses the update, because the server deployment updates its code. The worker's stack is installed on the worker itself by its own command, which also prepares the configured artifacts and runtimes and writes a chosen model preset into the worker's model configuration files.
+
+[A Windows WSL worker](/docs/getting-started/worker-wsl.md#install-the-worker) and [a Linux worker](/docs/getting-started/worker-linux.md#install-a-remote-worker) state what each host needs. [Installing a worker](/docs/getting-started/worker-install.md#the-install-steps) states that command, its prompts and its steps.
+
+The menu reads the server checkout's branch first and asks for the origin branch only when that branch is not `main`. The question shows the server branch as its default, and an empty answer accepts it. The machine command sets the same branch with `--branch BRANCH`, and the default is `main`. Its report holds the worker branch, its revision, whether the server checkout's branch differs from its origin counterpart, and no resource readiness.
+
+A same-machine worker has no separate checkout. Its image is built from the server checkout, so one deployment updates it, and this entry refuses with that guidance.
 
 The preflight reads the branch and HEAD of the server checkout and of the worker checkout, checks the worker's locked environment, and reads the worker resources when that check passes. On a same-machine worker it reports the server checkout's branch and revision, because the worker image is built from that checkout. On a same-machine worker it reads the running worker container, because the first stage reservation starts the worker service. A preflight before that reservation reports the safe preflight failure.
 
-It installs, downloads and starts nothing, and it never elevates. The socket, daemon and image reads use Docker's plain command, and the Compose reads use the shared bridge, so an account outside the `docker` group reports the `docker` component instead of prompting. A same-machine operation runs inside the administration container, and a run outside it refuses with that one rule. A missing generation file is named `generation-artifact`, a second distinct generation file `generation-artifact-fallback`, and the translation artifact `translation-artifact` whether it is a published file or a local conversion. A configured GPU stack that does not answer is named `gpu-stack`, and each other missing resource carries its own fixed name. A GPU stack is host-provided: a ROCm worker's stack comes from its configured package source, and a CUDA worker's driver and toolkit are installed on the host. The machine command returns 1 when the locked environment or a resource is not ready.
+It installs, downloads and starts nothing, and it never elevates. The socket, daemon and image reads use Docker's plain command, and the Compose reads use the shared bridge, so an account outside the `docker` group reports the `docker` component instead of prompting. A same-machine operation runs inside the administration container, and a run outside it refuses with that one rule.
+
+A missing generation file is named `generation-artifact`, a second distinct generation file `generation-artifact-fallback`, and the translation artifact `translation-artifact` whether it is a published file or a local conversion. A configured GPU stack that does not answer is named `gpu-stack`, and each other missing resource carries its own fixed name.
+
+A GPU stack is host-provided: a ROCm worker's stack comes from its configured package source, and a CUDA worker's driver and toolkit are installed on the host. The machine command returns 1 when the locked environment or a resource is not ready.
 
 The migration asks for Selected or Working, then applies the migration head to that role's database as explicit maintenance. A Working migration requires every stage to be idle. The server database service must already be running.
 
@@ -61,9 +71,15 @@ Two entries delete one target the operator names.
 
 Both entries print the listing before they ask for a target, and `0` at the target prompt cancels the entry. An empty listing and a failed listing both return to the calling menu without a target prompt. An answer outside the printed listing, Selected and any dataset without a receipt in the listing are refused with one fixed line and delete nothing.
 
-A target that the listing contains draws one confirmation titled with that exact target. A non-role target and a backup use `Delete dataset <id> (<database name>)?` and `Delete backup <name>?`. A Working target uses `Delete Working dataset <id> (<database name>)? Working becomes absent.` The confirmation holds **1 Delete** and **0 Cancel**, and the menu passes the Working confirmation only after that titled choice. Only the delete choice runs the deletion, and that owner's report is printed as it returns. A cancel and any other answer delete nothing and return to the calling menu. An end of input and an interrupt delete nothing, stop no running work, and leave the whole menu with exit status 0 and 130.
+A target that the listing contains draws one confirmation titled with that exact target. A non-role target and a backup use `Delete dataset <id> (<database name>)?` and `Delete backup <name>?`. A Working target uses `Delete Working dataset <id> (<database name>)? Working becomes absent.`
 
-The two listing commands create no state. The dataset listing reads every receipt and the role pointers, then probes every known database name once. A stopped service produces a typed unavailable presence rather than a failed listing. `backups list` requires access to the backup directory and reports an empty listing when that directory is absent. A dataset deletion requires a Selected dataset, a target from its listing and the running server database service. A Working target also requires every stage idle. A backup deletion requires a regular file from its listing and access to it. [Datasets](/docs/operations/datasets.md#manual-cleanup) states every refusal and what each deletion retains.
+The confirmation holds **1 Delete** and **0 Cancel**, and the menu passes the Working confirmation only after that titled choice. Only the delete choice runs the deletion, and that owner's report is printed as it returns. A cancel and any other answer delete nothing and return to the calling menu.
+
+An end of input and an interrupt delete nothing, stop no running work, and leave the whole menu with exit status 0 and 130.
+
+The two listing commands create no state. The dataset listing reads every receipt and the role pointers, then probes every known database name once. A stopped service produces a typed unavailable presence rather than a failed listing. `backups list` requires access to the backup directory and reports an empty listing when that directory is absent.
+
+A dataset deletion requires a Selected dataset, a target from its listing and the running server database service. A Working target also requires every stage idle. A backup deletion requires a regular file from its listing and access to it. [Datasets](/docs/operations/datasets.md#manual-cleanup) states every refusal and what each deletion retains.
 
 > [!CAUTION]
 > A cleanup deletion is irreversible. The listing names each target, and the confirmation names the exact dataset or backup file that the deletion removes.
@@ -76,9 +92,11 @@ The entry lists the registered subsystem files in composition order with the env
 
 A save draws one confirmation titled `Save configuration <file> key <key>?` with **1 Save** and **0 Cancel**. The title names the file and the key and no value. Only **1 Save** runs the save, and the writer's report is printed as it returns. `0` at the file prompt or the key prompt cancels the entry, an answer outside either prompt writes nothing, and a value the owning settings family refuses prints the shared safe failure and guidance.
 
-One save writes one key, so a file with several edits takes one save per key. The entry edits the keys the read displays, so it writes a key the chosen file already carries and appends nothing. The machine command accepts one more case: `config set` appends an absent environment alias that a settings family owns for that file as one quoted assignment that leaves every other byte as it is, and it refuses an absent subsystem-file key or an absent environment key that no settings family owns.
+One save writes one key, so a file with several edits takes one save per key. The entry edits the keys the read displays, so it writes a key the chosen file already carries and appends nothing.
 
-A save of `CURRENT_ACADEMIC_YEAR` or `ACTIVE_ACADEMIC_YEAR_WINDOW` in `config/curriculum.toml` also refreshes the stored activity of every course in every present dataset role and, when no Selected dataset is enrolled, of the configured bootstrap database. Such a save is refused while any preparation stage runs.
+The machine command accepts one more case. `config set` appends an absent environment alias that a settings family owns for that file as one quoted assignment that leaves every other byte as it is. It refuses an absent subsystem-file key or an absent environment key that no settings family owns.
+
+A save of `CURRENT_ACADEMIC_YEAR` or `ACTIVE_ACADEMIC_YEAR_WINDOW` in `config/curriculum.toml` also refreshes the stored activity of every course in every present dataset role. When no Selected dataset is enrolled, it refreshes that of the configured bootstrap database as well. Such a save is refused while any preparation stage runs.
 
 > [!CAUTION]
 > The read prints every value of the chosen file in plain text, the environment file included.
@@ -100,7 +118,9 @@ The command runs four steps in this order, and the first failure stops it.
 3. The site container re-create, `up -d --wait --force-recreate --no-build web` through the same bridge. It reuses the image the first step wrote and waits for the container to become healthy.
 4. The bind proof: a loopback `GET /` with the configured `Host` must answer status 200 and a `text/html` content type within `ADMIN_STARTUP_ATTEMPTS` polls spaced by `ADMIN_POLL_INTERVAL_SECONDS`.
 
-The two image builds are not bounded by a timeout. The container steps are bounded by `ADMIN_STOP_TIMEOUT_SECONDS`, and the bind wait by its poll count and interval. The report names the four steps and the verified bind, and it is the transient acknowledgment of the run. A failed step prints the shared safe failure and the rebuild guidance, and no further step runs. The rebuild leaves the checkout's Git state as it is, reaches no worker, and touches only the instance's own containers.
+The two image builds are not bounded by a timeout. The container steps are bounded by `ADMIN_STOP_TIMEOUT_SECONDS`, and the bind wait by its poll count and interval. The report names the four steps and the verified bind, and it is the transient acknowledgment of the run.
+
+A failed step prints the shared safe failure and the rebuild guidance, and no further step runs. The rebuild leaves the checkout's Git state as it is, reaches no worker, and touches only the instance's own containers.
 
 The command holds the checkout reservation for its whole run, so it refuses before its first step while a preparation stage or a Working dataset operation holds the checkout. [Administration commands](/docs/backend/interfaces/administration-commands.md#the-rebuild-commands) states each command's report and failure presentation.
 
@@ -119,7 +139,7 @@ The report the entry prints is the re-create command's own acknowledgment that t
 
 Choice 10 stores the site's one administration account. The machine command is `docker exec -it PROJECT-admin-1 python scripts/admin.py password --username USERNAME`.
 
-The entry asks `Username (0 to cancel): ` through the ordinary menu input, and `0` cancels it. It then asks for the password twice at the hidden prompts `Password: ` and `Repeat password: `, which the command itself owns, so no password is read from or written to the menu's own streams. Two different entries, a blank entry, an end of input and an interrupt each store nothing, and an end of input and an interrupt leave the whole menu with exit status 0 and 130.
+The entry asks `Username (0 to cancel): ` through the ordinary menu input, and `0` cancels it. It then asks for the password twice at the hidden prompts `Password: ` and `Repeat password: `, which the command itself owns, so no password is read from or written to the menu's own streams. Two different entries, a blank entry, an end of input and an interrupt each store nothing. An end of input and an interrupt leave the whole menu with exit status 0 and 130.
 
 ```bash
 docker exec -it PROJECT-admin-1 python scripts/admin.py password --username OPERATOR

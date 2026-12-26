@@ -8,7 +8,8 @@ import { useProfileSelector } from "../../state/useProfileSelector";
 import { useCatalogueRead } from "../../shared/course/useCatalogueRead";
 import { narrowModules } from "../../shared/course/narrowing";
 
-/** Return one row per matching module group, with every eligible candidate of that group. */
+/** Return one row per matching module group, with every stored candidate of that group, the
+ * policy versions first. */
 export function useModuleLookup(
   open: boolean,
   query: string,
@@ -18,7 +19,9 @@ export function useModuleLookup(
   error: Error | null;
 } {
   const { value: language } = useProfileSelector((state) => state.language);
-  const { catalogue, loading, error } = useCatalogueRead(open, query);
+  const { catalogue, loading, error } = useCatalogueRead(
+    open && query.trim() !== "",
+  );
   const results = useMemo<readonly ModuleLookupGroup[] | null>(
     () =>
       catalogue === null

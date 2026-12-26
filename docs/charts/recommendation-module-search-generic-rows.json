@@ -1,0 +1,17 @@
+{
+  "type": "bar",
+  "title": "Generic module rows by search depth under baseline and module-side centering",
+  "description": "Generic rows within the first 10, 20, 50, 100, 200 and 500 search results over 21 calibration queries under the baseline and the module-side-only centered pairing.",
+  "valueAxis": "Generic rows",
+  "categories": ["First 10", "First 20", "First 50", "First 100", "First 200", "First 500"],
+  "series": [
+    {
+      "name": "Baseline",
+      "values": [33, 57, 143, 295, 505, 1296]
+    },
+    {
+      "name": "Module-side centering",
+      "values": [33, 52, 134, 285, 498, 1283]
+    }
+  ]
+}

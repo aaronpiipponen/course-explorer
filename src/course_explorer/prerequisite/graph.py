@@ -19,6 +19,17 @@ if TYPE_CHECKING:
     from course_explorer.prerequisite.projection import PrerequisiteGraphCompilation
 
 
+class PrerequisiteCompileLimitError(Exception):
+    """One prerequisite graph read whose compiled calculation needs more pieces than the piece limit.
+
+    ``target_group_id`` is the canonical target of the refused compilation.
+    """
+
+    def __init__(self, target_group_id: str) -> None:
+        super().__init__("Prerequisite graph too large")
+        self.target_group_id = target_group_id
+
+
 @dataclass(frozen=True)
 class PrerequisiteSolverSummary:
     """One direct compilation's root identity, academic year and course summaries.
@@ -67,9 +78,14 @@ class PrerequisiteGraphCompiler:
         completed_node_keys: Collection[str] = (),
         excluded_node_keys: Collection[str] = (),
         max_drawing_elements: int | None = None,
+        max_compiled_pieces: int | None = None,
         include_display: bool = True,
     ) -> PrerequisiteGraphCompilation:
-        """Build the native structure and its drawing projection for one root."""
+        """Build the native structure and its drawing projection for one root.
+
+        Raises PrerequisiteCompileLimitError when the compile needs more pieces than
+        ``max_compiled_pieces``.
+        """
         if self._native_handle is None:
             raise ValueError("the native prerequisite fact handle is not open")
         from course_explorer.prerequisite import native_compiler
@@ -85,6 +101,7 @@ class PrerequisiteGraphCompiler:
             completed=tuple(completed_node_keys),
             excluded_keys=tuple(excluded_node_keys),
             max_drawing_elements=max_drawing_elements,
+            max_compiled_pieces=max_compiled_pieces,
             include_display=include_display,
         )
 

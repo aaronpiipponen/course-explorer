@@ -1,4 +1,5 @@
 /** Named shared selected/completed state mutations used by every course card. */
+import type { CourseHolder } from "../features/structure/state";
 import type { BrowserStore } from "./store";
 import type { CourseId, ProfileState } from "./types";
 
@@ -51,13 +52,22 @@ export function toggleCompleted(store: BrowserStore, courseId: CourseId): void {
   });
 }
 
+/** Return a holder map without one course, keeping an unknown holder map unknown. */
+function withoutHolder(
+  holders: Record<string, CourseHolder> | null,
+  courseId: CourseId,
+): Record<string, CourseHolder> | null {
+  if (holders === null) return null;
+  const remaining = { ...holders };
+  delete remaining[courseId];
+  return remaining;
+}
+
 /** Return one profile state with a course selected and loose under Unplaced studies. */
 function withCourseLoose(
   state: ProfileState,
   courseId: CourseId,
 ): ProfileState {
-  const courseHolders = { ...state.structure.courseHolders };
-  delete courseHolders[courseId];
   return {
     ...state,
     selectedCourseIds: state.selectedCourseIds.includes(courseId)
@@ -69,10 +79,7 @@ function withCourseLoose(
         ...state.structure.coursePlacements,
         [courseId]: null,
       },
-      placedCourseIds: state.structure.placedCourseIds.filter(
-        (id) => id !== courseId,
-      ),
-      courseHolders,
+      courseHolders: withoutHolder(state.structure.courseHolders, courseId),
     },
   };
 }
@@ -91,28 +98,19 @@ export function removeCourseFromSelection(
   courseId: CourseId,
   removeCompletion: boolean,
 ): void {
-  store.updateCurrent((state) => {
-    const courseHolders = { ...state.structure.courseHolders };
-    delete courseHolders[courseId];
-    return {
-      ...state,
-      selectedCourseIds: state.selectedCourseIds.filter(
-        (id) => id !== courseId,
-      ),
-      completedCourseIds: removeCompletion
-        ? state.completedCourseIds.filter((id) => id !== courseId)
-        : state.completedCourseIds,
-      structure: {
-        ...state.structure,
-        coursePlacements: {
-          ...state.structure.coursePlacements,
-          [courseId]: null,
-        },
-        placedCourseIds: state.structure.placedCourseIds.filter(
-          (id) => id !== courseId,
-        ),
-        courseHolders,
+  store.updateCurrent((state) => ({
+    ...state,
+    selectedCourseIds: state.selectedCourseIds.filter((id) => id !== courseId),
+    completedCourseIds: removeCompletion
+      ? state.completedCourseIds.filter((id) => id !== courseId)
+      : state.completedCourseIds,
+    structure: {
+      ...state.structure,
+      coursePlacements: {
+        ...state.structure.coursePlacements,
+        [courseId]: null,
       },
-    };
-  });
+      courseHolders: withoutHolder(state.structure.courseHolders, courseId),
+    },
+  }));
 }

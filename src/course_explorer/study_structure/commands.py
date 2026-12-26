@@ -41,7 +41,10 @@ class StudyStructureReport(BaseModel):
 
 
 class StudyStructuresReport(BaseModel):
-    """One transient official structure-of-studies report for several canonical roots."""
+    """One transient official structure-of-studies report for several canonical roots.
+
+    ``member_group_ids`` carries each projected root's member course identities beside its root.
+    """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -49,6 +52,7 @@ class StudyStructuresReport(BaseModel):
     roots: tuple[StudyStructureModule, ...]
     unavailable_root_group_ids: tuple[str, ...]
     version_selection_required: tuple[str, ...] = ()
+    member_group_ids: dict[str, tuple[str, ...]]
 
 
 def run_study_structures_command(
@@ -97,6 +101,7 @@ def run_study_structures_command(
         roots=batch.roots,
         unavailable_root_group_ids=batch.unavailable_root_group_ids,
         version_selection_required=batch.version_selection_required,
+        member_group_ids=batch.member_group_ids,
     )
 
 

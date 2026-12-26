@@ -2,11 +2,13 @@
 
 Four fixed baskets whose complete recommendation commands took 24.345 to 25.449 seconds were traced to two costs inside the request, and both were removed.
 
-**Evidence status:** Comparative. **Run date:** 10 October 2026.
+**Development log.** Runs of 10 October 2026. The runs are three raw invocations with no separate warmup and no controlled cache warmth.
+
+**Outcome:** Applied on the measured build. Complete commands fell from 24.345 to 25.449 seconds to 1.644 to 2.760 seconds, with the one-second target unmet.
 
 ## The question
 
-[Recommendations](/docs/backend/search-and-discovery/recommendations.md) list courses whose teaching text is similar to the whole [basis](/docs/reference/glossary.md#prerequisites-and-routes), after the complete [next-course](/docs/reference/glossary.md#discovery-and-the-structure-of-studies) report for the same inputs. The design target was about one second on the server for a basis of up to 50 courses. Four fixed baskets measured 24.345 to 25.449 seconds per complete command.
+[Recommendations](/docs/backend/search-and-discovery/recommendations.md) list courses whose teaching text is similar to the whole [basis](/docs/reference/glossary.md#prerequisites-and-routes). The design target was about one second on the server for a basis of up to 50 courses. Four fixed baskets measured 24.345 to 25.449 seconds per complete command.
 
 The experiment asked where that time went, whether the cost sat in the database, the approximate vector read or application computation, and whether changes inside the request could remove it without changing the result. A request-local change is one made inside one request, with no stored change, schema change or additional index.
 
@@ -50,7 +52,15 @@ The expanded basket returned 30 similarity results, equal to the measured build'
 
 ## The command boundary
 
-Every timed recommendation invocation was a separate complete command. It resolved the requested identities, read settings, ran the next-course command, read basis and candidate vectors, ran the nearest query, computed overlap and ranking, and serialized the report.
+Every timed recommendation invocation ran as its own complete command, which:
+
+- resolved the requested identities
+- read the settings
+- ran the next-course command
+- read the basis and candidate vectors
+- ran the nearest query
+- computed the overlap and ranking
+- serialized the report
 
 Every database transaction was read-only. No GPU, model provider, stored-vector write, schema change or configuration change took place. An external 30-second cap bounded every run and is not a product timeout.
 
@@ -93,7 +103,7 @@ The unprofiled expanded recommendation completed in 24.311 seconds.
 
 The stage values come from nested timers inside the command and are not an additive partition, so no two are added. The 56 SQL reads took 1.510 seconds, and the nearest query's SQL execution took 1.085 seconds. The overlap and result stage took 21.692 seconds and included the near-duplicate check, the overlap meters, scoring and ordering. It was application computation over the read vectors, not SQL execution.
 
-The nearest query's plan read a `VALUES` list, applied a lateral `LIMIT`, joined by nested loops and used `Index Scan using ix_course_embedding_chunks_embedding_hnsw`, ordered by cosine distance to the input vector. HNSW is an approximate nearest-neighbour graph index. The index was present and was used by the nearest query. The 21.692-second overlap cost was application computation, so no planner forcing or additional index was needed for it. Basis and candidate reads each happened once, outside candidate loops.
+The nearest query's plan read a `VALUES` list and joined by nested loops. It applied a lateral `LIMIT` and ordered by cosine distance to the input vector, using `Index Scan using ix_course_embedding_chunks_embedding_hnsw`. HNSW is an approximate nearest-neighbor graph index. The index was present and was used by the nearest query. The 21.692-second overlap cost was application computation, so no planner forcing or additional index was needed for it. Basis and candidate reads each happened once, outside candidate loops.
 
 Preparing the whole basis for every candidate produced a 2.718-second overlap stage. Preparing it once for all candidates produced a 0.417-second stage. The per-candidate preparation repeated the same chunk products, so it left the overlap stage above the target.
 
@@ -106,7 +116,7 @@ The remediation made two changes.
 1. The first change resolves occurrences. One first-occurrence identity index is built inside the request and discarded with it. It replaces repeated whole-tree searches while preserving the first positional occurrence and the root fallback.
 2. The second change prepares the overlap once. The descriptive basis is normalized once per request. Each candidate-basis chunk product is computed once and reused for the candidate-to-basis coverage and the per-basis-course near-duplicate check. The character weights and the configured floor and ceiling are the values the measured build used.
 
-The approximate nearest-neighbour read and the HNSW index did not change. No stored vector, schema or configuration value changed.
+The approximate nearest-neighbor read and the HNSW index did not change. No stored vector, schema or configuration value changed.
 
 ## Report parity
 
@@ -114,7 +124,17 @@ The fixed baskets and the reports captured from them are the acceptance inputs f
 
 After the changes, each separate next-course report equalled its saved pre-change report object, including order and coverage. Each recommendation report embedded the same next-course report. The third run of each basket kept the initial similarity result identities and order. Shared course report objects, derived flags and overlap availability matched. Relatedness, score and available overlap differed by no more than 1e-9, and the observed differences were zero.
 
-The acceptance checks also confirmed that every similarity result was canonical-unique, active, disjoint from the basis and the next-course set, at or above the configured raw floor, below the inclusive near-duplicate cutoff when overlap was available, scored by the configured penalty formula and within the measured build's result cap. The four-basket comparison established whole-report parity within that tolerance on these inputs.
+The acceptance checks also confirmed several properties of every similarity result. Each result was:
+
+- canonical-unique
+- active
+- disjoint from the basis and the next-course set
+- at or above the configured raw floor
+- below the inclusive near-duplicate cutoff when overlap was available
+- scored by the configured penalty formula
+- within the measured build's result cap
+
+The four-basket comparison established whole-report parity within that tolerance on these inputs.
 
 ## Final measurements
 
@@ -197,9 +217,19 @@ Every request used `basis=completed`, `mode=at_least_one`, `display_language=en`
 
 ## Baselines
 
-A follow-up compares against these values from the measured build. The complete command took 24.345 to 25.449 seconds across the four baskets before the changes, and 1.644 to 2.760 seconds after them. The separate next-course calls took 24.213 to 24.512 seconds on the small baskets and 1.015 seconds on the expanded basket before the changes, and 1.554 to 1.804 seconds and 0.530 seconds after them.
+A follow-up compares against these values from the measured build.
 
-After the changes, the expanded basket's stages were 0.489 to 0.590 seconds for the embedded next course, 1.230 to 1.258 seconds for the nearest query, 0.124 to 0.129 seconds for the basis chunk vector reads, 0.189 to 0.193 seconds for the candidate vector reads and 0.447 to 0.484 seconds for overlap and results.
+- Complete command: 24.345 to 25.449 seconds across the four baskets before the changes, and 1.644 to 2.760 seconds after them.
+- Separate next-course calls on the small baskets: 24.213 to 24.512 seconds before the changes, and 1.554 to 1.804 seconds after them.
+- Separate next-course call on the expanded basket: 1.015 seconds before the changes, and 0.530 seconds after them.
+
+After the changes, the expanded basket's stages were:
+
+- embedded next course: 0.489 to 0.590 seconds
+- nearest query: 1.230 to 1.258 seconds
+- basis chunk vector reads: 0.124 to 0.129 seconds
+- candidate vector reads: 0.189 to 0.193 seconds
+- overlap and results: 0.447 to 0.484 seconds
 
 ## Open questions
 

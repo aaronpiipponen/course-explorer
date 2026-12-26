@@ -20,7 +20,7 @@ export function useComparison(slots: readonly [string | null, string | null]): {
     report: CourseComparisonReport | null;
     loading: boolean;
     error: Error | null;
-  }>({ key, report: null, loading: false, error: null });
+  }>({ key, report: null, loading: enabled, error: null });
   useEffect(() => {
     if (!a || !b) {
       setResult({ key, report: null, loading: false, error: null });

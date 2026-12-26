@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -133,12 +134,7 @@ struct ProjNodeRec {
     std::string owner_group_id;
     std::string course_group_id;
     std::string module_group_id;
-    int32_t require_min = -1;
-    int32_t require_max = -1;
-    std::string credits_min;
-    std::string credits_max;
-    int32_t count_min = -1;
-    int32_t count_max = -1;
+    int32_t fallback_year = -1;
     std::string referenced_group_id;
     std::string reason;
     std::string detail;
@@ -248,6 +244,11 @@ struct ModuleSummaryRec {
     bool has_code = false;
     bool has_name_fi = false;
     bool has_name_en = false;
+    int32_t fallback_year = -1;
+    int64_t target_min = -1;
+    int64_t target_max = -1;
+    std::string target_min_text;
+    std::string target_max_text;
 };
 
 struct Compilation {
@@ -287,8 +288,8 @@ struct Compiled {
 struct Frag {
     int use = -1;
     std::vector<int> diagnostics;
-    std::unordered_map<std::string, ModuleSummaryRec> modules;
-    std::vector<CoverageRecord> coverage;
+    std::vector<std::shared_ptr<const ModuleSummaryRec>> modules;
+    std::vector<std::shared_ptr<const CoverageRecord>> coverage;
     bool empty() const { return use < 0; }
 };
 
@@ -310,8 +311,7 @@ inline const char *piece_kind_name(int kind)
 }
 
 enum DisplayKind {
-    D_COURSE = 0, D_MODULE, D_AND, D_OR, D_CARDINALITY, D_CREDITS, D_COUNT, D_OPAQUE,
-    D_INTERNAL, D_UNRESOLVED, D_IGNORED
+    D_COURSE = 0, D_MODULE, D_AND, D_OR, D_UNRESOLVED
 };
 
 inline std::vector<std::string> sorted_unique(std::vector<std::string> values)

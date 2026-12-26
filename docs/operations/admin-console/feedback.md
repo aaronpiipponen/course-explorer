@@ -35,7 +35,12 @@ The publication state appears as one tag:
 | **Publication failed before issue creation** | No issue was created. |
 | **Publication outcome unconfirmed** | The row was claimed for an attempt and no confirmed outcome was recorded. |
 
-**Open GitHub issue** opens the recorded issue link in another browser tab. A recorded safe failure shows one fixed description in place of a message: **Some designated images were not uploaded.**, **Check the destination repository before taking further action.**, **The GitHub CLI could not be started.** or **The configured publication fields or stored images could not be read.**
+**Open GitHub issue** opens the recorded issue link in another browser tab. A recorded safe failure shows one fixed description in place of a message:
+
+- **Some designated images were not uploaded.**
+- **Check the destination repository before taking further action.**
+- **The GitHub CLI could not be started.**
+- **The configured publication fields or stored images could not be read.**
 
 **Download attachments ({count})** reads every stored image of that submission and builds one archive in the browser. The control shows **Preparing the archive…** while the reads run.
 

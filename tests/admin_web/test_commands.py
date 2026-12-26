@@ -562,53 +562,70 @@ def test_admin_command_runner_executes_only_fixed_commands(
 
 
 @pytest.mark.parametrize(
-    ("stderr", "expected"),
+    ("stderr", "expected", "configuration_error"),
     [
         pytest.param(
             f"{format_operator_error(FileNotFoundError(_support.OUTPUT_SENTINEL))}\n"
             "check the checkout directory\n",
             {"error": "FileNotFoundError"},
+            False,
             id="producer-missing-command",
         ),
         pytest.param(
             f"{format_operator_error(ValueError(_support.VALUE_SENTINEL))}\ncheck config/*.toml\n",
             {"error": "ValueError"},
+            False,
             id="producer-invalid-value",
+        ),
+        pytest.param(
+            '{"error":"ValidationError"}\n',
+            {"error": "ValidationError"},
+            True,
+            id="configuration-validation-error",
         ),
         pytest.param(
             '{"error":"FileNotFoundError","returncode":127}\nfixed guidance\n',
             {"error": "FileNotFoundError", "returncode": 127},
+            False,
             id="checked-child-code",
         ),
         pytest.param(
             json.dumps({"error": f"ValueError: {_support.OUTPUT_SENTINEL}"}) + "\n",
             {"error": "CalledProcessError", "returncode": 1},
+            False,
             id="message-bearing-json",
         ),
         pytest.param(
             '{"error":"not a class"}\n',
             {"error": "CalledProcessError", "returncode": 1},
+            False,
             id="nonidentifier-error",
         ),
         pytest.param(
             f'first line {_support.OUTPUT_SENTINEL}\n{{"error":"ValueError"}}\n',
             {"error": "CalledProcessError", "returncode": 1},
+            False,
             id="valid-json-not-first-line",
         ),
         pytest.param(
             '{"error":"ValueError","returncode":true}\n',
             {"error": "CalledProcessError", "returncode": 1},
+            False,
             id="boolean-returncode",
         ),
         pytest.param(
             None,
             {"error": "CalledProcessError", "returncode": 1},
+            False,
             id="absent-stderr",
         ),
     ],
 )
 def test_admin_command_failure_exposes_only_safe_child_class(
-    tmp_path: Path, stderr: str | None, expected: dict[str, object]
+    tmp_path: Path,
+    stderr: str | None,
+    expected: dict[str, object],
+    configuration_error: bool,
 ) -> None:
     """A checked child failure exposes its own class line, or the wrapper class when unusable."""
     root = tmp_path / "checkout"
@@ -629,7 +646,9 @@ def test_admin_command_failure_exposes_only_safe_child_class(
     assert result.exit_code == 1
     assert result.report is None
     assert result.failure_line == expected_line
-    assert result.guidance_line == administrative_commands.operator_guidance("usage")
+    assert result.guidance_line == administrative_commands.operator_guidance(
+        "usage", configuration_error=configuration_error
+    )
     entry = CommandLog(root, limit=5).read()[-1]
     assert entry.exit_code == 1
     assert entry.result == "failure"

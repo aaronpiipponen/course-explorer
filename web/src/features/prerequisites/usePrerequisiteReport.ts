@@ -1,5 +1,5 @@
 /**
- * Cancellable graph read over the app-level read cache.
+ * Cancelable graph read over the app-level read cache.
  *
  * A cached structural input publishes its held response without a request. A resolved new input
  * reads once on a miss, and leaving the pane aborts the pending read without dropping successful
@@ -14,7 +14,7 @@ import type { PrerequisiteGraphReport } from "../../api/types";
 import { useReadCache } from "../../app/useReadCache";
 import type { usePrerequisiteInputs } from "./usePrerequisiteInputs";
 
-/** Return the cached, cancellable graph read of one input snapshot. */
+/** Return the cached, cancelable graph read of one input snapshot. */
 export function usePrerequisiteReport(
   inputs: ReturnType<typeof usePrerequisiteInputs>,
 ): {

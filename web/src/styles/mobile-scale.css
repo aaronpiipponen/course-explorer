@@ -33,8 +33,9 @@
     line-height: 1.5;
   }
   .toggle-chip {
+    min-height: 30px;
     padding: 5px 10px;
-    font-size: 11px;
+    font-size: 12px;
   }
   .pill-btn {
     padding: 4px 10px;
@@ -226,16 +227,6 @@
   .help-body {
     padding: 6px 16px 22px;
   }
-  .help-body h3 {
-    margin: 18px 0 3px;
-    font-size: 10px;
-  }
-  .help-body dt {
-    font-size: 13px;
-  }
-  .help-body dd {
-    font-size: 12px;
-  }
   .course-menu {
     padding: 6px;
   }
@@ -294,9 +285,7 @@
     min-height: 0;
     padding: 4px 10px;
   }
-  .phone-sheet .toggle-chip,
-  .phone-sheet .help-tip,
-  .phone-sheet .discover-controls .toggle-chip {
+  .phone-sheet .help-tip {
     min-height: 26px;
   }
   .phone-sheet .help-tip,
@@ -304,10 +293,8 @@
     width: 26px;
     height: 26px;
   }
-  .phone-sheet .activity-switch > button,
-  .phone-sheet .discover-controls > .activity-switch > button {
-    min-height: 26px;
-    padding: 4px 10px;
+  .phone-sheet .activity-switch > button {
+    padding: 7px 10px;
   }
   .rbtn,
   .routebox .rbtn {
@@ -365,7 +352,7 @@
   }
   .phone-more-sheet .language-switch > span {
     min-height: 20px;
-    padding-inline: 10px;
+    padding-inline: 6px;
   }
   .phone-more-sheet .profile-icon {
     width: 26px;
@@ -373,6 +360,10 @@
   }
   .phone-more-sheet .profile-save input {
     min-height: 32px;
+  }
+  .phone-more-sheet .profile-create {
+    min-height: 24px;
+    font-size: 12px;
   }
   .phone-more-sheet .profile-save button {
     min-height: 24px;
@@ -383,8 +374,7 @@
     min-height: 24px;
     font-size: 12px;
   }
-  .phone-more-sheet .profile-transfer-actions .help-tip,
-  .structure-empty-import .profile-transfer-actions .help-tip {
+  .phone-more-sheet .profile-transfer-share-row .help-tip {
     width: 26px;
     height: 26px;
   }

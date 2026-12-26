@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ApiError } from "../api/http";
+import { ApiError, BusyError } from "../api/http";
 import { ErrorNotice } from "./ErrorNotice";
 import { uiText } from "./wording";
 
@@ -49,5 +49,22 @@ describe("error notice", () => {
       expect(markup).toContain("transport detail from the boundary");
     }
     expect(english).not.toBe(finnish);
+
+    // A 429 that carries Retry-After reads as the localized busy message, with the site's seconds.
+    const busy = new BusyError(7);
+    for (const language of ["en", "fi"] as const) {
+      act(() =>
+        root.render(createElement(ErrorNotice, { error: busy, language })),
+      );
+      const markup = container.innerHTML;
+      expect(markup).toContain(
+        uiText(language, "The site is busy. Try again in {seconds} seconds.", {
+          seconds: 7,
+        }),
+      );
+      expect(markup).not.toContain(
+        uiText(language, "Request failed ({status})", { status: 429 }),
+      );
+    }
   });
 });

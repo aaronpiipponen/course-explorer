@@ -17,8 +17,12 @@ from course_explorer.ingestion.normalization import normalize_curriculum
 from course_explorer.ingestion.normalization_repository import NormalizationRepository
 from course_explorer.ingestion.repository import CaptureRepository
 from course_explorer.instance import UNIVERSITIES
+from course_explorer.next_courses import commands as next_courses_commands
 from course_explorer.prerequisite import commands as command_module
-from course_explorer.prerequisite.graph import PrerequisiteGraphCompiler
+from course_explorer.prerequisite.graph import (
+    PrerequisiteCompileLimitError,
+    PrerequisiteGraphCompiler,
+)
 from tests.ingestion._normalization_repository_support import (
     build_completed_fixture_store,
     fixture_bytes,
@@ -235,3 +239,51 @@ def test_machine_route_command_returns_the_shared_node_result(
     assert route["state"] == "exact"
     assert Decimal(route["total_new_credits"]) == Decimal("0")
     assert selected_group_ids(route) == ()
+
+
+@pytest.mark.integration
+def test_compile_limit_refuses_without_a_structure_and_leaves_next_courses_alone(
+    database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A compile-limit refusal names its target and leaves the handle's facts usable for the same
+    Next courses report and the same unlimited graph."""
+    _, factory = database
+    courses = json.loads(fixture_bytes("courses.json"))
+    course_a_v2 = next(course for course in courses if course["id"] == "course-a-v2")
+    course_a_v2["compulsoryFormalPrerequisites"] = [
+        {
+            "prerequisites": [
+                {"type": "CourseUnit", "courseUnitGroupId": "course-group-inactive"},
+                {"type": "CourseUnit", "courseUnitGroupId": "course-group-tie"},
+            ]
+        }
+    ]
+    store = build_completed_fixture_store(
+        tmp_path,
+        CaptureRepository(factory),
+        courses_body=json.dumps(courses, sort_keys=True, separators=(",", ":")).encode(),
+    )
+    normalize_curriculum(
+        store,
+        NormalizationRepository(factory, university=UNIVERSITIES["example"]),
+        current_academic_year_start=2026,
+        activity_window_years=3,
+    )
+    monkeypatch.setattr(command_module, "load_search_settings", search_settings)
+    monkeypatch.setattr(next_courses_commands, "load_search_settings", search_settings)
+    completed_codes = ["CS.I1", "TIE.B"]
+    before_next = next_courses_commands.run_next_courses_command(
+        completed_courses=completed_codes, display_language="en"
+    )
+    before_graph = command_module.run_prerequisite_command("CS.A2", completed_codes=completed_codes)
+    with pytest.raises(PrerequisiteCompileLimitError) as caught:
+        command_module.run_prerequisite_command(
+            "CS.A2", completed_codes=completed_codes, max_compiled_pieces=1
+        )
+    assert caught.value.target_group_id == "course-group-a"
+    after_next = next_courses_commands.run_next_courses_command(
+        completed_courses=completed_codes, display_language="en"
+    )
+    after_graph = command_module.run_prerequisite_command("CS.A2", completed_codes=completed_codes)
+    assert after_next == before_next
+    assert after_graph == before_graph

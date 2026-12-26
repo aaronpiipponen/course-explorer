@@ -2,11 +2,18 @@
 
 A float64 array scorer and a projected content-and-outcomes read are measured against the scalar scorer and the full chunk read on three fixed recommendation pools.
 
-**Evidence status:** Comparative. **Run date:** 21 October 2026.
+**Development log.** Runs of 21 October 2026.
+
+**Outcome:** Applied on the measured build. The array scorer saved 91.81 percent on the 50-course scorer wall median, and the projected read saved 26.31 percent on its wall median, with the same retained set and order on every pool.
 
 ## The question
 
-The recommendation scorer turns chunk vectors into a relatedness meter and a coverage meter. Relatedness is the hub-centred cosine between the candidate's [course point](/docs/reference/glossary.md#discovery-and-the-structure-of-studies) and the trimmed basis vector, the unit mean of the basis course points kept at or above the median cosine, reported as a percentage. Coverage is the character-weighted share of the candidate's descriptive text that has a close match in the basis, with Finnish and English chunks pooled. A candidate whose strongest single-course overlap reaches the [near-duplicate](/docs/reference/glossary.md#discovery-and-the-structure-of-studies) share is left out. [Recommendation ranking](/docs/backend/search-and-discovery/recommendation-ranking.md) states the formulas.
+The recommendation scorer turns chunk vectors into a relatedness meter and a coverage meter.
+
+- Relatedness is the hub-centered cosine between the candidate's [course point](/docs/reference/glossary.md#discovery-and-the-structure-of-studies) and the trimmed basis vector, reported as a percentage. The trimmed basis vector is the unit mean of the basis course points kept at or above the median cosine.
+- Coverage is the character-weighted share of the candidate's descriptive text that has a close match in the basis, with Finnish and English chunks pooled.
+
+A candidate whose strongest single-course overlap reaches the [near-duplicate](/docs/reference/glossary.md#discovery-and-the-structure-of-studies) share is left out. [Recommendation ranking](/docs/backend/search-and-discovery/recommendation-ranking.md) states the formulas.
 
 Two formula-preserving changes were measured one at a time. The first replaced the scalar scorer with a float64 array scorer that evaluates the same formula. The second replaced the full chunk read and its Python filter with a projected read that selects only content and outcomes rows in SQL. A composition leg that ran both changes together, and the centroid comparison on the same legs, are reported in [Centroid coverage in recommendations](/docs/experiments/recommendations/centroid-coverage.md).
 
@@ -14,7 +21,7 @@ Formula preservation has a precise meaning here. The same inputs must return the
 
 ## Fixed inputs
 
-The three nested bases and their fixed candidate pools are the common 21 October setup, described in [Recommendation experiments](/docs/experiments/recommendations/README.md#one-catalogue-and-the-fixed-selections). All measurements reused those saved pools. No extraction, selection, approximate nearest-neighbour retrieval or pool variant ran.
+The three nested bases and their fixed candidate pools are the common 21 October setup, described in [Recommendation experiments](/docs/experiments/recommendations/README.md#one-catalogue-and-the-fixed-selections). All measurements reused those saved pools. No extraction, selection, approximate nearest-neighbor retrieval or pool variant ran.
 
 The request used the policy in [The request and policy settings](/docs/experiments/recommendations/README.md#the-request-and-policy-settings). `RECOMMENDATION_OVERLAP_PENALTY_WEIGHT` was 0.0, so score equals relatedness.
 
@@ -22,11 +29,19 @@ The vectors are stored BGE-M3 embeddings with 1,024 components, so no embedding 
 
 ## Method
 
-The measurements ran on a four-core aarch64 server. [Hardware the reports name](/docs/experiments/recommendations/README.md#hardware-the-reports-name) records the hardware each report states. The run used Python 3.14.3, NumPy 2.4.6 and scipy-openblas 0.3.31 (build 188.0), in float64 and with one BLAS thread. The values in the tables are medians. [Sample structure and cache warmth](/docs/experiments/recommendations/README.md#sample-structure-and-cache-warmth) records the warm-up and sample counts and the cache state.
+The measurements ran on a four-core aarch64 server. [Hardware the logs name](/docs/experiments/recommendations/README.md#hardware-the-logs-name) records the hardware each log states. The run used Python 3.14.3, NumPy 2.4.6 and scipy-openblas 0.3.31 (build 188.0), in float64 and with one BLAS thread. The values in the tables are medians. [Sample structure and cache warmth](/docs/experiments/recommendations/README.md#sample-structure-and-cache-warmth) records the warm-up and sample counts and the cache state.
 
 The scorer and read boundaries are the ones in [Timing boundaries](/docs/experiments/recommendations/README.md#timing-boundaries). For this experiment, the scorer timer also excludes carrier construction, diagnostics, hashing and disk work, and the read timer includes the product leg's Python field filtering and excludes approximate retrieval.
 
-A composition leg starts from a saved candidate pool, resolves the named receipt and settings, creates a fresh engine and opens its first connection with the schema head check, reads summaries and descriptive chunks, prepares arrays, scores, builds and serializes a ranked report. The three timers cover different spans of the same path, as the diagram shows.
+A composition leg starts from a saved candidate pool and runs these steps:
+
+- resolves the named receipt and settings
+- creates a fresh engine and opens its first connection with the schema head check
+- reads summaries and descriptive chunks
+- prepares arrays and scores
+- builds and serializes a ranked report
+
+The three timers cover different spans of the same path, as the diagram shows.
 
 ![One recommendation path runs from a saved candidate pool through dataset and settings resolution, a fresh engine and first connection, summary and chunk reads, array preparation and scoring, and report serialization to a ranked report. A read sample covers the summary and chunk reads and the product field filter, a scorer sample covers conversion through the sort, and a composition leg encloses resolution, the engine, the reads, preparation, scoring and serialization. The three timers are separate, so their savings do not add.](/docs/diagrams/recommendation-vectorization-stages.svg)
 

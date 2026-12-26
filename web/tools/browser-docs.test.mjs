@@ -16,10 +16,15 @@ test(
       await page.locator('.docs-link[href="/docs"]').click();
       await page.waitForFunction(() => location.pathname === "/docs");
       await page.locator(".docs-shell").waitFor({ state: "visible" });
+      await page.waitForFunction(
+        () => document.title === "Docs · course-explorer",
+      );
       assert.equal(await page.title(), "Docs · course-explorer");
 
-      await page.locator('.docs-cards a[href="/docs#quickstart"]').click();
-      await page.waitForFunction(() => location.hash === "#quickstart");
+      await page.locator('.docs-cards a[href="/docs/quickstart"]').click();
+      await page.waitForFunction(
+        () => location.pathname === "/docs/quickstart",
+      );
       await page.waitForFunction(
         () =>
           document.querySelector(".docs-layout main article h1")
@@ -29,24 +34,12 @@ test(
       assert.equal(await article.innerText(), "Quickstart");
       assert.equal(
         await page.locator(".docs-pn a.previous").getAttribute("href"),
-        "/docs#home",
+        "/docs",
       );
       assert.equal(
         await page.locator(".docs-pn a.next").getAttribute("href"),
-        "/docs#guide-search",
+        "/docs/guide-phone",
       );
-
-      await page.evaluate(() => {
-        location.hash = "not-a-page";
-      });
-      const missing = page.locator(".docs-layout main article h1");
-      await missing.waitFor({ state: "visible" });
-      await page.waitForFunction(
-        () =>
-          document.querySelector(".docs-layout main article h1")
-            ?.textContent === "Page not found",
-      );
-      assert.equal(await page.locator(".docs-pn").count(), 0);
 
       await page.locator(".docs-button.primary").click();
       await page.waitForFunction(() => location.pathname === "/");

@@ -15,6 +15,7 @@ import {
 } from "./actions";
 import {
   buildProgrammeForest,
+  courseHolders,
   indexResolved,
   officialHomes,
   programmeKey,
@@ -27,7 +28,18 @@ import type {
   StructureRule,
   StudyStructureReport,
 } from "../../api/types";
-import { emptyEdits, UNPLACED_KEY, type StructureEdits } from "./state";
+import {
+  emptyEdits,
+  placedCourseIds,
+  type CourseHolder,
+  type StructureEdits,
+} from "./state";
+
+/** Holder records for test courses, each held by one placeholder group. */
+const holdersOf = (ids: readonly string[]): Record<string, CourseHolder> =>
+  Object.fromEntries(
+    ids.map((id) => [id, { group_id: "holder", name_fi: null, name_en: null }]),
+  );
 
 const course = (id: string): CourseSummary => ({
   group_id: id,
@@ -47,6 +59,7 @@ const rule = (
 ): StructureRule => ({
   node_type,
   sibling_position,
+  local_id: null,
   require_min: null,
   require_max: null,
   all_mandatory: null,
@@ -69,6 +82,7 @@ const programmeReport = (
   optional: CourseSummary | null = null,
 ): StudyStructureReport => ({
   academic_year_start: 2026,
+  member_group_ids: [],
   root: {
     module: {
       group_id: id,
@@ -77,9 +91,12 @@ const programmeReport = (
       code: id.toUpperCase(),
       name_fi: id,
       name_en: id,
+      credits_min: null,
+      credits_max: null,
     },
     target_credits_min: null,
     target_credits_max: null,
+    year_tag: null,
     rule: rule("CompositeRule", 0, {
       all_mandatory: true,
       children: [
@@ -120,7 +137,7 @@ const project = (
     content,
   );
 
-/** Write one complete structure state as the pane's reconciliation does. */
+/** Write one complete structure state as the session's holder write does. */
 const writeStructure = (
   store: BrowserStore,
   ids: readonly string[],
@@ -134,7 +151,7 @@ const writeStructure = (
       programmeGroupIds: [...ids],
       moduleVersions: {},
       ...edits,
-      placedCourseIds: resolved.subtree.map((item) => item.group_id),
+      courseHolders: courseHolders(resolved),
       courseOrder: [],
     },
     ...change,
@@ -150,7 +167,7 @@ describe("structure selection actions", () => {
       next: {
         programmeGroupIds?: readonly string[];
         choices?: StructureEdits["choices"];
-        placedCourseIds: readonly string[];
+        placed: readonly string[];
       },
       removed: readonly string[] = [],
       discard: readonly string[] = [],
@@ -162,20 +179,20 @@ describe("structure selection actions", () => {
           choices: next.choices ?? {},
           coursePlacements: {},
           modulePlacements: {},
-          placedCourseIds: [...next.placedCourseIds],
+          courseHolders: holdersOf(next.placed),
           courseOrder: [],
         },
         removedCourseIds: removed,
         discardUncompletedCourseIds: discard,
       }));
-    write({ placedCourseIds: ["keep", "done-drop", "drop"] });
+    write({ placed: ["keep", "done-drop", "drop"] });
     addCoursesToFreeChoice(store, ["free"]);
     toggleCompleted(store, "done-drop");
     toggleCompleted(store, "keep");
     write({
       programmeGroupIds: ["root-b"],
       choices: { choice: ["next"] },
-      placedCourseIds: ["keep", "new"],
+      placed: ["keep", "new"],
     });
     let state =
       createBrowserStore(localStorage).getSnapshot().profiles.default.state;
@@ -186,12 +203,12 @@ describe("structure selection actions", () => {
       "new",
     ]);
     expect(state.completedCourseIds).toEqual(["done-drop", "keep"]);
-    expect(state.structure.placedCourseIds).toEqual(["keep", "new"]);
+    expect(placedCourseIds(state.structure)).toEqual(["keep", "new"]);
     write(
       {
         programmeGroupIds: ["root-b"],
         choices: { choice: ["next"] },
-        placedCourseIds: ["keep", "new"],
+        placed: ["keep", "new"],
       },
       ["done-drop"],
     );
@@ -203,7 +220,7 @@ describe("structure selection actions", () => {
       {
         programmeGroupIds: ["root-b"],
         choices: { choice: ["next"] },
-        placedCourseIds: ["keep", "new"],
+        placed: ["keep", "new"],
       },
       [],
       ["free"],
@@ -240,13 +257,17 @@ describe("structure selection actions", () => {
       code: id,
       name_fi: id,
       name_en: id,
+      credits_min: null,
+      credits_max: null,
     });
     const addedReport: StudyStructureReport = {
       academic_year_start: 2026,
+      member_group_ids: [],
       root: {
         module: module("bucket-module"),
         target_credits_min: null,
         target_credits_max: null,
+        year_tag: null,
         rule: rule("CompositeRule", 0, {
           all_mandatory: true,
           children: [
@@ -260,6 +281,7 @@ describe("structure selection actions", () => {
       module: module("sibling-module"),
       target_credits_min: null,
       target_credits_max: null,
+      year_tag: null,
       rule: rule("CompositeRule", 0, {
         all_mandatory: true,
         children: [rule("CourseUnitRule", 0, { course: siblingCourse })],
@@ -267,6 +289,7 @@ describe("structure selection actions", () => {
     };
     const rootReport: StudyStructureReport = {
       academic_year_start: 2026,
+      member_group_ids: [],
       root: {
         module: {
           group_id: "root",
@@ -275,9 +298,12 @@ describe("structure selection actions", () => {
           code: "ROOT",
           name_fi: "Root",
           name_en: "Root",
+          credits_min: null,
+          credits_max: null,
         },
         target_credits_min: null,
         target_credits_max: null,
+        year_tag: null,
         rule: rule("CompositeRule", 0, {
           all_mandatory: true,
           children: [
@@ -317,7 +343,7 @@ describe("structure selection actions", () => {
           programmeGroupIds: ["root"],
           moduleVersions: {},
           ...edits,
-          placedCourseIds: resolved.subtree.map((item) => item.group_id),
+          courseHolders: courseHolders(resolved),
           courseOrder: [],
         },
       }));
@@ -403,7 +429,7 @@ describe("structure selection actions", () => {
           "sibling-module": "sibling-module-v1",
           "not-rendered-module": "not-rendered-module-v1",
         },
-        placedCourseIds: [...state.structure.placedCourseIds],
+        courseHolders: state.structure.courseHolders,
         courseOrder: [
           "loose-done",
           "completed-course",
@@ -454,9 +480,12 @@ describe("structure selection actions", () => {
       code: "B",
       name_fi: "Moduuli B",
       name_en: "Module B",
+      credits_min: null,
+      credits_max: null,
     };
     const reportD: StudyStructureReport = {
       academic_year_start: 2026,
+      member_group_ids: [],
       root: {
         module: {
           group_id: "prog-d",
@@ -465,9 +494,12 @@ describe("structure selection actions", () => {
           code: "D",
           name_fi: "D",
           name_en: "D",
+          credits_min: null,
+          credits_max: null,
         },
         target_credits_min: null,
         target_credits_max: null,
+        year_tag: null,
         rule: rule("CompositeRule", 0, {
           all_mandatory: true,
           children: [
@@ -476,6 +508,7 @@ describe("structure selection actions", () => {
                 module: moduleB,
                 target_credits_min: null,
                 target_credits_max: null,
+                year_tag: null,
                 rule: rule("CompositeRule", 0, {
                   all_mandatory: true,
                   children: [rule("CourseUnitRule", 0, { course: shared })],
@@ -543,15 +576,13 @@ describe("structure selection actions", () => {
     changeProgrammes(store, { kind: "delete", groupId: "prog-c" }, content);
     store = createBrowserStore(localStorage);
     state = store.getSnapshot().profiles.default.state;
-    expect(state.structure.coursePlacements["shared"]).toBe(UNPLACED_KEY);
+    expect(state.structure.coursePlacements["shared"]).toBeNull();
     resolved = resolveStructure(
       buildProgrammeForest([reportD]),
       state.structure,
       content,
     );
-    expect(indexResolved(resolved).courseAt.get("shared")?.node.key).toBe(
-      UNPLACED_KEY,
-    );
+    expect(indexResolved(resolved).courseAt.get("shared")).toBeUndefined();
     expect(state.completedCourseIds).toContain("shared");
     expect(state.selectedCourseIds).toContain("shared");
     // Resetting the programme that holds the earlier holder restores it there.
@@ -575,13 +606,17 @@ describe("structure selection actions", () => {
       code: "E",
       name_fi: "Moduuli E",
       name_en: "Module E",
+      credits_min: null,
+      credits_max: null,
     };
     const reportE: StudyStructureReport = {
       academic_year_start: 2026,
+      member_group_ids: [],
       root: {
         module: moduleE,
         target_credits_min: null,
         target_credits_max: null,
+        year_tag: null,
         rule: rule("CompositeRule", 0, {
           all_mandatory: true,
           children: [rule("CourseUnitRule", 0, { course: shared })],
@@ -614,7 +649,7 @@ describe("structure selection actions", () => {
         programmeGroupIds: ["prog-d"],
         moduleVersions: {},
         ...modulePlacement.edits,
-        placedCourseIds: moduleProjection.subtree.map((item) => item.group_id),
+        courseHolders: courseHolders(moduleProjection),
         courseOrder: [],
       },
     }));
@@ -707,7 +742,7 @@ describe("structure selection actions", () => {
             "prog-a": "prog-a-v1",
             "prog-b": "prog-b-v1",
           },
-          placedCourseIds: [...state.structure.placedCourseIds],
+          courseHolders: state.structure.courseHolders,
           courseOrder: [
             "b-optional",
             "b-required",
@@ -781,16 +816,16 @@ describe("structure selection actions", () => {
           "loose-done",
         ]),
       );
-      expect(state.structure.placedCourseIds).toContain("a-required");
-      expect(state.structure.placedCourseIds).toContain("b-optional");
+      expect(placedCourseIds(state.structure)).toContain("a-required");
+      expect(placedCourseIds(state.structure)).toContain("b-optional");
       // The named scope's ranks clear while the other programme's order stays as it was.
       expect(state.structure.courseOrder).toEqual(
         operation === "replace"
           ? ["b-optional", "b-required", "outside-held", "loose-done"]
           : ["b-optional", "b-required", "loose-done"],
       );
-      expect(state.structure.placedCourseIds).not.toContain("a-optional");
-      expect(state.structure.placedCourseIds).not.toContain("a-manual");
+      expect(placedCourseIds(state.structure)).not.toContain("a-optional");
+      expect(placedCourseIds(state.structure)).not.toContain("a-manual");
       // A replacement forgets the replaced programme's selection and keeps every other one. A
       // reset keeps the named programme and its selection.
       expect(state.structure.moduleVersions).toEqual(
@@ -799,8 +834,8 @@ describe("structure selection actions", () => {
           : { "prog-a": "prog-a-v1", "prog-b": "prog-b-v1" },
       );
       if (operation === "replace")
-        expect(state.structure.placedCourseIds).toContain("c-default");
-      else expect(state.structure.placedCourseIds).not.toContain("c-default");
+        expect(placedCourseIds(state.structure)).toContain("c-default");
+      else expect(placedCourseIds(state.structure)).not.toContain("c-default");
       // The discarded optional and manual courses are loose, not in the named programme.
       const after = project(
         state.structure.programmeGroupIds,
@@ -942,8 +977,8 @@ describe("structure selection actions", () => {
     expect(after.subtree.map((item) => item.group_id)).not.toContain(
       "a-manual",
     );
-    expect(state.structure.placedCourseIds).not.toContain("a-optional");
-    expect(state.structure.placedCourseIds).not.toContain("a-manual");
+    expect(placedCourseIds(state.structure)).not.toContain("a-optional");
+    expect(placedCourseIds(state.structure)).not.toContain("a-manual");
     // Programme B's own completed course and chosen option keep their place.
     expect(index.courseAt.get("b-required")?.node.key).toBe(
       programmeKey("prog-b"),
@@ -970,9 +1005,12 @@ describe("structure selection actions", () => {
         code: "B-MODULE",
         name_fi: "B module",
         name_en: "B module",
+        credits_min: null,
+        credits_max: null,
       },
       target_credits_min: null,
       target_credits_max: null,
+      year_tag: null,
       rule: rule("CompositeRule", 0, {
         all_mandatory: true,
         children: [rule("CourseUnitRule", 0, { course: bModuleCourse })],
@@ -1000,7 +1038,11 @@ describe("structure selection actions", () => {
             }),
           },
         },
-        "b-module": { academic_year_start: 2026, root: bModule },
+        "b-module": {
+          academic_year_start: 2026,
+          member_group_ids: [],
+          root: bModule,
+        },
       },
       courses: new Map(
         [aDefault, aOptional, bDefault, bOptional, bModuleCourse, loose].map(
@@ -1023,7 +1065,7 @@ describe("structure selection actions", () => {
           "prog-b": "prog-b-v1",
           "b-module": "b-module-v1",
         },
-        placedCourseIds: [...state.structure.placedCourseIds],
+        courseHolders: state.structure.courseHolders,
         courseOrder: [
           "b-module-course",
           "b-optional",
@@ -1049,7 +1091,7 @@ describe("structure selection actions", () => {
     expect(Object.keys(state.structure.choices)).toEqual([
       `${programmeKey("prog-a")}/1`,
     ]);
-    expect(state.structure.placedCourseIds).toEqual([
+    expect(placedCourseIds(state.structure)).toEqual([
       "a-default",
       "a-optional",
     ]);
@@ -1070,6 +1112,6 @@ describe("structure selection actions", () => {
     expect(state.selectedCourseIds).not.toContain("a-optional");
     expect(state.structure.choices).toEqual({});
     expect(state.structure.courseOrder).toEqual(["loose"]);
-    expect(state.structure.placedCourseIds).toEqual([]);
+    expect(placedCourseIds(state.structure)).toEqual([]);
   });
 });

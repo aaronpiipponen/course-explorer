@@ -1,8 +1,10 @@
 # Web memory and allocator retention
 
-This report explains why the web server's memory rose with load and whether capping glibc malloc arenas changed its memory or throughput.
+This log explains why the web server's memory rose with load and whether capping glibc malloc arenas changed its memory or throughput.
 
-**Evidence status:** Observational. **Run dates:** 30 and 31 October 2026.
+**Development log.** Runs of 30 and 31 October 2026. The capacity runs ran without the arena cap, and the A/B test measured concurrency 8 across four workers.
+
+**Outcome:** adopted. The growth is free heap pages in glibc arenas plus private copies of the preload, and `WEB_MALLOC_ARENA_MAX = 2` was selected and applied from the measured options. The cap cut the worker heap at eight concurrent requests from 425 MB to 209 MB, with no throughput cost resolvable at concurrency 8.
 
 ## The question
 
@@ -15,12 +17,18 @@ A memory ceiling that a stack reaches by serving more requests decides how many 
 The evidence has three parts, and one of them is comparative. The build measured is the ported serving build, whose prerequisite compilation runs as native code on the CPU.
 
 - The capacity runs of 30 October 2026 recorded the web cgroup charge and the resident set of every process every 5 seconds. Thirteen levels ran from 10 to 750 users, in a light profile that sends light operations only and a mixed profile that adds heavy operations. Each user waits a pause drawn uniformly from 5 to 20 seconds after each response.
-- A diagnosis on 31 October 2026 ran one disposable stack of the same build with four workers and the same limit. Sequential replay sent workload-shaped bodies one at a time, first distinct and then repeated. Every sequential request landed on worker 1, because the router picks the least busy worker and one request was in flight. Direct loopback requests to that worker then exercised four and eight concurrent requests. Signal handlers recorded Python traced allocations, the glibc heap summary, the per-arena listing and what a trim returned, and a separate probe opened the native fact handle on the whole 11,086-course dataset. No product code changed.
-- A matched A/B test on 31 October 2026 compared the setting in alternation. Configuration A leaves `MALLOC_ARENA_MAX` unset, and B sets it to 2 in the launcher environment. Each of the four runs used a fresh stack, the same 20-request warm-up and a 2 s settle, then the same seeded sequence for 180 s at concurrency 8 through the router, with 64 rotating anonymous cookies and a new connection per request. The sequence held nine light cycles to one heavy cycle, the order was A, B, A, B, and all four runs carried the same request sequence.
+- A diagnosis on 31 October 2026 ran one disposable stack of the same build with four workers and the same limit. Sequential replay sent workload-shaped bodies one at a time, first distinct and then repeated. Every sequential request landed on worker 1, because the router picks the least busy worker and one request was in flight. Direct loopback requests to that worker then exercised four and eight concurrent requests.
+
+  Signal handlers recorded Python traced allocations, the glibc heap summary, the per-arena listing and what a trim returned. A separate probe opened the native fact handle on the whole 11,086-course dataset. No product code changed.
+- A matched A/B test on 31 October 2026 compared the setting in alternation. Configuration A leaves `MALLOC_ARENA_MAX` unset, and B sets it to 2 in the launcher environment.
+
+  Each of the four runs used a fresh stack, the same 20-request warm-up and a 2 s settle. Each run then drove the same seeded sequence for 180 s at concurrency 8 through the router, with 64 rotating anonymous cookies and a new connection per request. The sequence held nine light cycles to one heavy cycle. All four runs carried the same request sequence, in the order A, B, A, B.
 
 The A/B test is the one comparative leg. It compares two configurations of one setting on matched runs. The diagnosis observes one stack, and the capacity runs observe one stack per profile.
 
-The measures are not interchangeable. The cgroup charge, the anonymous resident total `rss`, the file cache and shmem, the resident set of one process, the glibc heap and Python traced allocations answer different questions. The charge includes the cgroup's file cache and shmem, so it sits above the anonymous resident total. The glibc heap comes from the allocator's own summary inside one worker and is smaller than that worker's resident set. This report names the measure with each value.
+The measures are not interchangeable. The cgroup charge, the anonymous resident total `rss`, the file cache and shmem, the resident set of one process, the glibc heap and Python traced allocations answer different questions.
+
+The charge includes the cgroup's file cache and shmem, so it sits above the anonymous resident total. The glibc heap comes from the allocator's own summary inside one worker and is smaller than that worker's resident set. This log names the measure with each value.
 
 Two things were not measured. The capacity runs of 30 October 2026 ran without the arena cap, and no capacity ladder ran with it. The concurrency-4 leg of the A/B test has one run and no matched counterpart, so no concurrency-4 comparison is reported.
 
@@ -44,7 +52,9 @@ The web charge at each level, with the light profile's anonymous resident total,
 | 500 | 11,819 | 2.48 | 2,428 | 262 | 22 | 4.29 |
 | 750 | 12,899 | 2.80 | 2,740 | 311 | 24 | 4.29 |
 
-Every light level raised the charge, and the light profile ended at 2.80 GB. At the 750-user light level the charge was 2.799 GB, of which 2.740 GB was anonymous `rss`, 41 MB file cache and 20 MB shmem. Across the light levels the cache charge stayed between 2 and 41 MB and shmem between 2 and 21 MB, and the mixed levels reached 90 MB of cache and 21 MB of shmem. The byte-bounded shared caches are therefore not the growth.
+Every light level raised the charge, and the light profile ended at 2.80 GB. At the 750-user light level the charge was 2.799 GB, of which 2.740 GB was anonymous `rss`, 41 MB file cache and 20 MB shmem.
+
+Across the light levels the cache charge stayed between 2 and 41 MB and shmem between 2 and 21 MB. The mixed levels reached 90 MB of cache and 21 MB of shmem. The byte-bounded shared caches are therefore not the growth.
 
 The charge of both profiles at each level is plotted on a log user axis below.
 
@@ -70,7 +80,9 @@ The measured process tree at 750 users shows where those values sit.
 
 ### Growth tracks requests, not users
 
-From 100 users onward the light levels added 20 to 60 kB per request, and the mixed levels added 45 to 90 kB at the higher levels. The 10 to 80 user levels added 62 to 636 kB per request, because one-time initialization dominates there. The 750-user level served 12,899 attempts and grew 311 MB, 24 kB per request, and the 300-user level served 7,207 attempts and grew 222 MB, 31 kB per request. Both sit in the same band.
+From 100 users onward the light levels added 20 to 60 kB per request, and the mixed levels added 45 to 90 kB at the higher levels. The 10 to 80 user levels added 62 to 636 kB per request, because one-time initialization dominates there.
+
+The 750-user level served 12,899 attempts and grew 311 MB, 24 kB per request. The 300-user level served 7,207 attempts and grew 222 MB, 31 kB per request. Both sit in the same band.
 
 A growth rate per added user is not stable in this design. A level's growth is paid by every user still sending requests, not only by the users the level adds, so dividing a level's growth by the new user count mixes the two. The per-request rate is the stable quantity, and the level's total request volume, not the new user count, drives its growth.
 
@@ -80,7 +92,7 @@ The diagnosis measured the same processes on one stack. The growth was anonymous
 
 ### One arena per worker thread
 
-The worker routes are synchronous handlers, so the server runs them in a thread pool. Each thread that allocates takes its own glibc malloc arena, and each arena keeps the high-water mark of the free pages it has held. An arena is one heap region that glibc reserves for one thread and reuses, and a page it once held stays in the arena after the allocation is freed.
+The worker routes are synchronous handlers, so the server runs them in a thread pool. An arena is one heap region that glibc reserves for one thread and reuses, and a page it once held stays in the arena after the allocation is freed. Each thread that allocates takes its own glibc malloc arena, and each arena keeps the high-water mark of the free pages it has held.
 
 Direct requests to one worker showed the count. At rest the worker held two heaps, the main heap plus one arena. Four concurrent requests raised that to five heaps and eight concurrent requests to nine.
 
@@ -118,9 +130,13 @@ At startup worker 1 held 197 MB of anonymous resident memory, of which 144 MB wa
 
 ### The native facts and the shared caches
 
-The [native fact handle](/docs/reference/glossary.md#serving-data) keeps one bundle per open handle, holding course, module, inferred prerequisite and equivalence group facts. It adds distinct targets and bases and never evicts. The probe measured the closure of the whole dataset rather than the workload pool. It started at 44.0 MB of anonymous memory, reached 70.9 MB of anonymous memory and 88.6 MB of resident memory after all 11,086 courses with inferred facts, and fell to 45.6 MB when the handle closed. The bundle is about 25 to 27 MB per worker for the whole dataset and about 11 MB for the 500-course workload pool. It is dataset-bounded.
+The [native fact handle](/docs/reference/glossary.md#serving-data) keeps one bundle per open handle. The bundle holds course, module, inferred prerequisite and equivalence group facts. It adds distinct targets and bases and never evicts.
 
-The shared caches are byte-bounded regions that the supervisor creates before the fork, and they were observed at 16 to 21 MB of shmem. Study fragments and embedding stores are read-only file mappings. `tracemalloc` recorded 2.67 MB of live Python allocations and a peak of 33.6 MB around 50 distinct recommendations, so the remaining about 50 MB of that batch was outside Python's allocators, in native and NumPy buffers freed into the process heap.
+The probe measured the closure of the whole dataset rather than the workload pool. It started at 44.0 MB of anonymous memory. After all 11,086 courses with inferred facts it reached 70.9 MB of anonymous memory and 88.6 MB of resident memory, and it fell to 45.6 MB when the handle closed. The bundle is about 25 to 27 MB per worker for the whole dataset and about 11 MB for the 500-course workload pool. It is dataset-bounded.
+
+The shared caches are byte-bounded regions that the supervisor creates before the fork, and they were observed at 16 to 21 MB of shmem. Study fragments and embedding stores are read-only file mappings.
+
+`tracemalloc` recorded 2.67 MB of live Python allocations and a peak of 33.6 MB around 50 distinct recommendations. The remaining about 50 MB of that batch was therefore outside Python's allocators, in native and NumPy buffers freed into the process heap.
 
 ### The four-worker estimate
 
@@ -135,7 +151,9 @@ Per worker the bound is the arena set times its per-arena high-water, plus the c
 | Supervisor and front router | 0.45 |
 | Total | 2.76 |
 
-The estimate is 2.76 GB with the measured 76 MB of copy-on-write per worker, and about 3.0 GB with the 144 MB preload ceiling instead. The recorded 2.80 GB at 750 users sits inside that range. The estimate is arithmetic over per-worker terms, not a simultaneous measurement. A heavy mixed request with a 100-course basis and a large drawing has a larger per-arena high-water, which is how the mixed profile reached the limit.
+The estimate is 2.76 GB with the measured 76 MB of copy-on-write per worker, and about 3.0 GB with the 144 MB preload ceiling instead. The recorded 2.80 GB at 750 users sits inside that range.
+
+The estimate is arithmetic over per-worker terms, not a simultaneous measurement. A heavy mixed request with a 100-course basis and a large drawing has a larger per-arena high-water, which is how the mixed profile reached the limit.
 
 With the arena cap the heap term falls to about 209 MB per worker, and the same arithmetic gives about 1.9 to 2.2 GB. That value is inferred, and no capacity run tested it.
 
@@ -163,9 +181,13 @@ The successful throughput of the four runs is plotted in the order they ran.
 | A repeat, first run minus second | 5.677 | 18.7 |
 | B repeat, first run minus second | 5.709 | 18.9 |
 
-B was 0.135 and 0.167 requests per second slower, 0.45 and 0.68 percent. The two A runs differed by 5.677 requests per second, 18.7 percent of the faster run, and the two B runs by 5.709, 18.9 percent. The paired differences are 28 to 42 times smaller than the repeat spread, so the setting's throughput cost is not resolvable at this concurrency and no cost was measured. Web plus database core-seconds per successful request differ by +0.21 and -1.37 percent, and the latency percentiles differ by -2.5 to +3.9 percent with no consistent direction.
+B was 0.135 and 0.167 requests per second slower, or 0.45 and 0.68 percent. The two A runs differed by 5.677 requests per second, 18.7 percent of the faster run. The two B runs differed by 5.709, or 18.9 percent.
 
-At this load the cap brought no memory benefit. Eight concurrent requests across four workers left only about two in flight per worker, so each worker used three heaps without the setting and two with it. The end-of-run web charge fell by 77 MB in the first pair and rose by 7 MB in the second, and the summed worker heaps were 471.1 and 465.4 MB without the setting and 472.4 and 447.8 MB with it. The 425 to 209 MB saving needs eight concurrent requests per worker, which this test did not create.
+The paired differences are 28 to 42 times smaller than the repeat spread, so the setting's throughput cost is not resolvable at this concurrency and no cost was measured. Web plus database core-seconds per successful request differ by +0.21 and -1.37 percent. The latency percentiles differ by -2.5 to +3.9 percent with no consistent direction.
+
+At this load the cap brought no memory benefit. Eight concurrent requests across four workers left only about two in flight per worker. Each worker therefore used three heaps without the setting and two with it.
+
+The end-of-run web charge fell by 77 MB in the first pair and rose by 7 MB in the second. The summed worker heaps were 471.1 and 465.4 MB without the setting and 472.4 and 447.8 MB with it. The 425 to 209 MB saving needs eight concurrent requests per worker, which this test did not create.
 
 Pair 1 recorded 392 admission refusals without the setting and 72 with it, spread across the light operations and some prerequisite requests, and pair 2 recorded none. The setting does not touch admission, and successful throughput and CPU still matched, so the difference is unexplained admission noise rather than a throughput effect.
 
@@ -201,7 +223,7 @@ The launcher rebuilds the supervisor environment from `HOME`, `PATH`, `LANG` and
 environment["MALLOC_ARENA_MAX"] = str(web_settings.web_malloc_arena_max)
 ```
 
-The value was selected from the measured options and applied. The capacity runs of 30 October 2026 ran without it, so the capacity of the capped stack is untested.
+The `WEB_MALLOC_ARENA_MAX = 2` setting was selected from the measured options and applied. The capacity runs of 30 October 2026 ran without it, so the capacity of the capped stack is untested.
 
 ## Interpretation
 

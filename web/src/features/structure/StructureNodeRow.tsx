@@ -24,9 +24,11 @@ import { ProgrammeMenu } from "./ProgrammeMenu";
 import { DOCUMENT } from "../../shared/icons";
 import type { DisplayContents } from "./display";
 import type { CourseDrag } from "./useCourseDrag";
+import { useStructureGridReflow } from "./useStructureGridReflow";
 import { useWording } from "../../shared/useWording";
 import { useWebFeatures } from "../../app/useWebFeatures";
 import { uiText } from "../../shared/wording";
+import { yearLabel } from "../prerequisites/graph/fallbackNotes";
 
 /** Render one collapsible Structure node row. */
 export function StructureNodeRow({
@@ -67,7 +69,7 @@ export function StructureNodeRow({
     drag.completedDrop.from !== null;
   const expanded = open || dragTargeted || dragHandoff;
   const gridRef = useRef<HTMLDivElement>(null);
-  // Layout animation pauses for the drag teardown, so a cancelled or in-place drop never replays
+  // Layout animation pauses for the drag teardown, so a canceled or in-place drop never replays
   // the preview projection on the cards that did not move.
   const dragActive = drag.activeCourseId !== null;
   const [layoutAnimation, setLayoutAnimation] = useState(true);
@@ -96,6 +98,7 @@ export function StructureNodeRow({
   const reducedMotion = useReducedMotion();
   const paneSliding = useContext(PaneSlideContext);
   const still = reducedMotion || paneSliding;
+  useStructureGridReflow(gridRef, !still && !dragActive);
   const transition = {
     duration: still ? 0 : 0.45,
     ease: [0.22, 0.8, 0.2, 1] as const,
@@ -327,6 +330,14 @@ export function StructureNodeRow({
               <span className="skind">
                 {nodeKindLabel(resolved.node, language)}
               </span>
+              {resolved.node.yearTag !== null && (
+                <i
+                  className="tile-tag"
+                  title={t("Module version of another year")}
+                >
+                  {yearLabel(resolved.node.yearTag)}
+                </i>
+              )}
               <span className="scnt-inline">{creditSummary}</span>
               {resolved.added && <span className="tag r">{t("added")}</span>}
             </span>

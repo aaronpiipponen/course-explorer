@@ -1,0 +1,15 @@
+{
+  "type": "line",
+  "title": "Light successful requests per second at shared levels",
+  "description": "Light successful requests per second in the measured window at levels from 10 to 750 users for this run and the October post-port run, in both profiles, with virtual users on a log scale. This run's curves are higher at every level shown, and October's mixed curve falls to 2.919 at 750 while this run's mixed is 57.696.",
+  "valueAxis": "Light successful requests per second",
+  "xAxis": "Virtual users (log scale)",
+  "xScale": "log",
+  "x": [10, 20, 40, 60, 80, 100, 150, 200, 250, 300, 400, 500, 750],
+  "series": [
+    { "name": "This run, light only", "values": [0.863, 1.707, 3.407, 5.122, 6.819, 8.559, 12.904, 17.163, 21.411, 25.648, 34.304, 42.793, 63.963] },
+    { "name": "This run, mixed", "values": [0.77, 1.53, 3.063, 4.615, 6.137, 7.711, 11.607, 15.419, 19.252, 23.056, 30.841, 38.411, 57.696] },
+    { "name": "October, light only", "values": [0.789, 1.544, 3.141, 4.715, 6.285, 7.852, 11.804, 15.678, 19.656, 23.53, 31.404, 38.641, 40.041] },
+    { "name": "October, mixed", "values": [0.707, 1.389, 2.819, 4.237, 5.633, 7.044, 10.615, 14.111, 17.656, 21.148, 28.193, 33.093, 2.919] }
+  ]
+}

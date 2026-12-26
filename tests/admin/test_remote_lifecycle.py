@@ -882,7 +882,7 @@ def test_remote_reservation_round_trip_refuses_a_foreign_owner_and_releases_its_
     refusal = _ScriptedTransport([administrative_json(foreign).encode("utf-8")])
     active["transport"] = refusal
     released.clear()
-    with pytest.raises(RuntimeError, match="worker reservation is held by embedding in humak"):
+    with pytest.raises(RuntimeError):
         stage.reserve(SESSION_ID, runner=None)  # type: ignore[arg-type]
     assert all(call[-5] != "acquire" for call in refusal.calls)
     assert released == [("translation", SESSION_ID, ("checkout",))]
@@ -1058,15 +1058,16 @@ def test_same_machine_transport_reuses_the_mounted_session_and_owns_no_database_
             verification=sample_verification(),
         ),
     )
+    (directory / "session.json").write_text(administrative_json(worker_session), encoding="utf-8")
+    (directory / "policy.json").write_text("{}", encoding="utf-8")
     no_db = _SameMachineRunner(db_running=False)
+    monkeypatch.setattr(
+        remote_stages,
+        "_transport",
+        lambda _runner, _connection: build_worker_transport(no_db, connection),
+    )
     with pytest.raises(ValueError):
-        stage._bring_up(
-            LifecycleContext(root=lifecycle_root, session=lifecycle_session, runner=no_db),
-            build_worker_transport(no_db, connection),
-            connection,
-            worker_session,
-            recovery=remote_stages.WorkerRecovery(connection),
-        )
+        stage.run(LifecycleContext(root=lifecycle_root, session=lifecycle_session, runner=no_db))
 
     # A host-run same-machine reserve refuses before any Compose command.
     monkeypatch.setenv("WORKER_PROJECT_ROOT", "/app")

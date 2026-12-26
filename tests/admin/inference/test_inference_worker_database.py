@@ -64,7 +64,7 @@ class _Runner:
         command = tuple(argv)
         output = b""
         if command[:3] == ("git", "branch", "--show-current"):
-            output = b"course-search\n"
+            output = b"main\n"
         elif command[:2] == ("git", "rev-parse"):
             output = (REVISION + "\n").encode()
         elif command[:2] == ("git", "status"):

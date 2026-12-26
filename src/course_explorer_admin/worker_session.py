@@ -331,7 +331,7 @@ def prepare_worker_session[StateT: WorkerState, PolicyT: BaseModel](
     """Prepare or acknowledge one canonical shared-dataset session.
 
     The shared canonical loader supplies the session, policy, and directory under the same worker
-    instance lock. An already-prepared acknowledgement is reused without restore or selection.
+    instance lock. An already-prepared acknowledgment is reused without restore or selection.
     """
     recorded, policy, directory = stage.load_session(session.session_id)
     if recorded != session:
@@ -508,7 +508,7 @@ def _await_live_action[StateT: WorkerState](
     """Wait boundedly for a live action's projected lifecycle plus real quiescence.
 
     Acceptance combines the projected lifecycle target with both the runner and runtime
-    observations, so acceptance requires a matching projected lifecycle and live runner and
+    observations, so acceptance requires a matching projected lifecycle and exited runner and
     runtime processes.
     """
     await_worker_quiescence(
@@ -555,7 +555,7 @@ def _stop_unloaded_session[StateT: WorkerState](
             raise ValueError("worker session already has a live runner process")
         if state.lifecycle in _TERMINAL_LIFECYCLES:
             # A natural terminal race is returned after re-proving quiescence. It is
-            # never cleared, relabelled, or counted again.
+            # never cleared, relabeled, or counted again.
             require_worker_quiescence(state, directory)
             return stage.status(
                 session, state, directory=directory, clock=clock, lifecycle=state.lifecycle

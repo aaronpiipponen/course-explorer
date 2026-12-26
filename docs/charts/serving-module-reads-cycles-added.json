@@ -1,0 +1,17 @@
+{
+  "type": "bar",
+  "title": "Added operation counts in the version 4 cycles",
+  "description": "Operations in one light cycle and one heavy cycle of the version 4 workload for the five operation labels that version 4 adds. Both cycles hold 58 operations in total.",
+  "valueAxis": "Operations per cycle",
+  "categories": [
+    "Module title search",
+    "Module code search",
+    "Recommended modules",
+    "Prerequisites covered",
+    "Module course list"
+  ],
+  "series": [
+    { "name": "Light cycle", "values": [4, 3, 3, 2, 2] },
+    { "name": "Heavy cycle", "values": [3, 2, 4, 2, 2] }
+  ]
+}

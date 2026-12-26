@@ -1,7 +1,7 @@
 """One owner of the machine-wide public site proxy.
 
 The proxy is one Compose project in the machine-wide shared directory, and one top Caddyfile imports
-one site file per published instance. ``publish`` writes one instance's site file, starts the
+one site file per publishing checkout. ``publish`` writes one checkout's site file, starts the
 project and reloads the running Caddy. That site file carries the proxy's configured bind address
 when one is set. ``unpublish`` removes that one site file and reloads a running project. A reload
 that fails leaves every site Caddy already serves in place, because Caddy keeps the configuration
@@ -20,7 +20,7 @@ from course_explorer_admin import compose, mechanics
 
 # The proxy project's directory inside the machine-wide shared directory.
 PROXY_DIRECTORY = "proxy"
-# The directory holding one site file per published instance.
+# The directory holding one site file per publishing checkout.
 SITES_DIRECTORY = "sites"
 # The top Caddyfile and the Compose file of the proxy project.
 CADDYFILE = "Caddyfile"
@@ -39,16 +39,19 @@ def compose_file(shared_root: Path) -> Path:
     return proxy_root(shared_root) / COMPOSE_FILE
 
 
-def site_file(shared_root: Path, instance_key: str) -> Path:
-    """Return one published instance's site file."""
-    return proxy_root(shared_root) / SITES_DIRECTORY / f"{instance_key}.caddy"
+def site_file(shared_root: Path, site_key: str) -> Path:
+    """Return one published site's file."""
+    return proxy_root(shared_root) / SITES_DIRECTORY / f"{site_key}.caddy"
 
 
 def render_site(*, domain: str, host: str, port: int, bind_address: str | None) -> str:
-    """Render one instance's site file for its domain, loopback site target and optional bind.
+    """Render one site file for its domain, loopback site target and optional bind.
 
     ``bind_address`` adds one ``bind`` line, so the proxy listens on that host address alone for
     this site. ``None`` omits the line, and the proxy listens on every host address.
+
+    Every served response carries the same transport and content hardening: HSTS pins the domain
+    to HTTPS, ``nosniff`` stops content-type guessing, and ``SAMEORIGIN`` refuses foreign framing.
     """
     target = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
     bind = f"\tbind {bind_address}\n" if bind_address is not None else ""
@@ -56,6 +59,11 @@ def render_site(*, domain: str, host: str, port: int, bind_address: str | None) 
         "# Public site for the configured domain, forwarded to this instance's loopback site port.\n"
         f"https://{domain} {{\n"
         f"{bind}"
+        "\theader {\n"
+        '\t\tStrict-Transport-Security "max-age=31536000; includeSubDomains"\n'
+        "\t\tX-Content-Type-Options nosniff\n"
+        "\t\tX-Frame-Options SAMEORIGIN\n"
+        "\t}\n"
         f"\treverse_proxy {target}\n"
         "}\n"
     )
@@ -131,13 +139,13 @@ def publish(
     *,
     checkout_root: Path,
     shared_root: Path,
-    instance_key: str,
+    site_key: str,
     site_address: str,
     host: str,
     port: int,
     bind_address: str | None,
 ) -> None:
-    """Write one instance's site file, start the proxy project and reload the running Caddy.
+    """Write one site file, start the proxy project and reload the running Caddy.
 
     The two project files are copied from the checkout's templates only while they are absent, and a
     present file is kept byte for byte. The site file is written from the configured address, the
@@ -150,7 +158,7 @@ def publish(
         raise ValueError("the site address must name a host")
     root = proxy_root(shared_root)
     _materialize(root, checkout_root)
-    destination = site_file(shared_root, instance_key)
+    destination = site_file(shared_root, site_key)
     _refuse_irregular(destination)
     destination.write_text(
         render_site(domain=domain, host=host, port=port, bind_address=bind_address),
@@ -161,14 +169,14 @@ def publish(
     _reload(runner, root)
 
 
-def unpublish(runner: mechanics.ProcessRunner, *, shared_root: Path, instance_key: str) -> None:
-    """Remove one instance's site file and reload a running proxy.
+def unpublish(runner: mechanics.ProcessRunner, *, shared_root: Path, site_key: str) -> None:
+    """Remove one site file and reload a running proxy.
 
-    The site file is the instance's one publication record, so an absent file is a no-op and
+    The site file is the checkout's one publication record, so an absent file is a no-op and
     removing it leaves every other site in place. A stopped or absent project serves nothing, so
     only a running project reloads.
     """
-    destination = site_file(shared_root, instance_key)
+    destination = site_file(shared_root, site_key)
     _refuse_irregular(destination)
     destination.unlink(missing_ok=True)
     if running(runner, shared_root=shared_root):

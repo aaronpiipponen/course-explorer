@@ -1,5 +1,5 @@
 /** Study-plan import: the Sisu and Peppi readers, the import profile, scoped placement, named
-    omissions and the PDF composition and resolution. */
+    omissions and the PDF row matching and resolution. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   CourseSummary,
@@ -7,6 +7,7 @@ import type {
   StructureModule,
   StructureRule,
   StudyStructureReport,
+  ModuleType,
 } from "../../api/types";
 import {
   createBrowserStore,
@@ -18,14 +19,16 @@ import { applyStructure } from "../structure/actions";
 import { READ_CACHE_CAPACITY, ReadCache } from "../../app/readCache";
 import {
   buildProgrammeForest,
+  courseHolders,
   indexResolved,
   programmeKey,
   resolveStructure,
   type PlacedContent,
 } from "../structure/model";
+import { placedCourseIds } from "../structure/state";
 import {
   prepareImportedProfile,
-  type ImportedModule,
+  type ImportedItem,
   type ImportedPlan,
 } from "./plan";
 import { placePendingImport } from "./placement";
@@ -38,7 +41,6 @@ import {
   type SisuPdfTextItem,
   type SisuPdfTextPage,
 } from "./pdfRows";
-import { extractedPlanFromRows } from "./pdfPlan";
 
 vi.mock("../structure/structureStorage", () => ({
   readPersistedStructures: vi.fn(async () => ({})),
@@ -48,6 +50,7 @@ vi.mock("../structure/structureStorage", () => ({
 const baseRule = (patch: Partial<StructureRule>): StructureRule => ({
   node_type: "CompositeRule",
   sibling_position: 0,
+  local_id: null,
   require_min: null,
   require_max: null,
   all_mandatory: null,
@@ -75,7 +78,7 @@ const courseSummary = (id: string, code: string): CourseSummary => ({
 const moduleSummary = (
   id: string,
   code: string,
-  moduleType = "Module",
+  moduleType: ModuleType = "StudyModule",
 ): ModuleSummary => ({
   group_id: id,
   source_version_id: `sisu-${id}`,
@@ -83,6 +86,8 @@ const moduleSummary = (
   code,
   name_fi: null,
   name_en: `${code} module`,
+  credits_min: null,
+  credits_max: null,
 });
 const structureModule = (
   summary: ModuleSummary,
@@ -91,10 +96,12 @@ const structureModule = (
   module: summary,
   target_credits_min: null,
   target_credits_max: null,
+  year_tag: null,
   rule,
 });
 const report = (root: StructureModule): StudyStructureReport => ({
   academic_year_start: 2026,
+  member_group_ids: [],
   root,
 });
 const courseChild = (
@@ -154,6 +161,36 @@ const courseBox = (code: string, name: string, completed: boolean): string =>
   </div>
   ${completed ? "<app-course-unit-attainment-notification></app-course-unit-attainment-notification>" : ""}
 </course-unit-box>`;
+
+type StructurePageModule = {
+  name: string;
+  code?: string;
+  version: string;
+  expanded?: boolean;
+  children?: readonly string[];
+};
+const structurePageModule = (
+  options: StructurePageModule,
+): string => `<div data-cy="plan-structure-module">
+  <div class="expandable__header">
+    <button type="button" data-cy="expandable-toggle" id="mod:${options.version}" aria-expanded="${options.expanded ?? true}"></button>
+    <span class="expandable__title__text">${options.name}</span>
+    <div class="expandable__title__sub-title"><div>${options.code ? `<p>${options.code}</p>` : ""}</div></div>
+  </div>
+  ${(options.children ?? []).join("")}
+</div>`;
+const structurePageCourse = (
+  code: string,
+  name: string,
+  completed: boolean,
+): string => `<sis-study-box data-cy="plan-structure-course-unit">
+  <article data-cy="study-box">
+    <div class="study-header${completed ? " attained" : ""}">${name} (5 op)</div>
+    <div class="study-content">
+      <span class="study-content-header"><span><span>${code} | </span>Opintojakso</span></span>
+    </div>
+  </article>
+</sis-study-box>`;
 
 const currentState = (store: ReturnType<typeof createBrowserStore>) => {
   const snapshot = store.getSnapshot();
@@ -235,6 +272,57 @@ describe("study-plan readers", () => {
       code: "CS.100",
       completed: true,
     });
+
+    const structureMarkup =
+      structurePageModule({
+        name: "Bachelor's Programme (väh. 180 op)",
+        code: "TIEK",
+        version: "otm-bachelor",
+        children: [
+          structurePageCourse("CS.100", "Programming", true),
+          structurePageCourse("CS.101", "Data structures", false),
+        ],
+      }) +
+      structurePageModule({
+        name: "Master's Programme (väh. 120 op)",
+        code: "TIM",
+        version: "otm-master",
+        children: [structurePageCourse("CS.900", "Thesis", false)],
+      });
+    const structurePage = fileOf(
+      `<html><body>${structureMarkup}</body></html>`,
+      "rakenne.html",
+      "text/html",
+    );
+    const capturedStructure = readSisuCapture({
+      type: "course-explorer/sisu/1",
+      markup: structureMarkup,
+    });
+    const savedStructure = await readSisuPage(
+      structurePage,
+      new AbortController().signal,
+    );
+    expect(capturedStructure).toEqual(saved);
+    expect(savedStructure).toEqual(saved);
+    expect(capturedStructure.programmes[0]).toMatchObject({
+      code: "TIEK",
+      name: "Bachelor's Programme",
+      sourceVersionId: "otm-bachelor",
+    });
+    await expect(
+      readSisuPage(
+        fileOf(
+          `<html><body>${structurePageModule({
+            name: "Collapsed programme",
+            version: "otm-collapsed",
+            expanded: false,
+          })}</body></html>`,
+          "rakenne.html",
+          "text/html",
+        ),
+        new AbortController().signal,
+      ),
+    ).rejects.toThrow();
 
     const structure = `<div id="structure">
       <section class="panel lu-container">
@@ -550,8 +638,8 @@ describe("study-plan placement", () => {
     expect(rendered.courseAt.get("c-inner")?.node.key).toBe(
       innerNode?.node.key,
     );
-    expect(reloaded.structure.placedCourseIds).toEqual(
-      projection.subtree.map((course) => course.group_id),
+    expect(placedCourseIds(reloaded.structure)).toEqual(
+      Object.keys(courseHolders(projection)),
     );
     expect(reloaded.completedCourseIds).toEqual(["c-shared"]);
     expect(reloaded.selectedCourseIds).toContain("c-shared");
@@ -675,7 +763,7 @@ describe("study-plan placement", () => {
       content,
     );
     const rendered = indexResolved(projection);
-    expect(rendered.courseAt.get("c-kept")?.node.kind).toBe("unplaced");
+    expect(rendered.courseAt.has("c-kept")).toBe(false);
     expect(rendered.courseAt.has("c-absent")).toBe(false);
     expect(rendered.courseAt.has("c-official")).toBe(false);
     const placedWait = rendered.moduleAt.get("mod-wait");
@@ -713,7 +801,6 @@ describe("study-plan placement", () => {
     state.structure.choices = { "p:prog-p/1": ["p:prog-p/1/0"] };
     state.structure.coursePlacements = { "c-official": null };
     state.structure.modulePlacements = { "mod-removed": null };
-    state.structure.placedCourseIds = ["c-unplaced"];
     const envelope: BrowserState = {
       schemaVersion: 3,
       currentProfileId: "default",
@@ -721,11 +808,13 @@ describe("study-plan placement", () => {
     };
     const imported = parseBrowserImport(
       JSON.stringify({
-        type: "course-explorer/state/3",
+        type: "course-explorer/state/4",
+        site: "test-site",
         data: JSON.stringify(envelope),
       }),
+      "test-site",
     );
-    if (imported.type !== "course-explorer/state/3")
+    if (imported.type !== "course-explorer/state/4")
       throw new Error("Expected a state import");
     const store = createBrowserStore(localStorage);
     store.restoreState(imported.state);
@@ -882,10 +971,10 @@ describe("study-plan PDF import", () => {
     expect(rows.some((row) => row.name.includes("footer"))).toBe(false);
   });
 
-  it("matches plan rows only within served official identities and parent scopes", async () => {
+  it("assigns plan rows to degree programmes and other top-level entries, parent scopes, exact official names and a unique catalogue code", async () => {
     const catalogueModule = (
       sisuModuleId: string,
-      moduleType: string,
+      moduleType: ModuleType,
       code: string,
       nameEn: string,
     ) => ({
@@ -897,6 +986,7 @@ describe("study-plan PDF import", () => {
       validity_start: null,
       validity_end: null,
       curriculum_periods: [],
+      selected_by_policy: true,
     });
     const catalogue = {
       dataset_identity: "pdf-test-dataset",
@@ -904,6 +994,7 @@ describe("study-plan PDF import", () => {
         courseSummary("c-1", "C-1"),
         courseSummary("c-group", "C-GROUP"),
         courseSummary("c-multi", "C-MULTI"),
+        courseSummary("c-named", "C-NAMED"),
       ],
       modules: [
         {
@@ -920,23 +1011,49 @@ describe("study-plan PDF import", () => {
         {
           group_id: "mod-1",
           candidates: [
-            catalogueModule("v-mod-1", "Module", "MOD-1", "Module one"),
+            catalogueModule("v-mod-1", "StudyModule", "MOD-1", "Module one"),
           ],
         },
         {
           group_id: "mod-multi",
           candidates: [
-            catalogueModule("v-multi-1", "Module", "MOD-MULTI", "Multi module"),
-            catalogueModule("v-multi-2", "Module", "MOD-MULTI", "Multi module"),
+            catalogueModule(
+              "v-multi-1",
+              "StudyModule",
+              "MOD-MULTI",
+              "Multi module",
+            ),
+            catalogueModule(
+              "v-multi-2",
+              "StudyModule",
+              "MOD-MULTI",
+              "Multi module",
+            ),
           ],
         },
         {
           group_id: "group-a",
-          candidates: [catalogueModule("v-a", "Module", "GRP-A", "Same name")],
+          candidates: [
+            catalogueModule("v-a", "StudyModule", "GRP-A", "Same name"),
+          ],
         },
         {
           group_id: "group-b",
-          candidates: [catalogueModule("v-b", "Module", "GRP-B", "Same name")],
+          candidates: [
+            catalogueModule("v-b", "StudyModule", "GRP-B", "Same name"),
+          ],
+        },
+        {
+          group_id: "group-c",
+          candidates: [
+            catalogueModule("v-c", "StudyModule", "GRP-C", "Outside module"),
+          ],
+        },
+        {
+          group_id: "group-d",
+          candidates: [
+            catalogueModule("v-d", "StudyModule", "GRP-D", "Named container"),
+          ],
         },
       ],
     };
@@ -956,9 +1073,13 @@ describe("study-plan PDF import", () => {
         moduleChild(groupB, 2),
       ]),
     );
+    const groupD = structureModule(
+      { ...moduleSummary("group-d", "GRP-D"), name_en: "Named container" },
+      mandatory([courseChild("c-named", "C-NAMED", 0)]),
+    );
     const multi = structureModule(
       moduleSummary("mod-multi", "MOD-MULTI"),
-      mandatory([courseChild("c-multi", "C-MULTI", 0)]),
+      mandatory([courseChild("c-multi", "C-MULTI", 0), moduleChild(groupD, 1)]),
     );
     const programme = report(
       structureModule(
@@ -966,24 +1087,20 @@ describe("study-plan PDF import", () => {
         mandatory([moduleChild(mod1, 0), moduleChild(multi, 1)]),
       ),
     );
-    const requested: string[][] = [];
-    const fetchSpy = vi.fn(async (path: string, init?: RequestInit) => {
+    const fetchSpy = vi.fn(async (path: string) => {
       if (path === "/api/catalogue")
         return new Response(JSON.stringify(catalogue), {
           status: 200,
           headers: { "content-type": "application/json" },
         });
       if (path === "/api/study-structure") {
-        const body = JSON.parse(String(init?.body)) as {
-          root_group_ids: string[];
-        };
-        requested.push(body.root_group_ids);
         return new Response(
           JSON.stringify({
             academic_year_start: 2026,
             roots: [programme.root],
             unavailable_root_group_ids: [],
             version_selection_required: [],
+            member_group_ids: {},
             dataset_identity: "pdf-test-dataset",
           }),
           { status: 200, headers: { "content-type": "application/json" } },
@@ -1020,7 +1137,7 @@ describe("study-plan PDF import", () => {
         code: null,
         name: "Same name",
         completed: false,
-        x: 120,
+        x: 80,
       },
       {
         kind: "course",
@@ -1052,83 +1169,140 @@ describe("study-plan PDF import", () => {
       },
       {
         kind: "module",
-        code: "MISSING",
-        name: "Missing programme",
+        code: "GRP-C",
+        name: "Outside module",
         completed: false,
         x: 80,
+      },
+      {
+        kind: "module",
+        code: null,
+        name: "Named container",
+        completed: false,
+        x: 80,
+      },
+      {
+        kind: "course",
+        code: "C-NAMED",
+        name: "Named course",
+        completed: false,
+        x: 120,
       },
     ] as const;
 
     const result = await resolveExtractedPlan(
-      extractedPlanFromRows(rows),
+      { rows },
       cache,
       new AbortController().signal,
     );
 
-    const [prog] = result.plan.programmes;
-    expect(prog.groupId).toBe("prog-1");
-    expect(prog.versionId).toBe("v-prog");
-    const matchedMod1 = prog.children.find(
-      (item): item is ImportedModule =>
-        item.kind === "module" && item.groupId === "mod-1",
-    );
-    expect(matchedMod1?.versionId).toBe("v-mod-1");
-    const course = matchedMod1?.children.find(
-      (item) => item.kind === "course" && item.code === "C-1",
-    );
-    expect(course).toMatchObject({ groupId: "c-1", completed: true });
-    const ambiguousModule = matchedMod1?.children.find(
-      (item): item is ImportedModule =>
-        item.kind === "module" && item.name === "Same name",
-    );
-    expect(ambiguousModule).toMatchObject({
-      groupId: null,
-      versionId: null,
-      code: null,
-    });
-    expect(ambiguousModule?.children[0]).toMatchObject({
-      kind: "course",
-      code: "C-GROUP",
-      groupId: "c-group",
-    });
-    const multiModule = prog.children.find(
-      (item): item is ImportedModule =>
-        item.kind === "module" && item.groupId === "mod-multi",
-    );
-    expect(multiModule?.versionId).toBeNull();
-    expect(
-      multiModule?.children.find(
-        (item) => item.kind === "course" && item.code === "C-MULTI",
-      ),
-    ).toMatchObject({ groupId: "c-multi" });
-    const ambiguousIssue = result.issues.find(
-      (issue) => issue.reason === "ambiguous_official_match",
-    );
-    expect(
-      ambiguousIssue?.candidates?.map((candidate) => candidate.groupId).sort(),
-    ).toEqual(["group-a", "group-b"]);
-    const unresolvedProgramme = result.plan.programmes[1];
-    expect(unresolvedProgramme).toMatchObject({
-      groupId: null,
-      code: "MISSING",
-      name: "Missing programme",
-    });
-    expect(result.issues).toContainEqual({
-      name: "Missing programme",
-      code: "MISSING",
-      reason: "no_official_match",
-    });
-    const unknown = result.issues.find(
-      (issue) => issue.name === "Unknown course",
-    );
-    expect(unknown).toMatchObject({
-      code: "C-UNKNOWN",
-      reason: "no_official_match",
-    });
-    expect(unknown?.candidates).toBeUndefined();
-    expect([...new Set(requested.flatMap((ids) => [...ids]))].sort()).toEqual([
-      "prog-1",
+    const shape = (item: ImportedItem): unknown => {
+      if (item.kind === "course") {
+        const identity = item.groupId ?? item.name;
+        return item.completed ? [identity, "completed"] : identity;
+      }
+      return [
+        item.groupId ?? item.name,
+        item.versionId,
+        item.children.map(shape),
+      ];
+    };
+    expect(result.plan.programmes.map(shape)).toEqual([
+      [
+        "prog-1",
+        "v-prog",
+        [
+          [
+            "mod-1",
+            "v-mod-1",
+            [
+              ["c-1", "completed"],
+              ["Same name", null, ["c-group", ["Unknown course", "completed"]]],
+            ],
+          ],
+          [
+            "mod-multi",
+            null,
+            [
+              "c-multi",
+              ["group-c", "v-c", []],
+              ["group-d", "v-d", ["c-named"]],
+            ],
+          ],
+        ],
+      ],
     ]);
+    expect(result.issues.map((issue) => [issue.name, issue.reason])).toEqual([
+      ["Same name", "ambiguous_official_match"],
+      ["Unknown course", "no_official_match"],
+    ]);
+
+    const rooted = await resolveExtractedPlan(
+      {
+        rows: [
+          {
+            kind: "module",
+            code: "MOD-1",
+            name: "Module one",
+            completed: false,
+            x: 80,
+          },
+          {
+            kind: "module",
+            code: "GRP-A",
+            name: "Same name",
+            completed: false,
+            x: 100,
+          },
+          {
+            kind: "course",
+            code: "C-GROUP",
+            name: "Group course",
+            completed: false,
+            x: 120,
+          },
+        ],
+      },
+      cache,
+      new AbortController().signal,
+    );
+    expect(rooted.plan.programmes.map(shape)).toEqual([
+      ["mod-1", "v-mod-1", [["group-a", "v-a", ["c-group"]]]],
+    ]);
+    expect(rooted.issues).toEqual([]);
+
+    // A code-less module under a parent that still needs its version waits for that choice.
+    fetchSpy.mockImplementation(
+      async (path: string) =>
+        new Response(
+          JSON.stringify(
+            path === "/api/catalogue"
+              ? catalogue
+              : {
+                  academic_year_start: 2026,
+                  roots: [],
+                  unavailable_root_group_ids: [],
+                  version_selection_required: ["mod-multi"],
+                  member_group_ids: {},
+                  dataset_identity: "pdf-test-dataset",
+                },
+          ),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+    );
+    const waiting = await resolveExtractedPlan(
+      {
+        rows: rows
+          .filter((row) => ["MOD-MULTI", null].includes(row.code))
+          .slice(1),
+      },
+      new ReadCache("pdf-test-dataset", READ_CACHE_CAPACITY),
+      new AbortController().signal,
+    );
+    expect(waiting.issues.map((issue) => [issue.name, issue.reason])).toEqual([
+      ["Named container", "version_choice_pending"],
+    ]);
+
     expect(JSON.stringify(fetchSpy.mock.calls)).not.toContain("C-UNKNOWN");
     expect(JSON.stringify(fetchSpy.mock.calls)).not.toContain("Same name");
   });

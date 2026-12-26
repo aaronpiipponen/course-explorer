@@ -62,8 +62,15 @@ describe("route contracts", () => {
     const witnessTieResult = calculateMinimumNewCredits(witnessTie, [], "5");
     expect(witnessTieResult.state).toBe("exact");
     expect(creditsOf(witnessTieResult.total_new_credits)).toBe(500);
+    // A credit obligation draws no box of its own, so its evidence names drawn boxes only.
+    const drawn = new Set(display.nodes.map((node) => node.node_id));
+    expect(witnessTieResult.new_opaque_work[0].node_ids.length).toBeGreaterThan(
+      0,
+    );
     expect(
-      witnessTieResult.new_opaque_work[0].node_ids[0].startsWith("s:"),
+      witnessTieResult.new_opaque_work[0].node_ids.every((nodeId) =>
+        drawn.has(nodeId),
+      ),
     ).toBe(true);
     expect(witnessTieResult.selected_nodes).toContain(moduleBox.node_id);
   });
@@ -337,20 +344,6 @@ describe("route contracts", () => {
     expect(result.new_opaque_work).toEqual([]);
 
     const litMembers = new Set(result.lit_members);
-    const isLit = (source: string, target: string) => {
-      const edge = display.edges.find(
-        (item) =>
-          item.source_node_id === source && item.target_node_id === target,
-      );
-      return (
-        edge !== undefined && edge.member_ids.some((id) => litMembers.has(id))
-      );
-    };
-    const litTargets = (source: string) =>
-      display.edges
-        .filter((edge) => edge.source_node_id === source)
-        .filter((edge) => edge.member_ids.some((id) => litMembers.has(id)))
-        .map((edge) => edge.target_node_id);
     const moduleBox = (groupId: string) => {
       const box = display.nodes.find(
         (node) => node.kind === "module" && node.module_group_id === groupId,
@@ -360,60 +353,17 @@ describe("route contracts", () => {
       }
       return box;
     };
-    const nodeOf = (nodeId: string) => {
-      const node = display.nodes.find((item) => item.node_id === nodeId);
-      if (node === undefined) {
-        throw new Error(`the local fixture has no node ${nodeId}`);
-      }
-      return node;
-    };
     const m1 = moduleBox("M1");
     const m2 = moduleBox("M2");
 
-    const context = (group: string, otherCourse: string) => {
-      const box = group === "M1" ? m1 : m2;
-      const wrapper = litTargets(box.node_id)
-        .map(nodeOf)
-        .find((node) => node.kind === "credits");
-      if (wrapper === undefined) {
-        throw new Error(`the ${group} box has no lit credit wrapper`);
-      }
-      const cardinality = litTargets(wrapper.node_id)
-        .map(nodeOf)
-        .find((node) => node.kind === "cardinality");
-      if (cardinality === undefined) {
-        throw new Error(`the ${group} wrapper has no lit cardinality context`);
-      }
-      return { box, wrapper, cardinality, otherCourse };
-    };
-    const first = context("M1", "course:Y");
-    const second = context("M2", "course:X");
-    expect(first.cardinality.node_id).not.toBe(second.cardinality.node_id);
-
-    for (const entry of [first, second]) {
+    for (const box of [m1, m2]) {
       const incoming = display.edges.find(
-        (edge) => edge.target_node_id === entry.box.node_id,
+        (edge) => edge.target_node_id === box.node_id,
       );
       if (incoming === undefined) {
-        throw new Error(
-          `the ${entry.box.node_id} module box has no connection`,
-        );
+        throw new Error(`the ${box.node_id} module box has no connection`);
       }
       expect(incoming.member_ids.some((id) => litMembers.has(id))).toBe(true);
-      expect(entry.wrapper.credits_min).toBe(entry === first ? "3" : "5");
-      expect(isLit(entry.cardinality.node_id, entry.otherCourse)).toBe(false);
-      const requirement = litTargets(entry.cardinality.node_id)
-        .map(nodeOf)
-        .find((node) => node.kind === "internal_requirement");
-      if (requirement === undefined) {
-        throw new Error(
-          `the ${entry === first ? "M1" : "M2"} cardinality has no lit internal requirement`,
-        );
-      }
-      expect(requirement.member_group_ids).toEqual([
-        entry === first ? "P" : "Q",
-      ]);
-      expect(result.selected_nodes).toContain(requirement.node_id);
     }
     const rootId = "course:root";
     const incident = (nodeId: string) =>

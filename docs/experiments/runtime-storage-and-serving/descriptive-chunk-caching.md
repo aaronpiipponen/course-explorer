@@ -1,14 +1,20 @@
 # Descriptive chunk caching
 
-A bounded cache of descriptive chunk reads was measured on repeated heavy recommendation calls at two basis sizes.
+This log measures whether a bounded cache of descriptive chunk reads shortened repeated heavy recommendation calls at two basis sizes.
 
-**Evidence status:** Comparative. **Run dates:** 21 and 22 October 2026.
+**Development log.** Runs of 21 and 22 October 2026. One cache policy ran per fresh process on one pinned dataset, with one sequence of four calls per case.
+
+**Outcome:** adopted. The 497-entry bound at 137,794 bytes per entry saved 1.170300 s at the warm median on the product command's 50-course prefix, beyond the 0.112218 s spread of that comparison, while the 200-course basis saved no more than its spread. It was selected and applied, and the shared float64 chunk store replaced it.
 
 ## The question
 
-A heavy recommendation call read the descriptive chunks of the basis courses and of its candidate courses, scored them and returned a report. A repeated call over the same basis read many of the same chunks again. The experiment asked whether a bounded per-process cache of those read results measurably shortened the warm tail of that call, alone or beside an eagerly built lookup projection or a compact projection. It also asked whether one interactive catalogue read stayed fast while two heavy calls ran, at a per-process share that fitted a 1.074 GB aggregate at four process equivalents.
+A heavy recommendation call read the descriptive chunks of the basis courses and of its candidate courses, scored them and returned a report. A repeated call over the same basis read many of the same chunks again.
 
-A descriptive chunk is a stored [chunk](/docs/reference/glossary.md#capture-and-data-preparation) of a course version's content or learning-outcomes text. The cache was a bounded store of the read carriers those two descriptive reads returned. An entry was keyed by the read triple `(group_id, sisu_course_unit_id, representative_source_hash)` and held the ordered carriers for that triple. A carrier held the group identity, the text field and language, the chunk index, the retained text origin, the stored character count and the vector. The chunk text itself was not part of a carrier.
+The experiment asked whether a bounded per-process cache of those read results measurably shortened the warm tail of that call. It tested the cache alone and beside an eagerly built lookup projection or a compact projection. It also asked whether one interactive catalogue read stayed fast while two heavy calls ran. The per-process share had to fit a 1.074 GB aggregate at four process equivalents.
+
+A descriptive chunk is a stored [chunk](/docs/reference/glossary.md#capture-and-data-preparation) of a course version's content or learning-outcomes text.
+
+The cache was a bounded store of the read carriers those two descriptive reads returned. An entry was keyed by the read triple `(group_id, sisu_course_unit_id, representative_source_hash)` and held the ordered carriers for that triple. A carrier held the group identity, the text field and language, the chunk index, the retained text origin, the stored character count and the vector. The chunk text itself was not part of a carrier.
 
 A heavy recommendation call here is one complete recommendation command over a fixed [basis](/docs/reference/glossary.md#prerequisites-and-routes), reading the basis and candidate chunks and scoring them. An interactive catalogue read is one catalogue report read. A process equivalent is one process's memory and CPU footprint, not a configured worker process and not an HTTP request.
 
@@ -61,7 +67,9 @@ Every serial case ran one process with one cold call and three warm calls. The c
 
 Each serial case ran four calls in one fresh process: one cold call and three warm calls. The calls were one sequence, not independent trials. The first call filled the caches, and the three warm calls showed the state it left.
 
-The chunk cases ran a descriptive probe before the timed calls, and the probe warmed shared database buffers. The cold calls were therefore not a cache-only comparison. The 50-course cold calls were 9.599 s and 9.579 s against the baseline 10.125 s. The 200-course cold calls were 23.230 s and 23.098 s against 28.251 s. The baseline 200 cold call ran first and paid a cold HNSW and page-cache cost that the other cold calls did not pay. Only the warm tails and the concurrency interactive tails informed the qualification.
+The chunk cases ran a descriptive probe before the timed calls, and the probe warmed shared database buffers. The cold calls were therefore not a cache-only comparison. The 50-course cold calls were 9.599 s and 9.579 s against the baseline 10.125 s. The 200-course cold calls were 23.230 s and 23.098 s against 28.251 s.
+
+The baseline 200 cold call ran first and paid a cold HNSW and page-cache cost that the other cold calls did not pay. Only the warm tails and the concurrency interactive tails informed the qualification.
 
 The comparison threshold was the larger of the two cases' own warm spreads. A saving or loss below that threshold was not read as an effect.
 
@@ -95,7 +103,9 @@ The warm maxima of the four serial variants are plotted below.
 
 ## What the cache retained
 
-The working set was the set of triples one call read. The 50-course set was 50 basis triples plus 1,874 live candidate triples, 1,924 entries. The 200-course set was 200 basis triples plus 2,925 live candidate triples, 3,125 entries. The 67.109 MB bound held 497 of the 3,125 entries, 15.9 percent. The 33.554 MB bound held 248, 7.9 percent. The cold call filled the basis and candidate entries, so both bounds evicted the basis and the oldest candidates.
+The working set was the set of triples one call read. The 50-course set was 50 basis triples plus 1,874 live candidate triples, 1,924 entries. The 200-course set was 200 basis triples plus 2,925 live candidate triples, 3,125 entries.
+
+The 67.109 MB bound held 497 of the 3,125 entries, 15.9 percent. The 33.554 MB bound held 248, 7.9 percent. The cold call filled the basis and candidate entries, so both bounds evicted the basis and the oldest candidates.
 
 Warm hits showed the same working-set limit. The basis hit count was zero at both bounds and both bases.
 
@@ -116,7 +126,7 @@ The retained bytes at each bound follow.
 | 67.109 MB, 200 | 67,108,864 | 68,483,256 | 497 |
 | 50-course prefix, 497 entries | 68,483,618 | 68,937,692 | 497 |
 
-The 33.554 MB and 67.109 MB accounted terms were the nominal bounds, 33,554,432 and 67,108,864 bytes. The entry count was derived from the average entry size the descriptive probe measured, 134,839.596 bytes at the 50-course basis and 134,759.103 bytes at the 200-course basis, and the largest entry was 759,423 bytes. The retained set included entries larger than the average, so the count bound did not cap bytes exactly.
+The 33.554 MB and 67.109 MB accounted terms were the nominal bounds, 33,554,432 and 67,108,864 bytes. The entry count was derived from the average entry size the descriptive probe measured: 134,839.596 bytes at the 50-course basis and 134,759.103 bytes at the 200-course basis. The largest entry was 759,423 bytes. The retained set included entries larger than the average, so the count bound did not cap bytes exactly.
 
 The 33.554 MB case at the 200-course basis measured 1,576,993 bytes above its term. The 67.109 MB case at the 200-course basis measured 1,374,392 bytes above its term. The 67.109 MB case at the 50-course basis measured 67,246,566 bytes against the 67,108,864-byte term. The four-equivalent cache process measured 69,739,866 bytes, 2,631,002 bytes above the term.
 
@@ -128,7 +138,9 @@ The measured and accounted chunk bytes are plotted below.
 
 ## Concurrency
 
-Four concurrency cases ran, two at two process equivalents and two at four. At two equivalents, two serving processes ran. The first ran one cold heavy recommendation call beside a repeated interactive catalogue reader thread, and the second ran one cold heavy recommendation call. At four equivalents, the same two active processes ran plus two holder processes. The holders built a full cache set and then idled. They ran no work while the two heavy calls and the reader ran, so the interactive read was measured under a four-process memory footprint. Within each group, the baseline case and the cache case shared the layout.
+Four concurrency cases ran: two at two process equivalents and two at four. At two equivalents, two serving processes ran. The first ran one cold heavy recommendation call beside a repeated interactive catalogue reader thread, and the second ran one cold heavy recommendation call.
+
+At four equivalents, the same two active processes ran plus two holder processes. The holders built a full cache set and then idled. They ran no work while the two heavy calls and the reader ran, so the interactive read was measured under a four-process memory footprint. Within each group, the baseline case and the cache case shared the layout.
 
 The diagram shows the processes in each measured group and the work each ran.
 
@@ -145,7 +157,11 @@ The four-equivalent case was not four heavy recommendation calls. The interactiv
 
 The heavy calls were cold in every concurrency process, so they issued no cache hits. Their walls, 23.025 to 31.498 s, include contention and are not cache-benefit evidence.
 
-The interactive maximum with the cache was 0.631 s at two equivalents against 0.636 s, and 0.564 s at four against 0.872 s. The warm median was 0.272 s against 0.257 s at two, and 0.270 s against 0.250 s at four, so the maximum was the statistic that did not worsen. The first catalogue read was 2.230 s against 2.206 s at two and 2.183 s against 2.337 s at four, and it included the lazy projection build. The run's qualification rule used the interactive maximum. The four-equivalent baseline maximum of 0.872 s carries scheduler contention because the case had no spare core.
+The interactive maximum with the cache was 0.631 s at two equivalents against 0.636 s. At four equivalents it was 0.564 s against 0.872 s.
+
+The warm median was 0.272 s against 0.257 s at two, and 0.270 s against 0.250 s at four. The maximum was therefore the statistic that did not worsen.
+
+The first catalogue read was 2.230 s against 2.206 s at two and 2.183 s against 2.337 s at four, and it included the lazy projection build. The run's qualification rule used the interactive maximum. The four-equivalent baseline maximum of 0.872 s carries scheduler contention because the case had no spare core.
 
 The interactive reads are plotted below.
 
@@ -164,9 +180,11 @@ The eager projection built the lookup projection at process start. The build too
 
 The eager first read was 0.159 to 0.169 s against 2.111 to 2.538 s for the lazy cold first read. The build moved to process start at the same total build cost and the same 27,999,707 bytes.
 
-The heavy call did not shorten. At the 50-course basis the eager cold call was 9.901 s against the baseline 10.125 s, a 0.224 s difference. The baseline warm spread was 0.025 s and the eager warm spread was 0.487 s. The recommendation path never read the lookup projection, so the cold difference was not a projection effect, and the warm tails were 9.101 s and 9.030 s at the 50-course basis and 21.872 s and 21.847 s at the 200-course basis.
+The heavy call did not shorten. At the 50-course basis the eager cold call was 9.901 s against the baseline 10.125 s, a 0.224 s difference. The baseline warm spread was 0.025 s and the eager warm spread was 0.487 s.
 
-The 200-course cold difference, 22.705 s against 28.251 s, was the baseline's first-process cold HNSW and page-cache cost. The eager cold neighbour search was 8.156 s against the baseline cold 12.458 s, and the three eager warm neighbour reads were 7.818, 7.820 and 7.821 s. The facility was skipped because no heavy call shortened.
+The recommendation path never read the lookup projection, so the cold difference was not a projection effect. The warm tails were 9.101 s and 9.030 s at the 50-course basis and 21.872 s and 21.847 s at the 200-course basis.
+
+The 200-course cold difference, 22.705 s against 28.251 s, was the baseline's first-process cold HNSW and page-cache cost. The eager cold neighbor search was 8.156 s against the baseline cold 12.458 s, and the three eager warm neighbor reads were 7.818, 7.820 and 7.821 s. The facility was skipped because no heavy call shortened.
 
 ## Compact projection
 
@@ -186,7 +204,9 @@ The matcher comparisons ran the same product matchers over both structures and r
 
 ## The product-path reproduction
 
-The reproduction called the product recommendation command with the implemented cache, one invocation per mode in its own process. The baseline mode had no descriptive chunk cache. The cache mode had one 497-entry cache. Both modes had one 8,000-entry source-fact cache. The request was `basis="completed"`, `mode="all"`, `display_language="en"`, `include_inferred=False` and `active_only=True`. The basis was the first 50 group identities of the 200-course basis. The separate 50-course basis of the serial comparison was a different input. The report returned 432 courses.
+The reproduction called the product recommendation command with the implemented cache, one invocation per mode in its own process. The baseline mode had no descriptive chunk cache. The cache mode had one 497-entry cache. Both modes had one 8,000-entry source-fact cache.
+
+The request was `basis="completed"`, `mode="all"`, `display_language="en"`, `include_inferred=False` and `active_only=True`. The basis was the first 50 group identities of the 200-course basis. The separate 50-course basis of the serial comparison was a different input. The report returned 432 courses.
 
 Each mode ran four calls in one process: one cold call and three warm calls. The calls were one sequence, not independent trials. The cold calls were not benefit evidence.
 
@@ -212,7 +232,9 @@ The decisive budget held. Four processes held 634,160,496 bytes, which is 634.16
 
 ## The four-process accounting
 
-The per-process share had three terms: the lookup projection bytes, the source-fact entry count times its per-entry bytes, and the descriptive chunk entry count times its per-entry bytes. The configured terms were the lookup projection at 33,554,432 bytes, the source facts at 8,000 entries by 7,006 bytes, 56,048,000 bytes, and the descriptive chunk term. The aggregate was 1.074 GB. The decision arithmetic used the configured shares, because those were the configured bound. The measured column was the observed fill at that basis.
+The per-process share had three terms: the lookup projection bytes, the source-fact entry count times its per-entry bytes, and the descriptive chunk entry count times its per-entry bytes. The configured terms were the lookup projection at 33,554,432 bytes, the source facts at 8,000 entries by 7,006 bytes, 56,048,000 bytes, and the descriptive chunk term.
+
+The aggregate was 1.074 GB. The decision arithmetic used the configured shares, because those were the configured bound. The measured column was the observed fill at that basis.
 
 | Case | Accounted per process (bytes) | Accounted, four (bytes) | Measured per process (bytes) | Measured, four (bytes) | Measured headroom, four (bytes) |
 |---|---:|---:|---:|---:|---:|
@@ -240,7 +262,11 @@ The 497-entry cache at 137,794 bytes per entry was selected and applied to the p
 
 ## Descriptive chunk reads in the product
 
-Descriptive chunk reads in the product answer from the read-only shared float64 chunk store of the serving artifact build. The chunk store is one mapped file per build, and an entry holds the ordered carriers of one representative triple with each carrier's identity, field, language, chunk index, origin, character count and vector. Every worker maps the same files read-only, so the page cache holds one copy, and a descriptive read opens no database session. The all-field read that comparison uses reads the database projection, and the store's dataset key and academic year are validated at open, where a key of another database or year raises `ValueError` naming the build command. The per-process cache measured in this report is not part of the serving path, and the shared store serves the same descriptive reads. [Serving artifact build and shared stores](/docs/experiments/runtime-storage-and-serving/serving-artifact-build-and-shared-stores.md) describes the build that writes the store and the reads that consume it.
+Descriptive chunk reads in the product answer from the read-only shared float64 chunk store of the serving artifact build. The chunk store is one mapped file per build. An entry holds the ordered carriers of one representative triple, with each carrier's identity, field, language, chunk index, origin, character count and vector.
+
+Every worker maps the same files read-only, so the page cache holds one copy. A descriptive read opens no database session. The all-field read that comparison uses reads the database projection. The store's dataset key and academic year are validated at open. A key of another database or year raises `ValueError` naming the build command.
+
+The per-process cache measured in this log is not part of the serving path, and the shared store serves the same descriptive reads. [Serving artifact build and shared stores](/docs/experiments/runtime-storage-and-serving/serving-artifact-build-and-shared-stores.md) describes the build that writes the store and the reads that consume it.
 
 ## Limitations
 

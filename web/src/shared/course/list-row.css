@@ -1,4 +1,4 @@
-/** Shared multi-line member and route row layout. */
+/** Shared multi-line member and route row layout, background and hover highlight. */
 .course-list-row {
   display: grid;
   width: 100%;
@@ -10,11 +10,14 @@
   border-radius: 8px;
   color: #fff;
   text-align: left;
-  background: transparent;
+  background: var(--course-list-row-bg, transparent);
+  transition: background-color 0.25s ease;
   font-size: 13px;
   cursor: pointer;
 }
-.course-list-row:hover,
+.course-list-row:hover {
+  background: rgb(255 255 255 / 4%);
+}
 .course-list-row.open {
   background: rgb(90 30 156 / 35%);
 }

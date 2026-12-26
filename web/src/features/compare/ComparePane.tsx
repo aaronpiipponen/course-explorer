@@ -25,7 +25,7 @@ export function ComparePane() {
   const hydrationError = summaryA.error ?? summaryB.error;
   const { report, loading, error } = useComparison(slots);
   const { runAction, error: actionError } = useAction();
-  const { language, t } = useWording();
+  const { language, t, tn } = useWording();
   const [target, setTarget] = useState<0 | 1 | null>(null);
   usePhoneTabsOnClose(target !== null);
   const wrapperRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -90,79 +90,103 @@ export function ComparePane() {
   }, [target]);
   const help: readonly HelpSection[] = [
     {
-      heading: t("courses (heading)"),
-      items: [
-        {
-          term: (
-            <HelpLink href="/docs#guide-compare/the-two-slots">
-              {t("Compare")}
-            </HelpLink>
-          ),
-          text: t(
-            "Choose a course for A and B by name or code. You can also use Add to comparison in a course menu. Replace changes one slot and Remove empties it. The picker has its own Active only setting.",
-          ),
-        },
-      ],
+      heading: (
+        <HelpLink href="/docs/guide-compare#the-two-slots">
+          {t("Compare")}
+        </HelpLink>
+      ),
+      body: t(
+        "Choose a course for A and B by name or code. You can also use Add to comparison in a course menu. Replace changes one slot and Remove empties it. The picker has its own Active only setting.",
+      ),
     },
     {
-      heading: t("percentages"),
-      items: [
-        {
-          term: (
-            <HelpLink href="/docs#comparison/the-five-meters">
-              {t("Overall relatedness")}
-            </HelpLink>
-          ),
-          text: t(
-            "Compares the courses as a whole using their names, content and learning outcomes.",
-          ),
-        },
-        {
-          term: t("Content similarity"),
-          text: t("Compares content text with content text."),
-        },
-        {
-          term: t("Learning-outcome similarity"),
-          text: t("Compares learning outcomes with learning outcomes."),
-        },
-        {
-          term: (
-            <HelpLink href="/docs#comparison/overlap-calibration-and-the-verdict">
-              {t("Overlap")}
-            </HelpLink>
-          ),
-          text: t(
-            "Estimates how much of one course's content and learning outcomes has a match in the other. The two directions can differ. A high A-to-B value does not imply the same B-to-A value.",
-          ),
-        },
-      ],
+      heading: (
+        <HelpLink href="/docs/comparison#the-five-meters">
+          {t("Percentages")}
+        </HelpLink>
+      ),
+      body: (
+        <>
+          <p>
+            {tn(
+              "The {link} compares the courses as a whole using their names, content and learning outcomes.",
+              {
+                link: (
+                  <HelpLink href="/docs/comparison#the-five-meters">
+                    {t("overall relatedness")}
+                  </HelpLink>
+                ),
+              },
+            )}
+          </p>
+          <p>
+            {t(
+              "The content similarity compares content text with content text.",
+            )}
+          </p>
+          <p>
+            {t(
+              "The learning-outcome similarity compares learning outcomes with learning outcomes.",
+            )}
+          </p>
+          <p>
+            {tn(
+              "The {link} estimates how much of one course's content and learning outcomes has a match in the other. The two directions can differ. A high A-to-B value does not imply the same B-to-A value.",
+              {
+                link: (
+                  <HelpLink href="/docs/comparison#overlap-calibration-and-the-verdict">
+                    {t("overlap")}
+                  </HelpLink>
+                ),
+              },
+            )}
+          </p>
+        </>
+      ),
     },
     {
-      heading: t("analysis"),
-      items: [
-        {
-          term: (
-            <HelpLink href="/docs#guide-compare/the-verdict">
-              {t("Verdict")}
-            </HelpLink>
-          ),
-          text: t(
-            "The stronger overlap decides the overlap labels first. Otherwise overall relatedness decides the label. These are estimates from teaching text, not official equivalence or a credit-transfer decision.",
-          ),
-        },
-        {
-          term: (
-            <HelpLink href="/docs#comparison/not-available">
-              {t("not available")}
-            </HelpLink>
-          ),
-          text: t(
-            "The meter lacks the text or shared language needed for the comparison. A measured 0% is a result, not missing data. Includes derived text means a translation contributed on either side.",
-          ),
-        },
-      ],
+      heading: (
+        <HelpLink href="/docs/guide-compare#the-verdict">
+          {t("Analysis")}
+        </HelpLink>
+      ),
+      body: (
+        <>
+          <p>
+            {tn(
+              "The stronger overlap decides the {link} first. Otherwise overall relatedness decides the label. These are estimates from teaching text, not official equivalence or a credit-transfer decision.",
+              {
+                link: (
+                  <HelpLink href="/docs/guide-compare#the-verdict">
+                    {t("overlap labels")}
+                  </HelpLink>
+                ),
+              },
+            )}
+          </p>
+          <p>
+            {tn(
+              "A meter reads {link} when one course has no text for it or the courses share no language. 0% is a real result. Includes derived text means that some of the compared text is a translation.",
+              {
+                link: (
+                  <HelpLink href="/docs/comparison#not-available">
+                    {t("not available")}
+                  </HelpLink>
+                ),
+              },
+            )}
+          </p>
+        </>
+      ),
     },
   ];
+  const helpButton = (
+    <HelpTip
+      title={t("Compare")}
+      explain="Explain comparison"
+      sections={help}
+    />
+  );
   return (
     <main
       className="pane-content compare-pane"
@@ -173,13 +197,6 @@ export function ComparePane() {
         className="compare-main"
         data-picker-open={target !== null || undefined}
       >
-        <div className="compare-help-row">
-          <HelpTip
-            title={t("Compare")}
-            explain="Explain comparison"
-            sections={help}
-          />
-        </div>
         <div className="compare-slots" inert={target !== null}>
           {([0, 1] as const).map((slot) => {
             const id = slots[slot];
@@ -224,7 +241,12 @@ export function ComparePane() {
             language={language}
           />
         )}
-        <ComparisonResults report={report} loading={loading} />
+        <ComparisonResults
+          report={report}
+          loading={loading}
+          failed={error !== null}
+          help={helpButton}
+        />
       </div>
     </main>
   );

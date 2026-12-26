@@ -29,6 +29,9 @@
 
 namespace tce {
 
+/* Internal refusal raised when the compile needs more pieces than the configured limit. */
+class CompileLimitExceeded {};
+
 class Compiler {
 public:
     Compiler(const Bundle &bundle, Compilation &compilation, std::string root, int32_t year)
@@ -45,6 +48,7 @@ public:
     // (facts, uses, module summaries, coverage and root diagnostics) are not built.
     bool drawing = true;
     bool failed = false;
+    std::int32_t max_compiled_pieces = -1;
 
     std::vector<std::string> ancestors_courses;
     std::vector<std::string> ancestors_modules;
@@ -65,14 +69,23 @@ public:
     std::unordered_set<std::string> mandatory_expanded_heads(int root_use) const;
     int prune_expansions(int use, bool mandatory,
                          const std::unordered_set<std::string> &heads,
-                         std::unordered_map<std::string, int> &memo);
+                         std::unordered_map<std::uint64_t, int> &memo);
 
 private:
+    struct IdentityTable {
+        std::vector<std::string> names;
+        std::unordered_map<std::string, int> index;
+        std::vector<std::vector<int>> pieces;
+
+        void append_piece(const std::string &value, const std::vector<int> &children);
+    };
+
     const CourseFact *course(const std::string &group) const;
     const ModuleFact *module(const std::string &group) const;
 
     int intern_fact(const Prov &prov);
     int add(Node node, const Path &source);
+    int append_node(Node node);
     int leaf_course(const std::string &group, bool cycle, const Prov &prov, const Path &source,
                     const std::vector<int> &diagnostics);
     int unresolved(const std::string &reason, const std::string &referenced,
@@ -85,7 +98,6 @@ private:
                 const std::vector<std::string> &referenced, const std::string &detail,
                 const std::string &module);
     std::vector<int> take_pending(size_t offset);
-    std::vector<int> take_pending(size_t offset, bool ignored_only);
     void replay(const Frag &fragment);
     Frag finish_frag(size_t offset, int use) const;
     int reintern_use(int use, const std::vector<int> &children, int extra_diagnostic = -1);
@@ -110,7 +122,7 @@ private:
                                    const Path &source, bool allow_substitutions,
                                    bool allow_equivalences);
     bool select_version(const ModuleFact &fact, const Version **version, bool &used_fallback,
-                        std::string &reason) const;
+                        int32_t &fallback_year, std::string &reason) const;
     bool content_unexpandable(const Rule &rule) const;
 
     Frag compile_rule(const Rule &rule, const std::string &module_id,
@@ -160,9 +172,11 @@ private:
     std::unordered_map<std::string, Frag> course_memo_;
     std::unordered_map<std::string, Frag> module_memo_;
     std::unordered_map<std::string, Frag> rule_memo_;
-    std::unordered_map<std::string, std::vector<std::string>> member_memo_;
-    std::unordered_map<std::string, CoverageRecord> coverage_;
-    std::unordered_map<std::string, ModuleSummaryRec> module_summaries_;
+    std::unordered_map<int, std::vector<std::string>> member_memo_;
+    std::unordered_map<std::string, std::shared_ptr<const CoverageRecord>> coverage_;
+    std::unordered_map<std::string, std::shared_ptr<const ModuleSummaryRec>> module_summaries_;
+    IdentityTable module_identities_;
+    IdentityTable course_identities_;
 
     const Bundle &bundle_;
     Compilation &compilation_;
@@ -272,10 +286,49 @@ int Compiler::ignored(const std::string &kind, int official_kind,
     return intern_diagnostic(kind, fact, referenced, detail, module);
 }
 
-int Compiler::add(Node node, const Path &source)
+void Compiler::IdentityTable::append_piece(
+    const std::string &value, const std::vector<int> &children)
 {
+    int own = -1;
+    if (!value.empty()) {
+        auto found = index.find(value);
+        if (found != index.end()) {
+            own = found->second;
+        } else {
+            own = (int) names.size();
+            names.push_back(value);
+            index.emplace(value, own);
+        }
+    }
+    std::vector<int> result;
+    if (own >= 0) result.push_back(own);
+    for (int child : children) {
+        const std::vector<int> &list = pieces[(size_t) child];
+        result.insert(result.end(), list.begin(), list.end());
+    }
+    std::sort(result.begin(), result.end());
+    result.erase(std::unique(result.begin(), result.end()), result.end());
+    pieces.push_back(std::move(result));
+}
+
+int Compiler::append_node(Node node)
+{
+    if (max_compiled_pieces >= 0
+        && (std::int32_t) compilation_.nodes.size() >= max_compiled_pieces)
+        throw CompileLimitExceeded();
     int piece = (int) compilation_.nodes.size();
     compilation_.nodes.push_back(std::move(node));
+    if (drawing) {
+        const Node &stored = compilation_.nodes[piece];
+        module_identities_.append_piece(stored.module, stored.children);
+        course_identities_.append_piece(stored.course, stored.children);
+    }
+    return piece;
+}
+
+int Compiler::add(Node node, const Path &source)
+{
+    int piece = append_node(std::move(node));
     if (drawing) {
         const Node &stored = compilation_.nodes[piece];
         UseRecord use;
@@ -329,27 +382,14 @@ std::vector<int> Compiler::take_pending(size_t offset)
     return result;
 }
 
-std::vector<int> Compiler::take_pending(size_t offset, bool ignored_only)
-{
-    std::vector<int> result;
-    std::unordered_set<int> seen;
-    for (size_t index = offset; index < pending.size(); ++index) {
-        int diagnostic = pending[index];
-        if (ignored_only && !ignored_diagnostic_kind(compilation_.diagnostics[diagnostic].kind))
-            continue;
-        if (seen.insert(diagnostic).second) result.push_back(diagnostic);
-    }
-    pending.erase(pending.begin() + (long) offset, pending.end());
-    return result;
-}
-
 void Compiler::replay(const Frag &fragment)
 {
     pending.insert(pending.end(), fragment.diagnostics.begin(), fragment.diagnostics.end());
     if (!drawing) return;
-    for (const auto &[group, summary] : fragment.modules) module_summaries_[group] = summary;
-    for (const CoverageRecord &record : fragment.coverage)
-        coverage_.emplace(record.target, record);
+    for (const auto &summary : fragment.modules)
+        module_summaries_[summary->group] = summary;
+    for (const auto &record : fragment.coverage)
+        coverage_.emplace(record->target, record);
 }
 
 bool Compiler::contains_missing_module(int use) const
@@ -369,7 +409,7 @@ bool Compiler::contains_missing_module(int use) const
 
 std::vector<std::string> Compiler::member_group_ids(int use)
 {
-    auto cached = member_memo_.find(std::to_string(use));
+    auto cached = member_memo_.find(use);
     if (cached != member_memo_.end()) return cached->second;
     std::unordered_set<std::string> found;
     std::vector<int> stack{use};
@@ -399,7 +439,7 @@ std::vector<std::string> Compiler::member_group_ids(int use)
     }
     std::vector<std::string> result(found.begin(), found.end());
     std::sort(result.begin(), result.end());
-    member_memo_[std::to_string(use)] = result;
+    member_memo_[use] = result;
     return result;
 }
 
@@ -426,7 +466,7 @@ std::pair<std::vector<std::string>, std::vector<std::string>> Compiler::cycle_an
 }
 
 bool Compiler::select_version(const ModuleFact &fact, const Version **version, bool &used_fallback,
-                              std::string &reason) const
+                              int32_t &fallback_year, std::string &reason) const
 {
     std::vector<const Version *> exact;
     for (const Version &candidate : fact.versions)
@@ -438,6 +478,7 @@ bool Compiler::select_version(const ModuleFact &fact, const Version **version, b
     if (exact.size() == 1) {
         *version = exact[0];
         used_fallback = false;
+        fallback_year = -1;
         return true;
     }
     if (exact.size() > 1) {
@@ -454,6 +495,7 @@ bool Compiler::select_version(const ModuleFact &fact, const Version **version, b
     if (validity.size() == 1) {
         *version = validity[0];
         used_fallback = false;
+        fallback_year = -1;
         return true;
     }
     if (validity.size() > 1) {
@@ -464,52 +506,50 @@ bool Compiler::select_version(const ModuleFact &fact, const Version **version, b
         reason = "missing_module";
         return false;
     }
-    auto fallback_year = [this](const Version &candidate, bool &ok) {
-        ok = true;
-        if (!candidate.periods.empty()) {
-            int32_t earlier = -1;
-            int32_t first = -1;
-            for (int32_t period : candidate.periods) {
-                if (first < 0 || period < first) first = period;
-                if (period < year_ && period > earlier) earlier = period;
-            }
-            return earlier >= 0 ? earlier : first;
-        }
-        if (candidate.validity_end != 0 && candidate.validity_end < year_)
-            return candidate.validity_end;
-        if (candidate.validity_start != 0) return candidate.validity_start;
-        ok = false;
-        return (int32_t) 0;
+    // Fallback order shared with the Python module version policy: the earliest ordering year after
+    // the requested year over every version, otherwise the latest ordering year before it, with
+    // the greatest source version id breaking a same-year tie. A version's ordering years are its
+    // periods when non-empty, otherwise its non-zero validity bounds. Every version here has an
+    // ordering year other than the requested year, because the steps above take a version without
+    // years and a version that holds only the requested year.
+    struct FallbackCandidate {
+        int32_t later;
+        int32_t earlier;
+        const Version *version;
     };
-    std::vector<std::pair<int32_t, const Version *>> ranked;
+    std::vector<FallbackCandidate> ranked;
+    int32_t best_later = -1;
+    int32_t best_earlier = -1;
     for (const Version &candidate : fact.versions) {
-        bool ok = true;
-        int32_t value = fallback_year(candidate, ok);
-        if (!ok) {
-            reason = "missing_module";
-            return false;
+        std::vector<int32_t> years;
+        if (!candidate.periods.empty()) {
+            years = candidate.periods;
+        } else {
+            if (candidate.validity_start != 0) years.push_back(candidate.validity_start);
+            if (candidate.validity_end != 0) years.push_back(candidate.validity_end);
         }
-        ranked.emplace_back(value, &candidate);
+        int32_t later = -1;
+        int32_t earlier = -1;
+        for (int32_t value : years) {
+            if (value > year_ && (later < 0 || value < later)) later = value;
+            if (value < year_ && (earlier < 0 || value > earlier)) earlier = value;
+        }
+        if (later >= 0 && (best_later < 0 || later < best_later)) best_later = later;
+        if (earlier >= 0 && (best_earlier < 0 || earlier > best_earlier)) best_earlier = earlier;
+        ranked.push_back({later, earlier, &candidate});
     }
-    std::vector<int32_t> earlier;
-    for (const auto &[value, _] : ranked)
-        if (value < year_) earlier.push_back(value);
-    int32_t best = 0;
-    if (!earlier.empty()) {
-        best = earlier[0];
-        for (int32_t value : earlier) best = std::max(best, value);
-    } else {
-        best = ranked[0].first;
-        for (const auto &[value, _] : ranked) best = std::min(best, value);
-    }
+    int32_t best = best_later >= 0 ? best_later : best_earlier;
     const Version *chosen = nullptr;
-    for (const auto &[value, candidate] : ranked) {
+    for (const FallbackCandidate &entry : ranked) {
+        int32_t value = best_later >= 0 ? entry.later : entry.earlier;
         if (value != best) continue;
-        if (chosen == nullptr || candidate->source_version_id > chosen->source_version_id) chosen = candidate;
+        if (chosen == nullptr || entry.version->source_version_id > chosen->source_version_id)
+            chosen = entry.version;
     }
     *version = chosen;
     used_fallback = true;
-    return chosen != nullptr;
+    fallback_year = best;
+    return true;
 }
 
 bool Compiler::content_unexpandable(const Rule &rule) const
@@ -578,29 +618,13 @@ Frag Compiler::finish_frag(size_t offset, int use) const
     std::unordered_set<int> seen;
     for (size_t index = offset; index < pending.size(); ++index)
         if (seen.insert(pending[index]).second) result.diagnostics.push_back(pending[index]);
-    std::vector<int> stack;
-    if (use >= 0) stack.push_back(use);
-    std::unordered_set<int> visited;
-    if (!drawing) return result;
-    std::unordered_set<std::string> module_ids;
-    std::unordered_set<std::string> course_ids;
-    while (!stack.empty()) {
-        int current = stack.back();
-        stack.pop_back();
-        if (!visited.insert(current).second) continue;
-        const Node &node = compilation_.nodes[current];
-        if (!node.module.empty()) module_ids.insert(node.module);
-        if (!node.course.empty()) course_ids.insert(node.course);
-        for (int child : compilation_.nodes[current].children) stack.push_back(child);
+    if (!drawing || use < 0) return result;
+    for (int id : module_identities_.pieces[(size_t) use]) {
+        auto found = module_summaries_.find(module_identities_.names[(size_t) id]);
+        if (found != module_summaries_.end()) result.modules.push_back(found->second);
     }
-    for (const std::string &group : module_ids) {
-        auto found = module_summaries_.find(group);
-        if (found != module_summaries_.end()) result.modules[group] = found->second;
-    }
-    std::vector<std::string> ordered(course_ids.begin(), course_ids.end());
-    std::sort(ordered.begin(), ordered.end());
-    for (const std::string &group : ordered) {
-        auto found = coverage_.find(group);
+    for (int id : course_identities_.pieces[(size_t) use]) {
+        auto found = coverage_.find(course_identities_.names[(size_t) id]);
         if (found != coverage_.end()) result.coverage.push_back(found->second);
     }
     return result;
@@ -611,15 +635,14 @@ int Compiler::reintern_use(int use, const std::vector<int> &children, int extra_
     Node piece = compilation_.nodes[use];
     piece.children = children;
     if (extra_diagnostic >= 0) piece.use_diagnostics.push_back(extra_diagnostic);
-    int created = (int) compilation_.nodes.size();
+    int created = append_node(std::move(piece));
     if (drawing) {
         UseRecord record = compilation_.uses[use];
         record.piece = created;
-        record.children = children;
+        record.children = compilation_.nodes[created].children;
         if (extra_diagnostic >= 0) record.diagnostics.push_back(extra_diagnostic);
         compilation_.uses.push_back(std::move(record));
     }
-    compilation_.nodes.push_back(std::move(piece));
     return created;
 }
 
@@ -907,9 +930,10 @@ Frag Compiler::expand_module_requirement(const std::string &module_id, int offic
         return result;
     }
     bool fallback = false;
+    int32_t fallback_year = -1;
     const Version *version = nullptr;
     std::string reason;
-    if (!select_version(*fact, &version, fallback, reason)) {
+    if (!select_version(*fact, &version, fallback, fallback_year, reason)) {
         Frag result;
         result.use = unresolved(reason, module_id, "", official_kind, source);
         return result;
@@ -937,7 +961,13 @@ Frag Compiler::expand_module_requirement(const std::string &module_id, int offic
     summary.has_code = version->has_code;
     summary.has_name_fi = version->has_name_fi;
     summary.has_name_en = version->has_name_en;
-    module_summaries_[module_id] = summary;
+    summary.fallback_year = fallback_year;
+    summary.target_min = version->target_min;
+    summary.target_max = version->target_max;
+    summary.target_min_text = version->target_min_text;
+    summary.target_max_text = version->target_max_text;
+    auto summary_ptr = std::make_shared<const ModuleSummaryRec>(summary);
+    module_summaries_[module_id] = summary_ptr;
     Path module_source{text_part("module"), text_part(module_id), text_part(version->source_version_id)};
     Path work_path{text_part(version->source_version_id)};
     Frag compiled;
@@ -987,7 +1017,7 @@ Frag Compiler::expand_module_requirement(const std::string &module_id, int offic
     }
     std::vector<std::string> members = member_group_ids(compiled.use);
     std::vector<int> diagnostics = take_pending(offset);
-    module_summaries_[module_id] = summary;
+    module_summaries_[module_id] = summary_ptr;
     Node node;
     node.kind = N_MODULE_BLOCK;
     node.children = {compiled.use};
@@ -1215,13 +1245,13 @@ const InferredFact *Compiler::read_inferred(const CourseFact &fact)
     auto found = bundle_.inferred.find(fact.id);
     if (found == bundle_.inferred.end() || !found->second.current) return nullptr;
     const InferredFact &inferred = found->second.fact;
-    CoverageRecord record;
-    record.target = fact.id;
-    record.state = inferred.coverage_state;
-    record.eligible = inferred.eligible;
-    record.processed = inferred.processed;
-    record.accepted = inferred.accepted;
-    coverage_[fact.id] = record;
+    auto record = std::make_shared<CoverageRecord>();
+    record->target = fact.id;
+    record->state = inferred.coverage_state;
+    record->eligible = inferred.eligible;
+    record->processed = inferred.processed;
+    record->accepted = inferred.accepted;
+    coverage_[fact.id] = std::move(record);
     if (inferred.expression.kind == E_NONE) return nullptr;
     return &inferred;
 }
@@ -1726,9 +1756,10 @@ void Compiler::index_module_sources(std::string_view group_view, std::vector<Vis
     const ModuleFact *fact = module(group);
     if (fact == nullptr) return;
     bool fallback = false;
+    int32_t fallback_year = -1;
     const Version *version = nullptr;
     std::string reason;
-    if (!select_version(*fact, &version, fallback, reason)) return;
+    if (!select_version(*fact, &version, fallback, fallback_year, reason)) return;
     if (!version->has_rule) return;
     std::unordered_set<std::string_view> courses;
     std::unordered_set<std::string_view> modules;
@@ -1860,11 +1891,12 @@ std::unordered_set<std::string> Compiler::mandatory_expanded_heads(int root_use)
         bool mandatory;
     };
     std::vector<Entry> stack{{root_use, true}};
-    std::unordered_set<std::string> seen;
+    std::unordered_set<std::uint64_t> seen;
     while (!stack.empty()) {
         Entry entry = stack.back();
         stack.pop_back();
-        std::string marker = std::to_string(entry.use) + (entry.mandatory ? ":1" : ":0");
+        std::uint64_t marker =
+            (std::uint64_t) (std::uint32_t) entry.use << 1 | (entry.mandatory ? 1ULL : 0ULL);
         if (!seen.insert(marker).second) continue;
         const Node &node = compilation_.nodes[entry.use];
         if (node.kind == N_MODULE_BLOCK) continue;
@@ -1881,9 +1913,10 @@ std::unordered_set<std::string> Compiler::mandatory_expanded_heads(int root_use)
 
 int Compiler::prune_expansions(int use, bool mandatory,
                                const std::unordered_set<std::string> &heads,
-                               std::unordered_map<std::string, int> &memo)
+                               std::unordered_map<std::uint64_t, int> &memo)
 {
-    std::string key = std::to_string(use) + (mandatory ? ":1" : ":0");
+    std::uint64_t key =
+        (std::uint64_t) (std::uint32_t) use << 1 | (mandatory ? 1ULL : 0ULL);
     auto found = memo.find(key);
     if (found != memo.end()) return found->second;
     int kind = compilation_.nodes[use].kind;
@@ -1955,7 +1988,7 @@ Frag Compiler::build()
         probe = add(std::move(node), extend(root_source, "probe"));
     }
     std::unordered_set<std::string> heads = mandatory_expanded_heads(probe);
-    std::unordered_map<std::string, int> memo;
+    std::unordered_map<std::uint64_t, int> memo;
     if (!required.empty()) required.use = prune_expansions(required.use, true, heads, memo);
     if (!recommended.empty())
         recommended.use = prune_expansions(recommended.use, true, heads, memo);
@@ -2044,7 +2077,7 @@ Frag Compiler::build()
         for (const std::string &group : sorted_unique(std::vector<std::string>(
                  reachable_modules.begin(), reachable_modules.end()))) {
             auto found = module_summaries_.find(group);
-            if (found != module_summaries_.end()) compilation_.modules[group] = found->second;
+            if (found != module_summaries_.end()) compilation_.modules[group] = *found->second;
         }
         std::vector<std::string> coverage_targets;
         for (const auto &[group, _] : coverage_)
@@ -2052,7 +2085,7 @@ Frag Compiler::build()
                 coverage_targets.push_back(group);
         std::sort(coverage_targets.begin(), coverage_targets.end());
         for (const std::string &group : coverage_targets)
-            compilation_.coverage.push_back(coverage_[group]);
+            compilation_.coverage.push_back(*coverage_.at(group));
         for (const std::string &group : excluded_inputs)
             if (represented.count(group) != 0) compilation_.excluded_group_ids.push_back(group);
         compilation_.excluded_group_ids = sorted_unique(compilation_.excluded_group_ids);
@@ -2068,8 +2101,8 @@ void *compile_bundle(const Bundle &bundle, const std::vector<std::string> &targe
                      bool include_recommended, bool include_inferred, bool direct_only,
                      const std::vector<std::string> &excluded,
                      const std::vector<std::string> &completed,
-                     const std::vector<std::string> &excluded_keys, int projection,
-                     bool project)
+                     const std::vector<std::string> &excluded_keys, int projection, bool project,
+                     int32_t max_compiled_pieces, bool *compile_refused)
 {
     auto compiled = std::make_unique<Compiled>();
     compiled->ranks = bundle.ranks;
@@ -2088,12 +2121,19 @@ void *compile_bundle(const Bundle &bundle, const std::vector<std::string> &targe
         compiler.include_recommended = direct_only ? true : include_recommended;
         compiler.include_inferred = include_inferred;
         compiler.direct_only = direct_only;
+        compiler.max_compiled_pieces = max_compiled_pieces;
         compiler.retained.insert(chosen.begin(), chosen.end());
         compiler.excluded_inputs = excluded;
         compiler.completed_keys = completed;
         compiler.excluded_keys = excluded_keys;
         compiler.ancestors_courses.push_back(target);
-        compiler.build();
+        try {
+            compiler.build();
+        } catch (const CompileLimitExceeded &) {
+            *compile_refused = true;
+            set_error("prerequisite graph exceeds the compiled piece limit");
+            return nullptr;
+        }
         if (compiler.failed) return nullptr;
         if (projection == 0) {
             if (!finalize_identities(compilation)) return nullptr;

@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
 
 import httpx
 import pytest
+from pydantic import SecretStr
 
 from course_explorer.instance import UNIVERSITIES
+from course_explorer_admin_web import security as security_module
 from course_explorer_admin_web.security import SESSION_COOKIE_NAME
 from tests.admin_web import _support
 
@@ -160,6 +164,7 @@ def test_admin_lockout_persists_and_blocks_every_request(
         "static-idle",
         "refused-csrf-idle",
         "non-ascii-csrf",
+        "split-cookie-headers",
     ],
 )
 def test_admin_requests_enforce_host_origin_and_csrf(
@@ -351,6 +356,22 @@ def test_admin_requests_enforce_host_origin_and_csrf(
         assert authenticated.get("/unknown").status_code == 404
         return
 
+    if case == "split-cookie-headers":
+        # A request without a cookie jar keeps its session when a second Cookie header carries it.
+        authenticated = _support.authenticated_client(application)
+        session = _support.session_cookie(authenticated)
+        raw = _support.site_client(application)
+        raw.cookies.clear()
+        response = raw.get(
+            "/unknown",
+            headers=[
+                ("Cookie", "unrelated=1"),
+                ("Cookie", f"{SESSION_COOKIE_NAME}={session}"),
+            ],
+        )
+        assert response.status_code == 404
+        return
+
     if case == "refused-csrf-idle":
         # A refused state-changing request refreshes no idle clock and records nothing, so the same
         # session reaches its idle boundary untouched at minute 30.
@@ -473,7 +494,14 @@ def test_admin_sessions_expire_at_idle_or_total_limit(
 
 @pytest.mark.parametrize(
     "case",
-    ["correct", "incorrect", "forged-and-predecessor", "password-replacement", "malformed-hash"],
+    [
+        "correct",
+        "incorrect",
+        "forged-and-predecessor",
+        "password-replacement",
+        "malformed-hash",
+        "credential-removed",
+    ],
 )
 def test_admin_login_issues_protected_server_session(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, case: str
@@ -508,6 +536,18 @@ def test_admin_login_issues_protected_server_session(
         assert set(response.json()) == {"error"}
         assert not (root / _support.FAILED_LOGINS_PATH).exists()
         assert not (root / _support.COMMAND_LOG_PATH).exists()
+        return
+
+    if case == "credential-removed":
+        # An authenticated request answers, and deleting the credential file fails the next read.
+        response = _support.login(client, csrf_token=initial_csrf)
+        assert response.status_code == 200
+        assert client.get("/unknown").status_code == 404
+        (root / _support.PASSWORD_PATH).unlink()
+        removed = client.get("/unknown")
+        assert removed.status_code == 500
+        assert removed.headers["cache-control"] == "no-store"
+        assert set(removed.json()) == {"error"}
         return
 
     if case == "forged-and-predecessor":
@@ -718,3 +758,112 @@ def test_anonymous_session_budget_recovers_at_the_rolling_window(
     assert refused.status_code == 429
     assert refused.content == b""
     assert refused.headers["retry-after"] == "20"
+
+
+def test_concurrent_failed_logins_stop_at_the_attempt_limit(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Two concurrent failed logins serialize so the verification runs once and one lock is made."""
+    root, _settings, _clock, application = _support.site(monkeypatch, tmp_path)
+    security = application.state.security
+    for _ in range(2):
+        assert (
+            security.login(
+                "synthetic-cookie",
+                username=_support.OPERATOR_NAME,
+                password=SecretStr("wrong-password"),
+            )
+            is None
+        )
+    entered = threading.Event()
+    competing_entered = threading.Event()
+    release = threading.Event()
+    calls = 0
+    call_lock = threading.Lock()
+
+    def blocking_verify(_credential: object, *, username: str, password: SecretStr) -> bool:
+        nonlocal calls
+        with call_lock:
+            calls += 1
+            call_number = calls
+        if call_number == 1:
+            entered.set()
+            release.wait(5)
+        else:
+            competing_entered.set()
+        return False
+
+    monkeypatch.setattr(security_module, "verify_admin_password", blocking_verify)
+    second_started = threading.Event()
+
+    def second_attempt() -> object:
+        second_started.set()
+        return security.login(
+            "synthetic-cookie",
+            username=_support.OPERATOR_NAME,
+            password=SecretStr("wrong-password"),
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(
+            security.login,
+            "synthetic-cookie",
+            username=_support.OPERATOR_NAME,
+            password=SecretStr("wrong-password"),
+        )
+        try:
+            assert entered.wait(5)
+            second = executor.submit(second_attempt)
+            assert second_started.wait(5)
+            assert not competing_entered.wait(0.2)
+        finally:
+            release.set()
+        assert first.result(timeout=5) is None
+        assert second.result(timeout=5) is None
+
+    assert calls == 1
+    assert (
+        json.loads((root / _support.FAILED_LOGINS_PATH).read_text(encoding="utf-8"))["count"] == 3
+    )
+    assert (root / _support.LOCK_PATH).exists()
+    entries = security.log.read()
+    assert sum(entry.result == "lock" for entry in entries) == 1
+
+
+def test_session_reads_answer_while_a_login_verifies(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A live session resolve and a fresh anonymous bootstrap return while a login verifies."""
+    _root, _settings, _clock, application = _support.site(monkeypatch, tmp_path)
+    authenticated = _support.authenticated_client(application)
+    cookie = _support.session_cookie(authenticated)
+    security = application.state.security
+    entered = threading.Event()
+    release = threading.Event()
+
+    def blocking_verify(_credential: object, *, username: str, password: SecretStr) -> bool:
+        entered.set()
+        release.wait(5)
+        return False
+
+    monkeypatch.setattr(security_module, "verify_admin_password", blocking_verify)
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        login_future = executor.submit(
+            security.login,
+            cookie,
+            username=_support.OPERATOR_NAME,
+            password=SecretStr("wrong-password"),
+        )
+        try:
+            assert entered.wait(5)
+            resolve_future = executor.submit(security.resolve, cookie)
+            bootstrap_future = executor.submit(security.bootstrap, None)
+            resolved = resolve_future.result(timeout=5)
+            anonymous = bootstrap_future.result(timeout=5)
+            assert resolved is not None
+            assert resolved.authenticated is True
+            assert anonymous.authenticated is False
+            assert not release.is_set()
+        finally:
+            release.set()
+        assert login_future.result(timeout=5) is None

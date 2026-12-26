@@ -6,7 +6,7 @@
   "categories": [
     "Product exact SQL",
     "Raw row SQL",
-    "Stored-centred row SQL",
+    "Stored-centered row SQL",
     "Native row scan, TOAST storage",
     "Packed relation, warm",
     "Packed relation, cold",

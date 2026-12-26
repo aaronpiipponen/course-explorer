@@ -10,7 +10,7 @@ Usage:
     uv run python scripts/admin.py self-host publish
     uv run python scripts/admin.py self-host unpublish
     uv run python scripts/admin.py self-host up
-    uv run python scripts/admin.py deploy
+    uv run python scripts/admin.py deploy [--skip-artifacts]
     uv run python scripts/admin.py preflight
     uv run python scripts/admin.py migrate selected
     uv run python scripts/admin.py migrate working
@@ -56,6 +56,7 @@ Options:
     --role ROLE            dataset role to report on, selected or working
     --dataset ID           in-pipeline dataset to target, default the selected dataset
     --prune                remove other builds, embedding directories and temporary outputs
+    --skip-artifacts       on deploy, leave the current serving artifacts and their prune alone
 
 STAGE is one of ingestion, embedding, translation and inference. STREAM is one of server-stdout,
 server-stderr, keepalive, worker-runner and worker-runtime. A coverage category is teaching-text,

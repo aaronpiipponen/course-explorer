@@ -2,8 +2,9 @@
 
 These tables live in a separate application database from the curriculum store and carry their own
 metadata and migration head. A submission holds the answers by configured field ID, the explicit
-publication choice and its outcome. Its attachments record the owning submission, the generated
-identity, field, filename and detected image type, and the image bytes live on disk.
+publication choice and its outcome, and the package version and served dataset identity it was
+admitted under. Its attachments record the owning submission, the generated identity, field,
+filename and detected image type, and the image bytes live on disk.
 """
 
 import uuid
@@ -58,6 +59,8 @@ class FeedbackSubmission(FeedbackBase):
     publication_state: Mapped[str] = mapped_column(Text)
     issue_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     publication_failure: Mapped[str | None] = mapped_column(Text, nullable=True)
+    package_version: Mapped[str | None] = mapped_column(Text, nullable=True)
+    dataset_identity: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class FeedbackAttachment(FeedbackBase):

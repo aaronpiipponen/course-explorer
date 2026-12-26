@@ -1,9 +1,10 @@
 # First-run troubleshooting
 
-This page states the refusals of the first-run workflows and the stack verbs, and the work a failed
-run leaves in place.
+This page states the refusals of the first-run workflows and the stack verbs, and the work a failed run leaves in place.
 
 ## Refusals and messages
+
+Each row gives one refusal or message, its cause and the fix.
 
 | Refusal or message | Cause | Fix |
 |---|---|---|
@@ -25,7 +26,7 @@ run leaves in place.
 | `proxy path NAME must be a regular non-symlink file` | A proxy project path or a site file is a symlink or not a regular file. | Replace that path with a regular file, then retry. |
 | `serve mode must be 1 or 2; nothing was written` | The interactive form received another answer at the serve-mode menu. | Answer **1** for a local site or **2** for a domain. |
 | `the four setup ports must be distinct` | Two of the supplied ports are equal. | Choose four different ports. |
-| `the setup image IMAGE is missing; run the example, real-database, up or deploy verb first` | `down`, `publish` or `unpublish` ran on a checkout that never built the setup image. | Run `example`, `real-database`, `up` or `deploy` once, which builds and tags it. |
+| `the setup image IMAGE is missing; run the example, real-database, up or deploy verb first` | `down`, `publish` or `unpublish` ran on a checkout that has no setup image. | Run `docker compose --project-name PROJECT down` to stop the instance, or build the image with a setup verb. |
 | `the shared directory PATH could not be created` | The bootstrap could not create the shared directory. | Create that path as this account, or grant write access to its parent, then retry. |
 | `the SSH directory PATH could not be created` | The bootstrap could not create the account's `.ssh` directory. | Create that directory at mode 0700 as this account, then retry. |
 | `publish needs --shared-root or COURSE_EXPLORER_SHARED_ROOT` | A publication verb ran with no shared directory. | Pass `--shared-root PATH` or set `COURSE_EXPLORER_SHARED_ROOT`. |
@@ -58,10 +59,16 @@ run leaves in place.
 | `serving artifacts are missing at ...` | The current artifact build is absent. | On a bootstrap site that serves the example database, run `docker exec PROJECT-admin-1 python scripts/mock_data.py write-artifacts`. On a site with an enrolled Selected dataset, run `docker exec PROJECT-admin-1 python scripts/admin.py serving-artifacts`. |
 | `the received database does not match the executing checkout's single Alembic head` | A database is not at the checkout's head revision. | Run `docker exec PROJECT-admin-1 python scripts/admin.py migrate selected` for the served dataset, `migrate working` for Working, or `migrate database` on a bootstrap site. [The schema head and migration](/docs/operations/datasets.md#the-schema-head-and-migration) states the guards. |
 
+`down`, `publish` and `unpublish` need the setup image. To stop the instance without it, run `docker compose --project-name PROJECT down`. It stops and removes the instance's containers and network without the setup image and leaves every volume and dataset in place. `PROJECT` is the instance's Compose project, for example `course-explorer-example`.
+
+Before `publish` or `unpublish`, run `example`, `real-database`, `up` or `deploy` once, which builds and tags the image.
+
 A held public port or an unwritable shared directory fails the proxy start or the reload with the reported error. The publication verbs run no port preflight of their own.
 
 ## Failures that leave work in place
 
-A failed example import leaves the copied working files, the generated environment file, the administration account and the migrated example schema in place. Clear the example database through the database service before a retry. A failed real-database build or proof leaves the named database, its initial receipt, its dump, its artifacts and the Selected pointer, which `docker exec PROJECT-admin-1 python scripts/admin.py datasets list` names and the dataset owners maintain explicitly.
+A failed example import leaves the copied working files, the generated environment file, the administration account and the migrated example schema in place. Clear the example database through the database service before a retry.
+
+A failed real-database build or proof leaves the named database, its initial receipt, its artifacts and the Selected pointer. `docker exec PROJECT-admin-1 python scripts/admin.py datasets list` names those resources, and the dataset owners maintain them explicitly.
 
 A failed deployment stops at its first failing step. The enrollment it completed is recorded, and the steps after the failure change nothing.

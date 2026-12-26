@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import importlib.metadata
 import json
 import subprocess
 from pathlib import Path
@@ -90,6 +91,7 @@ def test_feedback_publication_uses_only_the_configured_issue_mapping(
     service = _service(feedback_database, definition)
     screenshot = _image_bytes("PNG")
     second_screenshot = _image_bytes("PNG", noise=True)
+    config_screenshot = _image_bytes("PNG", noise=True)
     extra_file = _image_bytes("JPEG", noise=True)
     stored = service.submit(
         answers={
@@ -105,9 +107,11 @@ def test_feedback_publication_uses_only_the_configured_issue_mapping(
             AttachmentUpload(
                 field_id="screenshots", filename="second.png", content=second_screenshot
             ),
+            AttachmentUpload(field_id="screenshots", filename="config", content=config_screenshot),
             AttachmentUpload(field_id="extra_files", filename="extra-file.jpg", content=extra_file),
         ],
         public_issue=True,
+        dataset_identity="dataset-identity-test",
     )
     publisher = PublisherDouble()
     monkeypatch.setattr(publication.subprocess, "run", publisher)
@@ -124,15 +128,22 @@ def test_feedback_publication_uses_only_the_configured_issue_mapping(
     assert call.argv[call.argv.index("--title") + 1] == "[BUG] Mapping check"
     assert call.argv[call.argv.index("--body-file") + 1] == "-"
     attached = [call.argv[index + 1] for index, item in enumerate(call.argv) if item == "--attach"]
-    assert [Path(path).name for path in attached] == ["screenshot.png", "second.png"]
+    assert [Path(path).name for path in attached] == ["screenshot.png", "second.png", "config"]
     assert call.attached == {
         "screenshot.png": screenshot,
         "second.png": second_screenshot,
+        "config": config_screenshot,
     }
     assert "extra-file.jpg" not in call.attached
 
     body = call.body
-    assert body == ("## Message\n\nFirst line\nSecond line\n\n## Affected feature\n\nSearch")
+    sections = body.split("\n\n## Build\n\n")
+    assert len(sections) == 2
+    assert sections[0] == ("## Message\n\nFirst line\nSecond line\n\n## Affected feature\n\nSearch")
+    # The body ends with the build the reporter saw, so a maintainer reads the version and dataset.
+    assert sections[1] == (
+        f"Version: {importlib.metadata.version('course-explorer')}\nDataset: dataset-identity-test"
+    )
     assert "Unmapped note text" not in body
     assert "student" not in body.lower()
     assert str(feedback_database.store_root) not in body
@@ -170,6 +181,7 @@ def test_feedback_publication_preserves_a_created_issue_on_partial_upload(
             AttachmentUpload(field_id="screenshots", filename="screenshot.png", content=content)
         ],
         public_issue=True,
+        dataset_identity="dataset-identity-test",
     )
     publisher = PublisherDouble(returncode=1)
     monkeypatch.setattr(publication.subprocess, "run", publisher)
@@ -209,6 +221,7 @@ def test_feedback_publication_never_retries_an_unconfirmed_creation(
             AttachmentUpload(field_id="screenshots", filename="screenshot.png", content=content)
         ],
         public_issue=True,
+        dataset_identity="dataset-identity-test",
     )
     if variant == "precommitted":
         with feedback_database.factory.begin() as session:

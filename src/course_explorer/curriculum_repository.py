@@ -441,6 +441,46 @@ class CurriculumRepository(CurriculumRead, CurriculumStructureRead, CurriculumDi
                 statement = statement.where(Course.is_active.is_(True))
             return tuple(session.scalars(statement))
 
+    def list_courses_without_official_prerequisite_options(
+        self, *, active_only: bool
+    ) -> tuple[str, ...]:
+        """Return canonical courses whose selected representative has no official prerequisite option.
+
+        Each course resolves its representative under its own activity context, then one read finds
+        the representative versions that hold stored official option rows. A course with no
+        representative is returned. It returns group identities only, never payloads, in canonical
+        group order, and ``active_only`` applies the canonical activity condition.
+        """
+        with self._factory() as session:
+            courses = self._scoped_courses(
+                session,
+                active_only=True if active_only else None,
+                group_ids=None,
+                teaching_only=True,
+            )
+            representatives = self._representative_source_ids(session, courses)
+            representative_ids = tuple(
+                sorted(source_id for source_id in representatives.values() if source_id is not None)
+            )
+            has_option: set[str] = set()
+            if representative_ids:
+                has_option = set(
+                    session.scalars(
+                        select(CourseVersion.source_version_id)
+                        .join(
+                            OfficialPrerequisiteOption,
+                            OfficialPrerequisiteOption.target_course_version_id == CourseVersion.id,
+                        )
+                        .where(CourseVersion.source_version_id.in_(representative_ids))
+                        .distinct()
+                    )
+                )
+            return tuple(
+                course.group_id
+                for course in courses
+                if representatives[course.group_id] not in has_option
+            )
+
     def get_course_activities(
         self, group_ids: Collection[str]
     ) -> tuple[CatalogueCourseActivity, ...]:
@@ -710,6 +750,32 @@ class CurriculumRepository(CurriculumRead, CurriculumStructureRead, CurriculumDi
                 statement = statement.where(Course.is_active == active_only)
             return tuple((row.group_id, row.code) for row in session.execute(statement).all())
 
+    def list_course_academic_years(self) -> dict[str, tuple[int, ...]]:
+        """Return each canonical course's sorted distinct curriculum-period academic years.
+
+        One two-column projection over the stored version memberships: it carries no summary,
+        text, prerequisite or full ORM row, and a course with no membership has no entry.
+        """
+        with self._factory() as session:
+            rows = session.execute(
+                select(Course.group_id, CurriculumPeriod.academic_year_start)
+                .join(CourseVersion, CourseVersion.course_id == Course.id)
+                .join(
+                    CourseVersionCurriculumPeriod,
+                    CourseVersionCurriculumPeriod.course_version_id == CourseVersion.id,
+                )
+                .join(
+                    CurriculumPeriod,
+                    CurriculumPeriod.id == CourseVersionCurriculumPeriod.curriculum_period_id,
+                )
+                .distinct()
+                .order_by(Course.group_id, CurriculumPeriod.academic_year_start)
+            ).all()
+        years_by_group: dict[str, list[int]] = defaultdict(list)
+        for group_id, academic_year_start in rows:
+            years_by_group[group_id].append(academic_year_start)
+        return {group_id: tuple(years) for group_id, years in years_by_group.items()}
+
     def get_course_summaries(self, group_ids: Collection[str]) -> tuple[CourseSummary, ...]:
         """Return the shared official summary for exactly the requested represented courses.
 
@@ -900,11 +966,6 @@ class CurriculumRepository(CurriculumRead, CurriculumStructureRead, CurriculumDi
             )
         return representatives
 
-    def list_module_group_ids(self) -> tuple[str, ...]:
-        """Return every canonical module group identity ordered by group identity."""
-        with self._factory() as session:
-            return tuple(session.scalars(select(Module.group_id).order_by(Module.group_id)))
-
     def list_modules(self) -> tuple[CatalogueModule, ...]:
         """Return detached canonical modules with all exact versions and rule trees."""
         with self._factory() as session:
@@ -1003,8 +1064,8 @@ class CurriculumRepository(CurriculumRead, CurriculumStructureRead, CurriculumDi
         """Select exact module versions under the one shared module-ID filter and order.
 
         The full read selects whole versions plus their source snapshots. ``lookup_only`` projects
-        only the identity, type, name and validity columns the substring lookup consumes, with no
-        snapshot join or full ORM entity.
+        only the identity, type, code, target-credit and validity columns, with no snapshot join or
+        full ORM entity. The module name cells are read separately.
         """
         if lookup_only:
             statement = select(
@@ -1013,6 +1074,8 @@ class CurriculumRepository(CurriculumRead, CurriculumStructureRead, CurriculumDi
                 ModuleVersion.source_version_id,
                 ModuleVersion.module_type,
                 ModuleVersion.code,
+                ModuleVersion.target_credits_min,
+                ModuleVersion.target_credits_max,
                 ModuleVersion.validity_start,
                 ModuleVersion.validity_end,
             )
@@ -1214,6 +1277,8 @@ def _assemble_module_version_identities(
         source_version_id,
         module_type,
         code,
+        target_credits_min,
+        target_credits_max,
         validity_start,
         validity_end,
     ) in version_rows:
@@ -1223,6 +1288,8 @@ def _assemble_module_version_identities(
                 module_type=module_type,
                 code=code,
                 names=names_by_version[version_id],
+                target_credits_min=target_credits_min,
+                target_credits_max=target_credits_max,
                 validity_start=validity_start,
                 validity_end=validity_end,
                 curriculum_periods=tuple(periods_by_version[version_id]),

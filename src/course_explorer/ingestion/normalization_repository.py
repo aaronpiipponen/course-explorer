@@ -169,9 +169,7 @@ class NormalizationRepository(NormalizationPersistence):
             )
             session.flush()
 
-            self._remove_excluded_null_code_versions(
-                session, batch, existing_course_versions, courses
-            )
+            self._validate_excluded_null_code_versions(batch, existing_course_versions)
             self._reconcile_period_memberships(
                 session,
                 object_type=SourceObjectType.COURSE_UNIT,
@@ -297,38 +295,23 @@ class NormalizationRepository(NormalizationPersistence):
             session.add(modules[group_id])
 
     @staticmethod
-    def _remove_excluded_null_code_versions(
-        session: Session,
+    def _validate_excluded_null_code_versions(
         batch: NormalizationBatch,
         existing_course_versions: dict[str, tuple[CourseVersion, Course, SourceSnapshot]],
-        courses: dict[str, Course],
     ) -> None:
-        """Remove null-code exact versions and any canonical course left with no versions."""
-        excluded_course_groups = {
-            exclusion.source_group_id for exclusion in batch.excluded_null_code_course_versions
-        }
+        """Refuse a null refresh that relinks an exact stored source version to another group.
+
+        An excluded source object is never added and never removed. A stored version whose source
+        object is excluded keeps its row, payload, text and provenance exactly as it was, so the
+        only action here is the canonical identity check.
+        """
         for exclusion in batch.excluded_null_code_course_versions:
             current = existing_course_versions.get(exclusion.source_object_id)
             if current is None:
                 continue
-            version, current_course, _ = current
+            _, current_course, _ = current
             if current_course.group_id != exclusion.source_group_id:
                 raise ValueError("exact source version is linked to a different canonical group")
-            session.delete(version)
-        session.flush()
-
-        remaining_groups = set(
-            session.scalars(
-                select(Course.group_id)
-                .join(CourseVersion, CourseVersion.course_id == Course.id)
-                .where(Course.group_id.in_(excluded_course_groups))
-            )
-        )
-        for group_id in excluded_course_groups - remaining_groups:
-            course = courses.get(group_id)
-            if course is not None:
-                session.delete(course)
-        session.flush()
 
     @staticmethod
     def _load_snapshots(

@@ -1,8 +1,8 @@
-"""Pure ranking and overlap filtering for request-local recommendation candidates."""
+"""Pure ranking and overlap scoring for request-local recommendation candidates."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -11,16 +11,16 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from course_explorer.config import SearchSettings
 from course_explorer.curriculum import CourseSummary, RepresentedCourseSummary
-from course_explorer.embeddings.read import TeachingEmbeddingChunk, TeachingEmbeddingNeighbor
-from course_explorer.embeddings.vector_math import unit_row, unit_rows
+from course_explorer.embeddings.read import TeachingEmbeddingChunk
+from course_explorer.embeddings.shared_store import SharedServingStore
+from course_explorer.embeddings.vector_math import trimmed_mean_units, unit_row, unit_rows
 from course_explorer.enums import DESCRIPTIVE_TEACHING_TEXT_FIELDS
-from course_explorer.search.lookup import DisplayLanguage, name_code_key, official_display_name
 
 
 class SimilarityRecommendation(BaseModel):
     """One similarity-based result with its analysis meters.
 
-    `relatedness` is the hub-centred text similarity calibrated for display and `score` the ranking
+    `relatedness` is the hub-centered text similarity calibrated for display and `score` the ranking
     score. Both are percentages in `[0, 100]`.
     """
 
@@ -45,21 +45,17 @@ class ChunkRowSource(Protocol):
         ...
 
 
-class CentroidLookup(Protocol):
-    """The exact representative-to-centroid lookup the candidate filter reads."""
+@dataclass(frozen=True, slots=True)
+class CentroidHit:
+    """One candidate course whose stored centroid reached the relatedness floor.
 
-    def position(
-        self,
-        group_id: str,
-        source_version_id: str,
-        representative_source_hash: str,
-    ) -> int | None:
-        """Return the centroid row index for one current representative, or `None`."""
-        ...
+    ``group_id``, ``source_version_id`` and ``representative_source_hash`` name the exact
+    representative the centroid row was built from.
+    """
 
-    def centroids(self, positions: Sequence[int]) -> numpy.ndarray:
-        """Return the requested cached centroid rows as one float64 matrix."""
-        ...
+    group_id: str
+    source_version_id: str
+    representative_source_hash: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,34 +68,30 @@ class RecommendationBasis:
     profile: numpy.ndarray | None
 
 
-def _name_key(record: RepresentedCourseSummary, language: DisplayLanguage):
-    return name_code_key(record.summary, official_display_name(record.summary, language))
-
-
 def rank_recommendation_candidates(
-    neighbors: Sequence[TeachingEmbeddingNeighbor],
+    hits: Sequence[CentroidHit],
     represented: Sequence[RepresentedCourseSummary],
 ) -> tuple[RepresentedCourseSummary, ...]:
     """Filter to current representative identities, each group once, in first-seen order.
 
-    The stored-neighbour read already removes excluded groups and the activity scope. The native
-    scorer orders the returned pool. Hub-centred relatedness is computed and thresholded at the
-    selection step, so (with no result-count cap) the configured relatedness floor alone cuts the
-    returned list.
+    The centroid scan drops the excluded groups. The caller's ``represented`` read applies the
+    activity scope. The native scorer orders the returned pool. Hub-centered relatedness is computed
+    and thresholded at the selection step, so (with no result-count cap) the configured relatedness
+    floor alone cuts the returned list.
     """
     records = {record.summary.group_id: record for record in represented}
     candidates: dict[str, RepresentedCourseSummary] = {}
-    for neighbor in neighbors:
-        record = records.get(neighbor.group_id)
+    for hit in hits:
+        record = records.get(hit.group_id)
         if record is None or (
-            neighbor.source_version_id,
-            neighbor.representative_source_hash,
+            hit.source_version_id,
+            hit.representative_source_hash,
         ) != (
             record.source_version_id,
             record.source_hash,
         ):
             continue
-        candidates.setdefault(neighbor.group_id, record)
+        candidates.setdefault(hit.group_id, record)
     return tuple(candidates.values())
 
 
@@ -117,13 +109,24 @@ def _unit_rows(
     )
 
 
+def trimmed_profile(points: numpy.ndarray) -> numpy.ndarray:
+    """Return the whole-basis trimmed unit vector from one point per basis course.
+
+    The points are unit rows in basis order. The vector is the unit form of the mean of the points
+    whose cosine with the unit form of the whole mean reaches the basis median cosine, so a broad
+    degree's mandatory general strands do not steer the profile. An empty point matrix, a segment
+    with no row, or a zero-length mean raises ``ValueError``.
+    """
+    return trimmed_mean_units(points, numpy.arange(len(points)), numpy.array([0, len(points)]))[0]
+
+
 def prepare_recommendation_basis(
     basis_chunks: Sequence[TeachingEmbeddingChunk],
     *,
     hub: Sequence[float],
     outcomes_hub: Sequence[float],
 ) -> RecommendationBasis:
-    """Return the normalized basis rows and the trimmed profile used by the whole recommendation read."""
+    """Return the normalized basis rows and the trimmed profile of the whole recommendation read."""
     basis_descriptive = tuple(
         chunk for chunk in basis_chunks if chunk.field in DESCRIPTIVE_TEACHING_TEXT_FIELDS
     )
@@ -144,21 +147,18 @@ def prepare_recommendation_basis(
             profile=None,
         )
     course_by_row = numpy.asarray(course_rows, dtype=numpy.intp)
-    points: list[numpy.ndarray] = []
-    for position in range(len(course_groups)):
-        rows = numpy.flatnonzero(course_by_row == position)
-        points.append(unit_row(basis_units[rows].mean(axis=0)))
+    order = numpy.argsort(course_by_row, kind="stable")
+    counts = numpy.bincount(course_by_row, minlength=len(course_groups))
+    offsets = numpy.concatenate(([0], numpy.cumsum(counts)))
+    ordered_units = basis_units[order]
+    points = [
+        unit_row(ordered_units[offsets[position] : offsets[position + 1]].mean(axis=0))
+        for position in range(len(course_groups))
+    ]
     point_matrix = numpy.asarray(points, dtype=numpy.float64)
-    # Build the profile from the basis courses most consistent with the whole basis, so a broad
+    # The profile is formed from the basis courses most consistent with the whole basis, so a broad
     # degree's mandatory general strands (languages, thesis, orientation) do not steer it.
-    if len(course_groups) > 1:
-        initial = unit_row(point_matrix.mean(axis=0))
-        consistency = point_matrix @ initial
-        cut = float(numpy.median(consistency))
-        kept = point_matrix[consistency >= cut]
-    else:
-        kept = point_matrix
-    profile = unit_row(kept.mean(axis=0)) if len(kept) else None
+    profile = trimmed_profile(point_matrix)
     return RecommendationBasis(
         basis_descriptive=basis_descriptive,
         basis_units=basis_units,
@@ -167,52 +167,31 @@ def prepare_recommendation_basis(
     )
 
 
-def filter_neighbors_by_centroid(
-    neighbors: Sequence[TeachingEmbeddingNeighbor],
-    lookup: CentroidLookup,
+def scan_course_centroids(
+    store: SharedServingStore,
     basis: RecommendationBasis,
     *,
+    excluded_group_ids: Collection[str],
     settings: SearchSettings,
-) -> tuple[TeachingEmbeddingNeighbor, ...]:
-    """Keep neighbor hits whose course centroid passes the configured relatedness floor.
+) -> tuple[CentroidHit, ...]:
+    """Return every stored course centroid whose cosine with the basis reaches the floor.
 
-    A hit from another representative identity is removed, and the stored-neighbour read has
-    already removed excluded groups and the activity scope. The returned hits preserve the input
-    order. The candidate pool that `rank_recommendation_candidates` builds from them is the pool the
-    scorer reduces at the same floor.
+    One native comparison measures the trimmed basis profile against the whole stored centroid
+    matrix, so the read runs no neighbor query, no chunk scoring and no per-course Python loop.
+    The excluded groups are dropped after the comparison, and the hits keep row order. A basis with
+    no profile returns ``()``.
     """
     if basis.profile is None:
         return ()
-    positions: dict[tuple[str, str, str], int] = {}
-    for neighbor in neighbors:
-        key = (
-            neighbor.group_id,
-            neighbor.source_version_id,
-            neighbor.representative_source_hash,
-        )
-        if key in positions:
-            continue
-        position = lookup.position(*key)
-        if position is not None:
-            positions[key] = position
-    if not positions:
-        return ()
-    floor = settings.recommendation_min_relatedness * 100
-    relatedness = lookup.centroids(tuple(positions.values())) @ basis.profile
-    kept = {
-        key
-        for key, value in zip(positions, relatedness, strict=True)
-        if 100 * max(0.0, float(value)) >= floor
-    }
+    from course_explorer.recommendations.native_scorer import compare_vectors
+
+    rows, _scores = compare_vectors(
+        store.centroids, basis.profile, min_score=settings.recommendation_min_relatedness
+    )
     return tuple(
-        neighbor
-        for neighbor in neighbors
-        if (
-            neighbor.group_id,
-            neighbor.source_version_id,
-            neighbor.representative_source_hash,
-        )
-        in kept
+        CentroidHit(*store.centroid_identities[int(row)])
+        for row in rows
+        if store.centroid_identities[int(row)][0] not in excluded_group_ids
     )
 
 
@@ -221,15 +200,15 @@ def recommendations_from_candidates(
     basis_chunks: Sequence[TeachingEmbeddingChunk],
     chunk_rows: ChunkRowSource,
     *,
-    display_language: DisplayLanguage,
     settings: SearchSettings,
     hub: Sequence[float],
     outcomes_hub: Sequence[float],
     basis: RecommendationBasis | None = None,
+    encoded_name_keys: Mapping[str, bytes],
 ) -> tuple[SimilarityRecommendation, ...]:
-    """Rank the pool by whole-basis hub-centred profile similarity and drop re-taught courses.
+    """Rank the pool by whole-basis hub-centered profile similarity and drop re-taught courses.
 
-    Relatedness is the hub-centred cosine between the candidate's centroid and the trimmed basis
+    Relatedness is the hub-centered cosine between the candidate's centroid and the trimmed basis
     profile: the mean of the basis course centroids that are most consistent with the whole basis
     (at or above the median consistency), so a broad degree's mandatory general strands (languages,
     thesis, orientation) cannot steer the profile. A candidate must relate to the degree's dominant
@@ -239,7 +218,8 @@ def recommendations_from_candidates(
 
     Every stored row is float64. The native scorer applies the formula to the candidate array in
     the pool order and returns each retained candidate's relatedness, score, overlap and derived
-    flag. A supplied prepared basis is the profile that the centroid prefilter applies.
+    flag. A supplied prepared basis is the profile the candidate scan applies. ``encoded_name_keys``
+    provides each candidate's precomputed native ordering key by canonical group.
     """
     prepared = (
         basis
@@ -255,9 +235,9 @@ def recommendations_from_candidates(
     return score_candidates(
         candidates,
         chunk_rows,
-        display_language=display_language,
         settings=settings,
         hub=hub,
         outcomes_hub=outcomes_hub,
         basis=prepared,
+        encoded_name_keys=encoded_name_keys,
     )

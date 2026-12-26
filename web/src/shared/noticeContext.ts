@@ -45,6 +45,11 @@ export type NoticeApi = {
   ): void;
   /** Remove the notice that carries one key. */
   dismiss(key: string): void;
+  /**
+   * Clear the action of the visible notice that carries one key, keeping its words, identity and
+   * timer.
+   */
+  clearAction(key: string): void;
 };
 
 /** React context carrying the app-level notice API. */

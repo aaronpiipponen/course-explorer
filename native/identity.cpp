@@ -44,14 +44,6 @@ void append_bound(std::string &out, int32_t value)
     else out += std::to_string(value);
 }
 
-/* Display payloads render every numeric bound through the canonical text form, so the JSON value is
- * a string rather than a number. */
-void append_canonical_bound(std::string &out, int32_t value)
-{
-    if (value < 0) out += "null";
-    else append_json_string(out, std::to_string(value));
-}
-
 std::string piece_identity_payload(const Node &node, const std::vector<std::string> &children,
                                    const std::string &work_key)
 {

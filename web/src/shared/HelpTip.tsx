@@ -5,13 +5,13 @@ import { useWording } from "./useWording";
 import { usePhoneTabsOnClose } from "./usePhoneTabsOnClose";
 import type { UiTextKey } from "./wording";
 
-/** One explained group of options: its heading and its term entries. */
+/** One explained screen area: its linked heading and its body. */
 export type HelpSection = {
   heading: ReactNode;
-  items: readonly { term: ReactNode; text: ReactNode; tag?: boolean }[];
+  body: ReactNode;
 };
 
-/** Render a native in-tab link inside help text or a help term. */
+/** Render a native in-tab link inside help text, a heading or a sentence. */
 export function HelpLink({
   href,
   children,
@@ -84,17 +84,8 @@ export function HelpTip({
           <div className="help-body thin-scrollbar">
             {sections.map((section, index) => (
               <section key={index}>
-                <h3>{section.heading}</h3>
-                <dl>
-                  {section.items.map((item, itemIndex) => (
-                    <div key={itemIndex}>
-                      <dt className={item.tag ? "help-tag" : undefined}>
-                        {item.term}
-                      </dt>
-                      <dd>{item.text}</dd>
-                    </div>
-                  ))}
-                </dl>
+                <h3 className="help-section-heading">{section.heading}</h3>
+                <div className="help-section-body">{section.body}</div>
               </section>
             ))}
           </div>

@@ -4,7 +4,7 @@ The Settings tab edits the site's settings files and holds the dataset roles and
 
 ## Panel order
 
-The **Configuration** editor spans the tab first, then the **Datasets** panel, **Backups**, **Rebuild** and **Worker provisioning**, and **Feature switches** last.
+The **Configuration** editor spans the tab first. Then come the **Datasets** panel, **Backups**, **Rebuild** and **Worker provisioning**, and **Feature switches** last.
 
 ![The Settings tab with the configuration file list, the Datasets panel, the backup list, the two rebuild actions, the worker provisioning form and the three feature switches](/docs/screenshots/admin-console-settings.png)
 
@@ -47,7 +47,11 @@ The **Backups** panel lists one row per backup file, with its name, its modifica
 
 The **Rebuild** panel holds **Rebuild app** and **Rebuild administration console**. The **Website** panel in **Dashboard** reads the same site container. [Setup and preflight](/docs/operations/setup-and-preflight.md#the-two-rebuild-scopes) states what each step runs.
 
-**Rebuild app** asks for confirmation first, with the question **Rebuild the site image and re-create the database, embedding and site containers, then check the site's loopback address?** A completed rebuild adds the steps it ran, in order, as **Build the site image**, **Re-create the database and embedding containers**, **Re-create the site container** and **Check the site's loopback address**, and a **bind** row with the address it checked. The step list and the bind row appear only in the report of a completed rebuild. The rebuild holds the checkout reservation for its whole run, so it refuses before any step while a preparation stage or a Working dataset operation holds the checkout.
+**Rebuild app** asks for confirmation first, with the question **Rebuild the site image and re-create the database, embedding and site containers, then check the site's loopback address?**
+
+A completed rebuild adds the steps it ran, in order, as **Build the site image**, **Re-create the database and embedding containers**, **Re-create the site container** and **Check the site's loopback address**, and a **bind** row with the address it checked. The step list and the bind row appear only in the report of a completed rebuild.
+
+The rebuild holds the checkout reservation for its whole run, so it refuses before any step while a preparation stage or a Working dataset operation holds the checkout.
 
 ![The Rebuild app confirmation dialog with the rebuild question above Cancel and Confirm](/docs/screenshots/admin-console-settings-rebuild-dialog.png)
 
@@ -72,7 +76,13 @@ The update fast-forwards the worker checkout to that branch and installs its loc
 
 ## Feature switches
 
-The **Feature switches** panel holds the three switches that decide which features the site serves. The **Inference features** detail reads "Inferred toggle and inferred tags". The **Embedding features** detail reads "Recommendations, semantic tier, vector meters". The **Prerequisite features** detail reads "Prerequisite graph and Next courses. Discover appears only while the embedding switch or this switch is on."
+The **Feature switches** panel holds the three switches that decide which features the site serves.
+
+- The **Inference features** detail reads "Inferred toggle and inferred tags".
+- The **Embedding features** detail reads "Recommendations, semantic tier, vector meters".
+- The **Prerequisite features** detail reads "Prerequisite graph, Next courses and the Prerequisites covered search filter. Discover appears only while the embedding switch or this switch is on."
+
+The [System boundaries](/docs/architecture/boundaries.md#feature-switches) section states what each switch removes from the app.
 
 Each switch writes its setting when selected. A successful write shows the written position and adds a notice above the panels that names the setting and its state and states that a rebuild or restart applies it to serving. A refused write shows the position the file holds and the failure. A value the file does not report as on or off shows **unknown** in place of the switch.
 

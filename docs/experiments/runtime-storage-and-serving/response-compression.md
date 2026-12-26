@@ -1,8 +1,10 @@
 # Response compression levels
 
-This report compares gzip levels 1, 6 and 9 on a saved report and a report-shaped payload by size, time and decoded bytes.
+This log compares gzip levels 1, 6 and 9 on a saved report and a report-shaped payload by size, time and decoded bytes.
 
-**Evidence status:** Comparative. **Run dates:** 21 October 2026, and 28 October 2026 for the served catalogue result.
+**Development log.** Runs of 21 October 2026, and 28 October 2026 for the served catalogue result. The comparison rests on two payloads in one process, with three samples per level and no recorded spread.
+
+**Outcome:** adopted. Level 6 reduced the saved report by 13.1 percent and the synthetic payload by 11.1 percent against level 1, at about 2.1 times the compression time, and level 6 was applied for responses of at least 500 bytes. Level 9 was measured and not selected.
 
 ## The question
 
@@ -39,12 +41,12 @@ The relative change at each step is below. The compression time is a ratio of th
 
 | Comparison | Saved basis-50 report | Synthetic report-shaped JSON |
 |---|---|---|
-| Level 6 against level 1, compressed size | 13.0 percent smaller | 11.1 percent smaller |
+| Level 6 against level 1, compressed size | 13.1 percent smaller | 11.1 percent smaller |
 | Level 6 against level 1, compression time | about 2.1 times | about 2.1 times |
 | Level 9 against level 6, compressed size | 2.2 percent smaller | 3.7 percent smaller |
 | Level 9 against level 6, compression time | 1.4 times | 2.2 times |
 
-Level 1 was the cheapest level in compression time. Level 6 reduced the saved report by 13.0 percent and the synthetic payload by 11.1 percent against level 1, at about 2.1 times the compression time on both. Level 9 reduced a further 2.2 percent and 3.7 percent against level 6, at 1.4 and 2.2 times the compression time of level 6.
+Level 1 was the cheapest level in compression time. Level 6 reduced the saved report by 13.1 percent and the synthetic payload by 11.1 percent against level 1, at about 2.1 times the compression time on both. Level 9 reduced a further 2.2 percent and 3.7 percent against level 6, at 1.4 and 2.2 times the compression time of level 6.
 
 The interpretation is that level 6 is the size and CPU compromise on both payloads. The step from level 1 to level 6 carries the larger share of the size reduction on both, and the step from level 6 to level 9 adds a few percent more at a larger time multiple.
 
@@ -74,9 +76,11 @@ That measurement ran on one serving build and one catalogue. The compression sam
 
 ## Failed approaches and dropped designs
 
-Level 9 was measured and not selected. It reduced compressed size by a further 2.2 percent on the saved report and 3.7 percent on the synthetic payload against level 6, at 1.4 and 2.2 times the compression time of level 6. On the synthetic payload, level 9 is 116,275 bytes in 0.03248 s against 120,774 bytes in 0.01510 s at level 6. The level 9 step therefore adds the largest time multiple in the comparison for a 2.2 and 3.7 percent size reduction.
+Level 9 was measured and not selected. It reduced compressed size by a further 2.2 percent on the saved report and 3.7 percent on the synthetic payload against level 6, at 1.4 and 2.2 times the compression time of level 6.
 
-Per-request compression of the catalogue body was measured and dropped in favour of the preloaded body. Its output matched the plain body, and its cost was the full compression time on every request for a body that does not change between requests. Compressing the body once before the workers fork removes that repeated work, and the served measurement that compared the two paths is on the linked page.
+On the synthetic payload, level 9 is 116,275 bytes in 0.03248 s against 120,774 bytes in 0.01510 s at level 6. The level 9 step therefore adds the largest time multiple in the comparison for a 2.2 and 3.7 percent size reduction.
+
+Per-request compression of the catalogue body was measured and dropped in favor of the preloaded body. Its output matched the plain body, and its cost was the full compression time on every request for a body that does not change between requests. Compressing the body once before the workers fork removes that repeated work, and the served measurement that compared the two paths is on the linked page.
 
 ## Limitations
 

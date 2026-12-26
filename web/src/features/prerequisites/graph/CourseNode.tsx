@@ -1,17 +1,16 @@
 /** Canonical course node with shared menu, official link, and shared completion state. */
-import { Handle, Position, useReactFlow, type NodeProps } from "@xyflow/react";
+import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { useEffect, useRef, useState } from "react";
 import { useProfileSelector } from "../../../state/useProfileSelector";
 import { CourseTile } from "../../../shared/course/CourseTile";
 import { useCourseCompletion } from "../../../shared/course/useCourseCompletion";
 import { useWording } from "../../../shared/useWording";
-import { useReducedMotion } from "../../../shared/useReducedMotion";
 import type { ModelNode } from "./model";
+import { useGraphMenuCentering } from "./useGraphMenuCentering";
 import { useGraphNodeHeight } from "./usePhoneGraphSizes";
 
 /** The common node payload of the prerequisite drawing. */
 export type GraphNodeData = ModelNode & {
-  onMembers: (id: string) => void;
   onCourseExclude: (id: string) => void;
   onNodeOpen: (id: string, open: boolean) => void;
   onNodeHeight: (id: string, height: number) => void;
@@ -35,8 +34,7 @@ export function CourseNode({ data }: NodeProps & { data: GraphNodeData }) {
       !state.completedCourseIds.includes(course.group_id),
   );
   const { t } = useWording();
-  const reducedMotion = useReducedMotion();
-  const { getViewport, setViewport } = useReactFlow();
+  const onMenuOpen = useGraphMenuCentering(data.phone);
   const [open, setOpen] = useState(false);
   const completeRef = useRef<HTMLButtonElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -63,41 +61,7 @@ export function CourseNode({ data }: NodeProps & { data: GraphNodeData }) {
           setOpen(value);
           data.onNodeOpen(data.id, value);
         }}
-        onMenuOpen={(tile, menu) => {
-          if (!data.phone) return;
-          const node = tile.closest<HTMLElement>(".react-flow__node");
-          const panel = tile.closest<HTMLElement>(".graph-panel");
-          if (!node || !panel) return;
-          const nodeRect = node.getBoundingClientRect();
-          const panelRect = panel.getBoundingClientRect();
-          const header =
-            document.querySelector<HTMLElement>(".prereq-phone-head");
-          const headerBottom = header
-            ? header.getBoundingClientRect().bottom
-            : panelRect.top;
-          const menuTop = Math.min(
-            menu.getBoundingClientRect().top,
-            panelRect.bottom,
-          );
-          const available = Math.max(0, menuTop - headerBottom);
-          const targetY =
-            available >= nodeRect.height + 8
-              ? headerBottom + (available - nodeRect.height) / 2
-              : headerBottom + 8;
-          const viewport = getViewport();
-          setViewport(
-            {
-              x:
-                viewport.x +
-                panelRect.left +
-                panelRect.width / 2 -
-                (nodeRect.left + nodeRect.width / 2),
-              y: viewport.y + targetY - nodeRect.top,
-              zoom: viewport.zoom,
-            },
-            { duration: reducedMotion ? 0 : 300 },
-          );
-        }}
+        onMenuOpen={onMenuOpen}
         tags={
           <>
             {data.inferred && (

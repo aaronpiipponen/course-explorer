@@ -24,6 +24,8 @@ WEB_RESPAWN_EXIT_LIMIT = 3
 WEB_RESPAWN_WINDOW_SECONDS = 60
 # Maximum report-graph drawing nodes plus edges before the browser refuses layout.
 PREREQUISITE_GRAPH_MAX_ELEMENTS = 500
+# Maximum compiled calculation pieces a prerequisite graph read may create before it is refused.
+PREREQUISITE_GRAPH_MAX_COMPILED_PIECES = 150000
 # Serve semantic matching, comparison and recommendations, and their browser surfaces.
 WEB_EMBEDDINGS_ENABLED = true
 # Serve inferred prerequisite data and the Inferred controls on every surface.
@@ -44,13 +46,15 @@ WEB_QUERY_EMBEDDING_CACHE_BYTES = 50331648
 USAGE_RETENTION_DAYS = 30
 # Request-input bounds for the read-only API. Each course list in one request holds at most this
 # many identities, and each identity, official code and module-version key or value holds at most
-# this many characters.
-WEB_REQUEST_MAX_COURSE_ITEMS = 500
+# this many characters. The serving-artifact build fails when one module version's member set
+# exceeds this bound.
+WEB_REQUEST_MAX_COURSE_ITEMS = 1000
 WEB_REQUEST_MAX_IDENTIFIER_LENGTH = 254
 # Maximum characters of one search query text.
 WEB_REQUEST_MAX_QUERY_LENGTH = 500
 # Bytes of one request body the front router reads. A larger body is refused with 413.
-# One request inside the per-input bounds can carry 500 identities of 254 characters in
-# `root_group_ids` and 500 key/value pairs of 254 characters in `module_versions`, about 385 KB
-# before JSON overhead, so the bound is 512 KiB.
+# One request at the item bound carries 1,000 `root_group_ids` identities and 1,000 `module_versions`
+# key/value pairs. At the longest identity length a served catalogue states, a distinct-identity body
+# stays well inside this bound. A body whose every string reached WEB_REQUEST_MAX_IDENTIFIER_LENGTH
+# would exceed it and is refused with 413.
 WEB_REQUEST_BODY_MAX_BYTES = 524288

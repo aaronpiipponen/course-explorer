@@ -2,9 +2,10 @@
 
 The definition read reports the current ordered definition beside the configured destination
 metadata and body bound, and it opens no feedback database. The submission decodes the standard
-base64 carriers and calls the feedback service once inside its owning context, so the service keeps
-the only answer, upload and image validation. Both answers are non-cacheable, and a failure answer
-names no input, stored identity, local path or publication promise.
+base64 carriers, reads the served dataset identity from the preloaded serving bundle, and calls the
+feedback service once inside its owning context, so the service keeps the only answer, upload and
+image validation. Both answers are non-cacheable, and a failure answer names no input, stored
+identity, local path or publication promise.
 """
 
 from __future__ import annotations
@@ -19,7 +20,6 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 
 from course_explorer import administration
-from course_explorer.config import load_feedback_intake_settings
 from course_explorer.feedback import FeedbackValidationError
 from course_explorer.feedback.attachments import AttachmentUpload
 from course_explorer.feedback.definition import FeedbackDefinition, load_feedback_definition
@@ -28,6 +28,7 @@ from course_explorer_web.feedback_intake import (
     FEEDBACK_DEFINITION_PATH,
     FEEDBACK_SUBMISSION_PATH,
 )
+from course_explorer_web.serving_cache import preloaded_serving_settings
 
 router = APIRouter()
 
@@ -110,7 +111,7 @@ def _operation_failed(exc: Exception) -> Response:
 def definition() -> Response:
     """Return the current definition with the configured destination metadata and body bound."""
     try:
-        settings = load_feedback_intake_settings()
+        settings = preloaded_serving_settings().feedback
         report = FeedbackFormReport(
             definition=load_feedback_definition(administration.repository_root()),
             repository=settings.feedback_github_repository,
@@ -132,6 +133,7 @@ def submit(body: FeedbackSubmissionRequest) -> Response:
                 answers=body.answers,
                 attachments=uploads,
                 public_issue=body.public_issue,
+                dataset_identity=preloaded_serving_settings().dataset.identity,
             )
     except FeedbackValidationError:
         return _invalid_feedback()

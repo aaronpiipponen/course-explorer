@@ -1,9 +1,9 @@
-"""Key the neighbour table by its query and target chunk.
+"""Key the neighbor table by its query and target chunk.
 
 Revision ID: 20261103_0023
 Revises: 20261028_0022
 
-The neighbour table's key `(query_chunk_id, target_chunk_id)` drops the stored build rank, and the
+The neighbor table's key `(query_chunk_id, target_chunk_id)` drops the stored build rank, and the
 rows are derived data that the serving artifact build replaces. The downgrade recomputes the rank
 from the stored score order.
 """

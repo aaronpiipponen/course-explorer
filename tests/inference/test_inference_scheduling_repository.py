@@ -482,7 +482,6 @@ def test_cycle_checkpoints_and_acceptance_survive_reopen_without_raw_rewrite(
     repository.set_stage(cycle.cycle_id, "publication")
     finished = repository.finish_cycle(cycle.cycle_id, input_sha256=HASH_D)
     assert finished.stage == "complete"
-    assert finished.stage == "complete"
 
     # In the next cycle all markers are true, so a rerank/inference skip is legitimate.
     fresh = repository.begin_cycle(HASH_D, ("cyc-target",))

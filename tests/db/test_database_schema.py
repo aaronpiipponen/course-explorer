@@ -147,10 +147,10 @@ def test_shared_migration_chain_builds_fresh_head_schema() -> None:
     with scratch_database("course_chain") as engine:
         with engine.connect() as connection:
             command.upgrade(alembic_config(connection), "head")
-            assert require_database_schema(connection) == "20261109_0026"
+            assert require_database_schema(connection) == "20261127_0028"
             assert (
                 connection.scalar(text("SELECT version_num FROM alembic_version"))
-                == "20261109_0026"
+                == "20261127_0028"
             )
             assert set(inspect(connection).get_table_names()) == set(Base.metadata.tables) | {
                 "alembic_version"
@@ -296,7 +296,7 @@ def test_official_text_migration_preserves_cells_and_preparation() -> None:
             connection.commit()
 
             command.upgrade(alembic_config(connection), "head")
-            assert require_database_schema(connection) == "20261109_0026"
+            assert require_database_schema(connection) == "20261127_0028"
             connection.commit()
 
             factory = create_session_factory(engine)
@@ -340,7 +340,7 @@ def test_official_text_migration_preserves_cells_and_preparation() -> None:
             connection.rollback()
             assert (
                 connection.scalar(text("SELECT version_num FROM alembic_version"))
-                == "20261109_0026"
+                == "20261127_0028"
             )
             assert repository.get_courses((group_id,))[0].representative is not None
 
@@ -599,8 +599,8 @@ def test_preparation_language_migration_preserves_derived_vectors_and_processing
                 }
 
             before = retained_state()
-            command.upgrade(alembic_config(connection), "20261109_0026")
-            assert require_database_schema(connection) == "20261109_0026"
+            command.upgrade(alembic_config(connection), "head")
+            assert require_database_schema(connection) == "20261127_0028"
             connection.commit()
             assert retained_state() == before
 
@@ -676,7 +676,7 @@ def test_preparation_language_migration_preserves_derived_vectors_and_processing
             connection.rollback()
             assert (
                 connection.scalar(text("SELECT version_num FROM alembic_version"))
-                == "20261109_0026"
+                == "20261127_0028"
             )
 
             with pytest.raises(RuntimeError):
@@ -684,7 +684,7 @@ def test_preparation_language_migration_preserves_derived_vectors_and_processing
             connection.rollback()
             assert (
                 connection.scalar(text("SELECT version_num FROM alembic_version"))
-                == "20261109_0026"
+                == "20261127_0028"
             )
             assert retained_state() == after_swedish
 
@@ -897,7 +897,7 @@ def test_identity_column_migration_preserves_populated_results() -> None:
                 ] == after_rows
 
             command.upgrade(alembic_config(connection), "head")
-            assert require_database_schema(connection) == "20261109_0026"
+            assert require_database_schema(connection) == "20261127_0028"
             current_tables = tuple(
                 table_name for table_name in retained_tables if table_name != "course_texts"
             )
@@ -951,7 +951,7 @@ def test_identity_column_migration_preserves_populated_results() -> None:
             connection.rollback()
             assert (
                 connection.scalar(text("SELECT version_num FROM alembic_version"))
-                == "20261109_0026"
+                == "20261127_0028"
             )
             after_downgrade = rows(connection, current_tables)
             assert after_downgrade == after
@@ -1033,7 +1033,7 @@ def test_curriculum_constraints_preserve_identity_and_official_order(
     assert constraint_name(cross_module_parent.value) == "fk_module_rule_nodes_parent_same_module"
 
 
-def test_nullable_course_credit_max_downgrade_rejects_unbounded_rows(
+def test_nullable_course_credit_max_is_stored_without_a_bound(
     database: tuple[Engine, object],
 ) -> None:
     """A nullable course credit maximum is stored and read back without a fabricated bound."""

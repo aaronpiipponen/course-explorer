@@ -1,8 +1,10 @@
 # Graph report payload and projection
 
-This report measures the graph report body, its projection cost, its drawing allowance and its route parity against the earlier report.
+This log measures the graph report body, its projection cost, its drawing allowance and its route parity against the earlier report.
 
-**Evidence status:** Comparative. **Run dates:** 20 October 2026, against a baseline profile recorded on 19 October 2026.
+**Development log.** Runs of 20 October 2026, against a baseline profile recorded on 19 October 2026. The compact stages ran in process and the baseline profile ran over HTTP with response transfer, so the two are not an end-to-end comparison.
+
+**Outcome:** adopted. On MATH.MA.725 with Active only off, the body fell from 92.98 MB raw and 3.55 MB gzip to 3.60 MB raw and 0.69 MB gzip. The matrix allowed 82 drawings, refused 28, and kept 104 of 110 route rows identical.
 
 ## The question
 
@@ -78,7 +80,11 @@ The compile stage ranged 33.6 to 4,739.9 ms with a median of 320.1 ms, and the s
 
 The measured projections carried a gate table. Each record names one condition or condition chain under which a connection the drawing does not emit applies. The table is keyed by the connection and its condition chain.
 
-A gate record per hidden member is one measured design. A hidden member is a member occurrence that the drawing does not emit, and the same member can be reached through more than one enclosing module context. Recording each occurrence separately produced 38,523 gate records on YKT.SOA.303 with Recommended and Inferred on and Active only off, with 4,377 members and 5,679 elements. The same pass reached a 15,706.5 ms maximum project stage. The design did not scale, because the record count followed the occurrence paths through nested modules rather than the number of distinct conditions.
+A gate record per hidden member was one measured design. A hidden member is a member occurrence that the drawing does not emit. The same member can be reached through more than one enclosing module context.
+
+Recording each occurrence separately produced 38,523 gate records on YKT.SOA.303 with Recommended and Inferred on and Active only off. That target held 4,377 members and 5,679 elements, and the same pass reached a 15,706.5 ms maximum project stage.
+
+The design did not scale. Its record count followed the occurrence paths through nested modules, not the number of distinct conditions.
 
 The applied table stored each distinct condition chain once and bounded repeated traversal contexts. The same target carried 2,845 gate records and 4,685 members, and the pass's maximum project stage was 593.5 ms. The projection in that pass reached a wider source closure, and the element count rose from 5,679 to 6,039.
 
@@ -121,7 +127,16 @@ The measured matrix allowed 82 rows and refused 28. The 28 refusals are 14 cours
 | YKT.SOA.303 | `recommended+inferred` | 2,626 |
 | YKT.SOA.303 | `recommended+inferred-active-off` | 5,913 |
 
-A refused row sets `display` to null. It keeps its solver structure, every support binding with its `s:` support ID and its `course:` or `s:` node IDs, every projection context with its `c:` identity, owner, piece, ordered child context IDs and `m:` member IDs, every relationship member with its endpoints, the projection root context ID, its four counts and its located reasons. Only the display node and edge arrays are absent. The route result is available and separate. The drawing limit does not bound compilation, projection or solving.
+A refused row sets `display` to null, and only its display node and edge arrays are absent. The row keeps:
+
+- its solver structure
+- every support binding, with its `s:` support ID and its `course:` or `s:` node IDs
+- every projection context, with its `c:` identity, owner, piece, ordered child context IDs and `m:` member IDs
+- every relationship member, with its endpoints
+- the projection root context ID
+- its four counts and its located reasons
+
+The route result is available and separate. The drawing limit does not bound compilation, projection or solving.
 
 KAT.MARK.399 with `recommended` projects 437 elements and fits the limit. YKT.SOA.303 with `recommended+inferred` projects 2,626 elements from 852 [calculation pieces](/docs/reference/glossary.md#prerequisites-and-routes) and is refused, because the independent member closure adds calculation pieces.
 
@@ -142,7 +157,9 @@ Every measured route satisfies the compiled structure in its own case. Loading t
 
 The Approximate route outcome carries no minimum guarantee. No Approximate route became an Exact minimum route. The six rows are valid higher-credit approximate routes, not equal-cost alternatives and not optimality evidence.
 
-The 204 credits on the MATH.MA.880 `recommended` row is a separate measurement from the 204.00 credits of the MATH.MA.880 active-only result in [Minimum-credit routes](/docs/experiments/graph-and-route-algorithms/minimum-credit-routes.md). The two runs used different builds and measurement cohorts. Both belong to the eleven-course, five-combination, two-basis family, but the seven-case acceptance and the 110-case matrix are different samples. An Approximate route carries no minimum guarantee, so the equal total does not confirm either result. The comparison also does not establish that the measured build or compiled structure matches the seven-case acceptance in Minimum-credit routes.
+The 204 credits on the MATH.MA.880 `recommended` row is a separate measurement from the 204.00 credits of the MATH.MA.880 active-only result in [Minimum-credit routes](/docs/experiments/graph-and-route-algorithms/minimum-credit-routes.md). The two runs used different builds and measurement cohorts. Both belong to the eleven-course, five-combination, two-basis family, but the seven-case acceptance and the 110-case matrix are different samples.
+
+An Approximate route carries no minimum guarantee, so the equal total does not confirm either result. The comparison also does not establish that the measured build or compiled structure matches the seven-case acceptance in Minimum-credit routes.
 
 ## Interpretation
 

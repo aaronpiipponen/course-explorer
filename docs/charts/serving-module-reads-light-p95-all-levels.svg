@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 518" role="img"
+     aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">Light request p95 latency at all levels with module reads</title>
+  <desc id="d">Light request p95 latency in milliseconds at all 15 levels from 10 to 1,500 users for this run's light-only and mixed profiles, with virtual users on a log scale. Both profiles stay between 134.2 and 278.0 ms through 750 users, rise to 926.7 and 1,408.6 ms at 1,000 users, and reach 8,684.2 and 9,223.6 ms at 1,500 users.</desc>
+  <rect width="960" height="518" rx="12" fill="#232434"/>
+  <line x1="48" y1="40" x2="88" y2="40" stroke="#c4a0ff" stroke-width="2"/>
+  <circle cx="68" cy="40" r="4" fill="#c4a0ff"/>
+  <text x="96" y="45" font-size="14" fill="#a3a4b8">Light only</text>
+  <line x1="204" y1="40" x2="244" y2="40" stroke="#35d9f1" stroke-width="2" stroke-dasharray="5 4"/>
+  <path d="M220 36 L228 36 L228 44 L220 44 z" fill="#35d9f1"/>
+  <text x="252" y="45" font-size="14" fill="#a3a4b8">Mixed</text>
+  <line x1="138.4" y1="440" x2="896" y2="440" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="126.4" y="445" text-anchor="end" font-size="14" fill="#a3a4b8">0</text>
+  <line x1="138.4" y1="368" x2="896" y2="368" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="126.4" y="373" text-anchor="end" font-size="14" fill="#a3a4b8">2,000</text>
+  <line x1="138.4" y1="296" x2="896" y2="296" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="126.4" y="301" text-anchor="end" font-size="14" fill="#a3a4b8">4,000</text>
+  <line x1="138.4" y1="224" x2="896" y2="224" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="126.4" y="229" text-anchor="end" font-size="14" fill="#a3a4b8">6,000</text>
+  <line x1="138.4" y1="152" x2="896" y2="152" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="126.4" y="157" text-anchor="end" font-size="14" fill="#a3a4b8">8,000</text>
+  <line x1="138.4" y1="80" x2="896" y2="80" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="126.4" y="85" text-anchor="end" font-size="14" fill="#a3a4b8">10,000</text>
+  <line x1="138.4" y1="440" x2="138.4" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="138.4" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">10</text>
+  <line x1="243.2" y1="440" x2="243.2" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="243.2" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">20</text>
+  <line x1="348" y1="440" x2="348" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="348" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">40</text>
+  <line x1="409.3" y1="440" x2="409.3" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="409.3" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">60</text>
+  <line x1="452.8" y1="440" x2="452.8" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="452.8" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">80</text>
+  <line x1="486.5" y1="440" x2="486.5" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="486.5" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">100</text>
+  <line x1="547.9" y1="440" x2="547.9" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="547.9" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">150</text>
+  <line x1="591.3" y1="440" x2="591.3" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="591.3" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">200</text>
+  <line x1="625.1" y1="440" x2="625.1" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="625.1" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">250</text>
+  <line x1="652.7" y1="440" x2="652.7" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="652.7" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">300</text>
+  <line x1="696.2" y1="440" x2="696.2" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="696.2" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">400</text>
+  <line x1="729.9" y1="440" x2="729.9" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="729.9" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">500</text>
+  <line x1="791.2" y1="440" x2="791.2" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="791.2" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">750</text>
+  <line x1="834.7" y1="440" x2="834.7" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="834.7" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">1,000</text>
+  <line x1="896" y1="440" x2="896" y2="446" stroke="#a3a4b8" stroke-width="1"/>
+  <text x="896" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">1,500</text>
+  <polyline points="138.4,430.1 243.2,431.3 348,432.2 409.3,433.3 452.8,434.3 486.5,434.6 547.9,434.5 591.3,435 625.1,435.1 652.7,435.2 696.2,434.8 729.9,434.5 791.2,432.1 834.7,406.6 896,127.4" fill="none" stroke="#c4a0ff" stroke-width="2"/>
+  <circle cx="138.4" cy="430.1" r="4" fill="#c4a0ff"/>
+  <circle cx="243.2" cy="431.3" r="4" fill="#c4a0ff"/>
+  <circle cx="348" cy="432.2" r="4" fill="#c4a0ff"/>
+  <circle cx="409.3" cy="433.3" r="4" fill="#c4a0ff"/>
+  <circle cx="452.8" cy="434.3" r="4" fill="#c4a0ff"/>
+  <circle cx="486.5" cy="434.6" r="4" fill="#c4a0ff"/>
+  <circle cx="547.9" cy="434.5" r="4" fill="#c4a0ff"/>
+  <circle cx="591.3" cy="435" r="4" fill="#c4a0ff"/>
+  <circle cx="625.1" cy="435.1" r="4" fill="#c4a0ff"/>
+  <circle cx="652.7" cy="435.2" r="4" fill="#c4a0ff"/>
+  <circle cx="696.2" cy="434.8" r="4" fill="#c4a0ff"/>
+  <circle cx="729.9" cy="434.5" r="4" fill="#c4a0ff"/>
+  <circle cx="791.2" cy="432.1" r="4" fill="#c4a0ff"/>
+  <circle cx="834.7" cy="406.6" r="4" fill="#c4a0ff"/>
+  <circle cx="896" cy="127.4" r="4" fill="#c4a0ff"/>
+  <polyline points="138.4,430 243.2,431.2 348,432.5 409.3,433.5 452.8,434.2 486.5,434.5 547.9,434.5 591.3,435.1 625.1,435.1 652.7,435.1 696.2,434.7 729.9,434.4 791.2,431 834.7,389.3 896,108" fill="none" stroke="#35d9f1" stroke-width="2" stroke-dasharray="5 4"/>
+  <path d="M134.4 426 L142.4 426 L142.4 434 L134.4 434 z" fill="#35d9f1"/>
+  <path d="M239.2 427.2 L247.2 427.2 L247.2 435.2 L239.2 435.2 z" fill="#35d9f1"/>
+  <path d="M344 428.5 L352 428.5 L352 436.5 L344 436.5 z" fill="#35d9f1"/>
+  <path d="M405.3 429.5 L413.3 429.5 L413.3 437.5 L405.3 437.5 z" fill="#35d9f1"/>
+  <path d="M448.8 430.2 L456.8 430.2 L456.8 438.2 L448.8 438.2 z" fill="#35d9f1"/>
+  <path d="M482.5 430.5 L490.5 430.5 L490.5 438.5 L482.5 438.5 z" fill="#35d9f1"/>
+  <path d="M543.9 430.5 L551.9 430.5 L551.9 438.5 L543.9 438.5 z" fill="#35d9f1"/>
+  <path d="M587.3 431.1 L595.3 431.1 L595.3 439.1 L587.3 439.1 z" fill="#35d9f1"/>
+  <path d="M621.1 431.1 L629.1 431.1 L629.1 439.1 L621.1 439.1 z" fill="#35d9f1"/>
+  <path d="M648.7 431.1 L656.7 431.1 L656.7 439.1 L648.7 439.1 z" fill="#35d9f1"/>
+  <path d="M692.2 430.7 L700.2 430.7 L700.2 438.7 L692.2 438.7 z" fill="#35d9f1"/>
+  <path d="M725.9 430.4 L733.9 430.4 L733.9 438.4 L725.9 438.4 z" fill="#35d9f1"/>
+  <path d="M787.2 427 L795.2 427 L795.2 435 L787.2 435 z" fill="#35d9f1"/>
+  <path d="M830.7 385.3 L838.7 385.3 L838.7 393.3 L830.7 393.3 z" fill="#35d9f1"/>
+  <path d="M892 104 L900 104 L900 112 L892 112 z" fill="#35d9f1"/>
+  <text x="62" y="260" transform="rotate(-90 62 260)" text-anchor="middle" font-size="14" fill="#a3a4b8">Light p95 latency (ms)</text>
+  <text x="517.2" y="494" text-anchor="middle" font-size="14" fill="#a3a4b8">Virtual users (log scale)</text>
+</svg>

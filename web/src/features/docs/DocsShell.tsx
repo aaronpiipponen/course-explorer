@@ -1,24 +1,26 @@
-/** Docs route shell joining native hash routing, persistent navigation, article and TOC. */
+/** Docs route shell joining path routing, persistent navigation, article and table of contents. */
 import { useEffect, useRef, useState } from "react";
+import { docsPageAt, docsTitle } from "../../../tools/wiki/address.mjs";
 import { useReducedMotion } from "../../shared/useReducedMotion";
-import { DOCS_PAGES } from "./registry";
-import { useDocsRoute } from "./useDocsRoute";
+import { DOCS_PAGES, isDocsPageId } from "./registry";
+import { openDocsAddress, useDocsRoute } from "./useDocsRoute";
 import { DocsHeader } from "./DocsHeader";
 import { DocsSidebar } from "./DocsSidebar";
 import { DocsArticle } from "./DocsArticle";
 import { DocsMenu } from "./DocsMenu";
-import { DocsPageTools } from "./DocsPageTools";
 import { useMediaQuery } from "../../shared/useMediaQuery";
 import { PHONE_SHELL_QUERY } from "../../shared/viewport";
 import { DocsToc } from "./DocsToc";
 
 /** Render the documentation route with responsive navigation and heading links. */
 export function DocsShell({ returnToApp }: { returnToApp: () => void }) {
-  const { pageId, anchor } = useDocsRoute();
+  const { pageId, heading } = useDocsRoute();
   const mobile = useMediaQuery(PHONE_SHELL_QUERY);
   const [menuOpen, setMenuOpen] = useState(false);
   const reducedMotion = useReducedMotion();
   const previousPage = useRef(pageId);
+  const navigated = useRef(false);
+  if (previousPage.current !== pageId) navigated.current = true;
   const appTitle = useRef(document.title);
   useEffect(() => {
     setMenuOpen(false);
@@ -35,14 +37,13 @@ export function DocsShell({ returnToApp }: { returnToApp: () => void }) {
     };
   }, []);
   useEffect(() => {
-    const routeMarkdownLink = (event: MouseEvent) => {
+    const followDocsLink = (event: MouseEvent) => {
+      if (event.defaultPrevented) return;
       const target = event.target;
       if (!(target instanceof Element)) return;
-      const link = target.closest<HTMLAnchorElement>(
-        ".docs-markdown a[href^='/docs#'], .docs-markdown-heading a.anc",
-      );
+      const link = target.closest<HTMLAnchorElement>('a[href^="/docs"]');
+      if (!link || !link.closest(".docs-shell")) return;
       if (
-        !link ||
         event.button !== 0 ||
         event.metaKey ||
         event.ctrlKey ||
@@ -50,36 +51,30 @@ export function DocsShell({ returnToApp }: { returnToApp: () => void }) {
         event.altKey
       )
         return;
-      const [id, heading] = link.hash.slice(1).split("/", 2);
-      if (!id || !DOCS_PAGES[decodeURIComponent(id)]) return;
+      const url = new URL(link.href, location.href);
+      const targetPage = docsPageAt(url.pathname);
+      if (targetPage === null || !isDocsPageId(targetPage)) return;
       event.preventDefault();
-      location.hash = heading
-        ? `${decodeURIComponent(id)}/${decodeURIComponent(heading)}`
-        : decodeURIComponent(id);
+      openDocsAddress(`${url.pathname}${url.hash}`);
     };
-    document.addEventListener("click", routeMarkdownLink);
-    return () => document.removeEventListener("click", routeMarkdownLink);
+    document.addEventListener("click", followDocsLink);
+    return () => document.removeEventListener("click", followDocsLink);
   }, []);
   useEffect(() => {
-    document.title =
-      pageId === null
-        ? "Page not found · course-explorer docs"
-        : pageId === "home"
-          ? "Docs · course-explorer"
-          : `${DOCS_PAGES[pageId].title} · course-explorer docs`;
+    document.title = docsTitle(DOCS_PAGES[pageId]);
     if (previousPage.current !== pageId) {
       window.scrollTo({ top: 0 });
       previousPage.current = pageId;
     }
-    if (pageId && anchor)
+    if (heading)
       requestAnimationFrame(() =>
-        document.getElementById(anchor)?.scrollIntoView({
+        document.getElementById(heading)?.scrollIntoView({
           behavior: reducedMotion ? "instant" : "smooth",
         }),
       );
-  }, [pageId, anchor, reducedMotion]);
+  }, [pageId, heading, reducedMotion]);
   return (
-    <div className="docs-shell">
+    <div className={`docs-shell${navigated.current ? " docs-navigated" : ""}`}>
       <DocsHeader returnToApp={returnToApp} mobile={mobile} />
       {mobile && (
         <DocsMenu
@@ -88,36 +83,15 @@ export function DocsShell({ returnToApp }: { returnToApp: () => void }) {
           onClose={() => setMenuOpen(false)}
         />
       )}
-      <div
-        className={`docs-layout${pageId === "home" || pageId === null ? " nohome" : ""}`}
-      >
+      <div className={`docs-layout${pageId === "home" ? " nohome" : ""}`}>
         {!mobile && <DocsSidebar pageId={pageId} />}
         <main>
-          {pageId ? (
-            <DocsArticle
-              pageId={pageId}
-              mobile={mobile}
-              menuOpen={menuOpen}
-              onOpenMenu={() => setMenuOpen(true)}
-            />
-          ) : (
-            <article>
-              {mobile && (
-                <DocsPageTools
-                  menuOpen={menuOpen}
-                  onOpenMenu={() => setMenuOpen(true)}
-                />
-              )}
-              <div className="docs-crumbs">
-                <a href="/docs#home">{DOCS_PAGES.home.nav}</a>
-              </div>
-              <h1>Page not found</h1>
-              <p className="docs-lead">
-                This documentation page does not exist.
-              </p>
-              <a href="/docs#home">Return to documentation home</a>
-            </article>
-          )}
+          <DocsArticle
+            pageId={pageId}
+            mobile={mobile}
+            menuOpen={menuOpen}
+            onOpenMenu={() => setMenuOpen(true)}
+          />
         </main>
         <DocsToc pageId={pageId} />
       </div>

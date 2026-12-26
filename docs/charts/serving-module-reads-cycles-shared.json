@@ -1,0 +1,19 @@
+{
+  "type": "bar",
+  "title": "Shared operation counts in the version 4 cycles",
+  "description": "Operations in one light cycle and one heavy cycle of the version 4 workload for the seven operation kinds that version 3 also had. Both cycles hold 58 operations in total.",
+  "valueAxis": "Operations per cycle",
+  "categories": [
+    "Title search",
+    "Code search",
+    "Study structure",
+    "Prerequisite drawing",
+    "Comparison",
+    "Recommendation",
+    "Next courses"
+  ],
+  "series": [
+    { "name": "Light cycle", "values": [10, 10, 10, 5, 3, 3, 3] },
+    { "name": "Heavy cycle", "values": [9, 8, 10, 7, 3, 4, 4] }
+  ]
+}

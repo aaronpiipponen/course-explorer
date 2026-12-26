@@ -2,7 +2,7 @@
  * Deletion-contract proof for the feedback inbox.
  *
  * One real panel mounts over one fetch boundary that answers its listing and deletion routes. The
- * proof drives the named confirmation of one row and asserts that cancelling posts nothing, that
+ * proof drives the named confirmation of one row and asserts that canceling posts nothing, that
  * confirming posts only that identity, and that a failed command retains the row.
  */
 import { act, createElement } from "react";
@@ -89,6 +89,8 @@ const LISTING: FeedbackListReport = {
       publication_state: "pending",
       issue_url: null,
       publication_failure: null,
+      package_version: null,
+      dataset_identity: null,
       attachments: [],
     },
     {
@@ -99,6 +101,8 @@ const LISTING: FeedbackListReport = {
       publication_state: "private",
       issue_url: null,
       publication_failure: null,
+      package_version: null,
+      dataset_identity: null,
       attachments: [],
     },
   ],

@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" role="img"
      aria-labelledby="t d" font-family="system-ui, sans-serif">
-  <title id="t">Local fit routing and the supplied oversize route</title>
-  <desc id="d">A prepared complete packet is counted with the 8,192-token output cap and the 1,024-token
-  margin. The first local key, 131,072 tokens with MTP, receives it when that total fits, and the larger
-  163,840-token key without MTP receives it when only that key fits. When neither fits and no oversize
-  route is supplied, the product path ends in the context_exceeded capacity failure. The dashed branch
-  is the explicit route this run supplied, which sends the whole packet to DeepSeek V4.1 Flash for 23
+  <title id="t">Full-catalogue run's local fit routing and supplied oversize route</title>
+  <desc id="d">In the full-catalogue run, a prepared complete packet is counted with the 8,192-token output cap and the 1,024-token
+  margin. The run's first local key, 131,072 tokens with MTP, received it when that total fitted, and the run's larger
+  163,840-token key without MTP received it when only that key fitted. When neither fitted and no oversize
+  route was supplied, the fit-rule path ended in the context_exceeded capacity failure. The dashed branch
+  is the explicit route this run supplied, which sent the whole packet to DeepSeek V4.1 Flash for 23
   targets.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
@@ -25,19 +25,19 @@
 
   <rect x="260" y="224" width="360" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
   <text x="440" y="250" text-anchor="middle" font-size="16" fill="#ececf2">Fits the 131,072-token MTP key?</text>
-  <text x="440" y="272" text-anchor="middle" font-size="14" fill="#a3a4b8">first key in configuration order</text>
+  <text x="440" y="272" text-anchor="middle" font-size="14" fill="#a3a4b8">the run's first key</text>
 
   <rect x="660" y="224" width="252" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
   <text x="786" y="250" text-anchor="middle" font-size="16" fill="#ececf2">Local generation</text>
-  <text x="786" y="272" text-anchor="middle" font-size="14" fill="#a3a4b8">Qwen3.8-27B, MTP key</text>
+  <text x="786" y="272" text-anchor="middle" font-size="14" fill="#a3a4b8">Run's Qwen3.8-27B MTP key</text>
 
   <rect x="260" y="320" width="360" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
   <text x="440" y="346" text-anchor="middle" font-size="16" fill="#ececf2">Fits the 163,840-token key?</text>
-  <text x="440" y="368" text-anchor="middle" font-size="14" fill="#a3a4b8">larger key without MTP</text>
+  <text x="440" y="368" text-anchor="middle" font-size="14" fill="#a3a4b8">the run's larger key without MTP</text>
 
   <rect x="660" y="320" width="252" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
   <text x="786" y="346" text-anchor="middle" font-size="16" fill="#ececf2">Local generation</text>
-  <text x="786" y="368" text-anchor="middle" font-size="14" fill="#a3a4b8">Qwen3.8-27B, no-MTP</text>
+  <text x="786" y="368" text-anchor="middle" font-size="14" fill="#a3a4b8">Run's Qwen3.8-27B no-MTP key</text>
 
   <rect x="48" y="448" width="400" height="64" rx="8" fill="#2e3045" stroke="#a98ae0" stroke-width="1.5"/>
   <text x="248" y="474" text-anchor="middle" font-size="16" fill="#ececf2">Context exceeded</text>
@@ -68,7 +68,7 @@
 
   <rect x="48" y="536" width="400" height="76" rx="8" fill="none" stroke="#4a4c6b" stroke-width="1.5"/>
   <line x1="64" y1="564" x2="104" y2="564" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="120" y="569" font-size="14" fill="#a3a4b8">Product path</text>
+  <text x="120" y="569" font-size="14" fill="#a3a4b8">Fit rule without the oversize route</text>
   <line x1="64" y1="592" x2="104" y2="592" stroke="#a3a4b8" stroke-width="1.5"
         stroke-dasharray="5 4" marker-end="url(#arrow)"/>
   <text x="120" y="597" font-size="14" fill="#a3a4b8">Explicit route supplied by this run</text>

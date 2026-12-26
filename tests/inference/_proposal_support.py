@@ -59,7 +59,7 @@ def _representative(
     prerequisite_options: tuple[CataloguePrerequisiteOption, ...],
     substitution_options: tuple[CatalogueSubstitutionOption, ...],
 ) -> CatalogueCourseVersion:
-    """Build the selected representative of one fixture course with a labelled source digest."""
+    """Build the selected representative of one fixture course with a labeled source digest."""
     return CatalogueCourseVersion(
         source_version_id=f"sisu-{group_id}",
         source_hash=_hash(f"source-{group_id}"),

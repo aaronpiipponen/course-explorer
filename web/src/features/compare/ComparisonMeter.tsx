@@ -1,4 +1,4 @@
-/** One comparison percentage row with a cancellable animated bar and null state. */
+/** One comparison percentage row with a cancelable animated bar and null state. */
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "../../shared/useReducedMotion";
 import { useWording } from "../../shared/useWording";

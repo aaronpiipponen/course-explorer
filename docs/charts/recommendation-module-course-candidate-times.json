@@ -1,0 +1,17 @@
+{
+  "type": "bar",
+  "title": "Recommended courses candidate read time for the nearest-chunk pool and the centroid scan",
+  "description": "Median wall time in seconds of the nearest-chunk pool and the one centroid scan at the relatedness floor, for bases of 1, 114 and 376 courses on the quiet-host run with 25 interleaved calls.",
+  "valueAxis": "Median wall time (s)",
+  "categories": ["One course", "Subject comp.", "Programme"],
+  "series": [
+    {
+      "name": "Nearest-chunk pool",
+      "values": [0.0141, 0.5037, 1.3112]
+    },
+    {
+      "name": "Centroid scan",
+      "values": [0.01, 0.097, 0.6868]
+    }
+  ]
+}

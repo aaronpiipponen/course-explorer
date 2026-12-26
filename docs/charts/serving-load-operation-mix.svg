@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 568" role="img"
      aria-labelledby="t d" font-family="system-ui, sans-serif">
   <title id="t">Operation mix of one light cycle and one heavy cycle</title>
-  <desc id="d">The operations in one light cycle and one heavy cycle of the capacity workload, counted by operation. Both cycles hold 44 operations, and the heavy cycle trades searches and comparisons for prerequisite, recommendation and next-course requests.</desc>
+  <desc id="d">The operations in one light cycle and one heavy cycle of the capacity workload, counted by operation. Both cycles hold 44 operations, and the heavy cycle trades searches for prerequisite, recommendation and next-course requests.</desc>
   <rect width="960" height="568" rx="12" fill="#232434"/>
   <rect x="61" y="33" width="14" height="14" fill="#c4a0ff" stroke="none" stroke-width="1.5"/>
   <text x="96" y="45" font-size="14" fill="#a3a4b8">Light cycle</text>

@@ -1,8 +1,9 @@
 """Validated machine configuration for the serving load tooling.
 
 The file holds the disposable stack's loopback bind and container values and the k6 load client's
-host, paths and SSH local forward. The tool refuses a missing or incomplete file and a non-loopback
-stack address rather than guessing a machine value.
+host, paths and forward port. The server opens the SSH forward to the client's loopback port. The
+tool refuses a missing or incomplete file and a non-loopback stack address rather than guessing a
+machine value.
 """
 
 from __future__ import annotations
@@ -41,20 +42,17 @@ class StackConfig:
 
 @dataclass(frozen=True)
 class WorkerConfig:
-    """The k6 client host, its paths and the SSH local forward it opens to the stack."""
+    """The k6 client host, its paths and the forward port the server reaches on it."""
 
     host: str
     user: str
     directory: str
     k6: str
-    tunnel_host: str
-    tunnel_user: str
-    tunnel_port: int
     forward_port: int
 
     @property
     def target_base_url(self) -> str:
-        """Return the loopback address the client reaches through its own forward."""
+        """Return the loopback address the client reaches through the server-opened forward."""
         return f"http://127.0.0.1:{self.forward_port}"
 
 
@@ -69,7 +67,10 @@ class MachineConfig:
 def load_machine_config(path: Path) -> MachineConfig:
     """Load and validate one machine configuration file."""
     if not path.is_file():
-        raise ValueError(f"machine configuration file is missing: {path}")
+        raise ValueError(
+            f"machine configuration file is missing: {path}; copy "
+            f"examples/load/machine.toml to it and fill in this machine's values"
+        )
     document = tomllib.loads(path.read_text(encoding="utf-8"))
     stack = document.get("stack")
     worker = document.get("worker")
@@ -100,9 +101,6 @@ def load_machine_config(path: Path) -> MachineConfig:
         "user",
         "directory",
         "k6",
-        "tunnel_host",
-        "tunnel_user",
-        "tunnel_port",
         "forward_port",
     )
     missing = [key for key in required_worker if key not in worker]
@@ -117,8 +115,6 @@ def load_machine_config(path: Path) -> MachineConfig:
             raise ValueError(f"{key} is not a TCP port")
     if not 1 <= int(worker["forward_port"]) <= 65535:
         raise ValueError("forward_port is not a TCP port")
-    if not 1 <= int(worker["tunnel_port"]) <= 65535:
-        raise ValueError("tunnel_port is not a TCP port")
     if int(stack["web_workers"]) < 1:
         raise ValueError("web_workers must be at least 1")
     if int(stack["web_memory_mib"]) < 512:
@@ -144,9 +140,6 @@ def load_machine_config(path: Path) -> MachineConfig:
             user=str(worker["user"]),
             directory=str(worker["directory"]),
             k6=str(worker["k6"]),
-            tunnel_host=str(worker["tunnel_host"]),
-            tunnel_user=str(worker["tunnel_user"]),
-            tunnel_port=int(worker["tunnel_port"]),
             forward_port=int(worker["forward_port"]),
         ),
     )
